@@ -541,7 +541,7 @@ function paintFittingPlan(g, wall, o, T, px, color) {
     g.beginPath();
     pts.forEach((p, i) => { const q = P(p[0], p[1]); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); });
     if (close) g.closePath();
-    g.lineWidth = width * px; g.stroke();
+    g.lineWidth = width * px * (cad ? 0.6 : 1); g.stroke();
   };
   const fill = (pts, style) => {
     g.beginPath();
@@ -622,10 +622,10 @@ function paintFittingElev(g, x, y, o, px) {
     return;
   }
   const glassy = type === 'glass' || type === 'sash' || type === 'fix';
-  g.fillStyle = glassy ? '#e1f1fb' : (type === 'opening' ? '#fff' : '#e6eaf0');
+  g.fillStyle = cad || type === 'opening' ? '#fff' : glassy ? '#e1f1fb' : '#e6eaf0';
   g.fillRect(x, y, w, h);
-  g.lineWidth = 1.6 * px; g.strokeRect(x, y, w, h);
-  g.lineWidth = 0.9 * px;
+  g.lineWidth = (cad ? 1 : 1.6) * px; g.strokeRect(x, y, w, h);
+  g.lineWidth = (cad ? 0.5 : 0.9) * px;
   const glassMark = cx => { for (const d of [0, 120]) line([[cx - 110 + d, h * 0.34], [cx + 40 + d, h * 0.2]]); };
   const swingMark = (x0, x1) => { g.setLineDash([6 * px, 4 * px]); line([[x1, 0], [x0, h / 2], [x1, h]]); g.setLineDash([]); };
   if (type === 'swing' || type === 'glass') o.flip ? swingMark(w, 0) : swingMark(0, w);
@@ -642,12 +642,16 @@ function paintFittingElev(g, x, y, o, px) {
     line([[from, h / 2], [to, h / 2], [to + (o.flip ? a / 4 : -a / 4), h / 2 - a / 8]]);
   }
   if (glassy) glassMark(w / 2);
+  if (cad && type !== 'opening') {
+    const k = Math.min(35, w / 10, h / 10);
+    g.lineWidth = 0.5 * px; g.strokeRect(x + k, y + k, w - 2 * k, h - (o.y > 0 ? 2 * k : k));
+  }
   // 文字は建具の幅に収まる大きさにする
   const texts = [FITTINGS[type].name, `W${o.w}`, `H${o.h}`].concat(o.d ? [`D${o.d}`] : []);
   g.font = `${12 * px}px sans-serif`;
   const widest = Math.max(...texts.map(t => g.measureText(t).width));
   const k = Math.min(1, w * 0.9 / widest);
-  g.fillStyle = '#17365d'; g.font = `${12 * px * k}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = cad ? '#000' : '#17365d'; g.font = `${(cad ? 9.5 : 12) * px * k}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   texts.forEach((t, i) => g.fillText(t, x + w / 2, y + h * 0.56 + i * 13 * px * k));
   g.restore();
 }
@@ -1954,7 +1958,7 @@ function paintFurnItem(g, cx, cy, it, px, color) {
   g.save();
   g.translate(cx, cy);
   g.rotate((it.rot || 0) * Math.PI / 2);
-  g.fillStyle = fine ? '#fff' : '#fffdf8'; g.strokeStyle = fine ? '#7d8691' : color; g.lineWidth = (fine ? 0.8 : 1.2) * px;
+  g.fillStyle = fine ? '#fff' : '#fffdf8'; g.strokeStyle = cad ? '#666' : fine ? '#7d8691' : color; g.lineWidth = (cad ? 0.5 : fine ? 0.8 : 1.2) * px;
   drawFurnShape(g, it.type, it.w, it.d, px);
   g.restore();
 }
@@ -1966,10 +1970,15 @@ function paintPillar(g, box, it, px, picked) {
   const L = on(d.left, s.w / 2), R = on(d.right, s.w / 2), U = on(d.up, s.h / 2), D = on(d.down, s.h / 2);
   const x0 = x - s.w / 2 - (L ? T : 0), x1 = x + s.w / 2 + (R ? T : 0);
   const y0 = y - s.h / 2 - (U ? T : 0), y1 = y + s.h / 2 + (D ? T : 0);
+  // 柱は壁の外側の線から外へ出さない
+  const outer = model ? offsetOutline(roomPoints(), T) : null;
+  const poly = pts => { pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); };
   g.save();
-  g.fillStyle = fine ? '#8d96a1' : picked ? '#7fa8d4' : '#8b95a3';
+  if (outer && outer.length > 2) { g.beginPath(); poly(outer); g.clip(); }
+  g.fillStyle = cad ? '#fff' : fine ? '#8d96a1' : picked ? '#7fa8d4' : '#8b95a3';
   g.fillRect(x0, y0, x1 - x0, y1 - y0);
-  g.strokeStyle = picked ? '#1769c2' : '#111'; g.lineWidth = 2.2 * px; g.lineCap = 'square';
+  if (cad) { g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip(); hatchArea(g, x0, y0, x1, y1, px, true); g.restore(); }
+  g.strokeStyle = picked ? '#1769c2' : '#111'; g.lineWidth = (cad ? 1.4 : 2.2) * px; g.lineCap = 'square';
   g.beginPath();
   const side = (open, ax, ay, bx, by) => { if (!open) { g.moveTo(ax, ay); g.lineTo(bx, by); } };
   side(U, x0, y0, x1, y0);
@@ -1978,6 +1987,12 @@ function paintPillar(g, box, it, px, picked) {
   side(L, x0, y1, x0, y0);
   g.stroke();
   g.restore();
+  // 柱で隠れた外周の太線を引き直す
+  if (outer && outer.length > 2 && (L || R || U || D)) {
+    g.save(); g.beginPath(); g.rect(x0 - T, y0 - T, x1 - x0 + 2 * T, y1 - y0 + 2 * T); g.clip();
+    g.beginPath(); poly(outer); g.strokeStyle = '#111'; g.lineJoin = 'miter';
+    g.lineWidth = (cad ? 4.4 : 2.2) * px; g.stroke(); g.restore();
+  }
 }
 function paintPillars(g, px) {
   const box = bounds();
@@ -1991,12 +2006,12 @@ function paintFurniture(g, px, forPrint) {
     paintFurnItem(g, x, y, it, px, picked ? '#1769c2' : '#4a5563');
     const s = furnSize(it);
     g.save();
-    g.font = `${10 * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${(cad ? 8 : 10) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     // 名前は入るときだけ
     const name = FURN[it.type].name.replace(/ \d+$/, '');
     if (g.measureText(name).width < s.w * 0.95) {
       g.lineWidth = 3 * px; g.strokeStyle = '#fffdf8'; g.strokeText(name, x, y);
-      g.fillStyle = fine ? '#6b7480' : picked ? '#1769c2' : '#17365d'; g.fillText(name, x, y);
+      g.fillStyle = cad ? '#444' : fine ? '#6b7480' : picked ? '#1769c2' : '#17365d'; g.fillText(name, x, y);
     }
     g.restore();
   });
@@ -2713,7 +2728,6 @@ const asPage = c => ({ w: c.width, h: c.height, grid: false, img: c, strokes: []
 function exportAll() {
   const sheets = [];
   if (model) {
-    sheets.push(...sheetList().map(buildSheet));
     sheets.push(...pinSheets());
     sheets.push(...sizeSheets());
     sheets.push(...takeoffSheets());
@@ -2721,7 +2735,7 @@ function exportAll() {
   sheets.push(...checkSheets());
   // 書き込みページは、何か書いてあるものだけ
   const notes = pages.filter(p => !p.grid || p.strokes.length);
-  const list = sheets.map(asPage).concat(notes);
+  const list = (model ? sheetPages() : []).concat(sheets.map(asPage), notes);
   if (!list.length) return say('PDFにする中身がまだありません');
   exportPdf(list, 420);
 }
@@ -4081,8 +4095,10 @@ function arrangeBars() {
 let sheetIndex = 0, sheetCache = null, drawingTitle = '';
 let cleanSheet = false;   // 清書中は、色分けや付せんの代わりに仕上表を使う
 let wallWeight = 1;       // 清書は外周の線を太くする
-let sheetDesign = 'new';       // 'new' 今の見た目(2026-12-12採用) / 'classic' 前の見た目
+let sheetDesign = 'cad';       // 'cad' CAD風(2026-12-12採用・既定) / 'new' その前の見た目 / 'classic' 最初の見た目
 let fine = false;              // 新デザインで描いている最中
+let cad = false;               // 'cad' 元請のCAD図面風(細い線・壁の斜線・白黒の表)
+const PDF_DOTS_PER_MM = 280 / 25.4;   // PDFは画面より細かく描く(iPadのcanvasの上限に収まる大きさ)
 const INK = '#1c2127', NAVY = '#1f3864';
 
 const DOTS_PER_MM = 200 / 25.4;                       // 200dpi
@@ -4126,21 +4142,48 @@ function drawingOf(key) {
 function paperText(g, text, x, y, size, opt = {}) {
   g.font = `${opt.bold ? 'bold ' : ''}${size}px sans-serif`;
   g.textAlign = opt.align || 'left'; g.textBaseline = 'middle';
-  g.fillStyle = opt.color || (fine ? INK : '#111');
+  g.fillStyle = opt.color || (cad ? '#000' : fine ? INK : '#111');
   if (opt.max) g.fillText(text, x, y, opt.max);
   else g.fillText(text, x, y);
 }
 function paperLine(g, x1, y1, x2, y2, w = 0.2) {
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2);
-  g.strokeStyle = fine && w < 0.3 ? '#aab2bd' : fine ? INK : '#111'; g.lineWidth = w; g.stroke();
+  g.strokeStyle = cad ? '#000' : fine && w < 0.3 ? '#aab2bd' : fine ? INK : '#111'; g.lineWidth = cad && w < 0.3 ? 0.13 : w; g.stroke();
 }
 function paperBox(g, x, y, w, h, lw = 0.2, fill) {
   if (fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); }
-  g.strokeStyle = fine && lw <= 0.2 ? '#b8c0ca' : fine ? INK : '#111'; g.lineWidth = fine && lw <= 0.2 ? 0.13 : lw; g.strokeRect(x, y, w, h);
+  g.strokeStyle = cad ? '#000' : fine && lw <= 0.2 ? '#b8c0ca' : fine ? INK : '#111'; g.lineWidth = fine && lw <= 0.2 ? 0.13 : lw; g.strokeRect(x, y, w, h);
 }
 
+// オンソーのロゴ(2つのしずく)
+const LOGO_PATHS = [['#4fd1b5', 'M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z'], ['#2f86d6', 'M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z']];
+function paintCadTitle(g, sheet, scale) {
+  const d = new Date();
+  const cells = [
+    ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 150],
+    ['図面名称', sheet.name, 80],
+    ['縮尺', `1/${scale}(A3)`, 36],
+    ['作成日', `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 36],
+    ['作成', '', 70],
+    ['図番', sheet.no, 32]
+  ];
+  let x = 8;
+  cells.forEach(([label, value, w], i) => {
+    if (i) paperLine(g, x, 269, x, 289, 0.35);
+    paperText(g, label, x + 1.6, 271.8, 2.1);
+    paperLine(g, x, 273.8, x + w, 273.8, 0.13);
+    if (i === 4) {
+      g.save(); g.translate(x + 4, 275.2); g.scale(0.15, 0.15);
+      LOGO_PATHS.forEach(([c, p]) => { g.fillStyle = c; g.fill(new Path2D(p)); });
+      g.restore();
+      paperText(g, 'オンソー有限会社', x + 15, 281.4, 4.3, { bold: true, max: w - 17 });
+    } else paperText(g, value, x + w / 2, 281.6, i === 1 || i === 5 ? 5.6 : i === 0 ? 4.6 : 3.8, { align: 'center', bold: i === 0 || i === 1 || i === 5, max: w - 4 });
+    x += w;
+  });
+}
 function paintFrame(g, sheet, scale) {
   paperBox(g, 8, 8, 404, 281, 0.7);
+  if (cad) paperBox(g, 6.5, 6.5, 407, 284, 0.25);
   paperLine(g, 8, 269, 412, 269, 0.7);
   paperLine(g, 330, 8, 330, 269, 0.5);
   // 上と左の目盛り
@@ -4154,6 +4197,7 @@ function paintFrame(g, sheet, scale) {
     if (i) paperLine(g, 8, y, 12, y);
     paperText(g, 'ABCDE'[i], 10.5, y + 261 / 10, 2.4, { align: 'center', color: fine ? '#8a929c' : '#111' });
   }
+  if (cad) return paintCadTitle(g, sheet, scale);
   const d = new Date();
   const cells = [
     ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 150],
@@ -4175,6 +4219,11 @@ function paintFrame(g, sheet, scale) {
 }
 
 function paperHead(g, y, title) {
+  if (cad) {
+    paperBox(g, 333, y, 76, 6.5, 0.25, '#f2f2f2');
+    paperText(g, title, 335, y + 3.4, 3.1, { bold: true });
+    return;
+  }
   if (!fine) {
     paperBox(g, 333, y, 76, 6.5, 0.35, '#e8edf4');
     paperText(g, title, 371, y + 3.4, 3.4, { align: 'center', bold: true });
@@ -4186,7 +4235,7 @@ function paperHead(g, y, title) {
 // 平面図のまん中に、床面積と天井高を書く。物と重ならない場所を選ぶ
 function paintRoomName(g, px) {
   const [x0, y0, x1, y1] = bounds(), w = x1 - x0, h = y1 - y0;
-  const bw = 150 * px, bh = 46 * px;
+  const bw = (cad ? 118 : 150) * px, bh = (cad ? 36 : 46) * px;
   const things = partitions.concat(demos).map(p => [Math.min(p.x1, p.x2) - 200, Math.min(p.y1, p.y2) - 300, Math.max(p.x1, p.x2) + 200, Math.max(p.y1, p.y2) + 200])
     .concat(furniture.map(f => { const s = furnSize(f); return [f.x - s.w / 2, f.y - s.h / 2, f.x + s.w / 2, f.y + s.h / 2]; }));
   const spots = [[0.5, 0.5], [0.33, 0.5], [0.33, 0.78], [0.5, 0.78], [0.8, 0.45], [0.25, 0.35], [0.5, 0.25], [0.78, 0.75], [0.62, 0.78], [0.2, 0.65], [0.8, 0.7]];
@@ -4202,13 +4251,35 @@ function paintRoomName(g, px) {
   const cx = x0 + fx * w, cy = y0 + fy * h;
   g.save();
   g.fillStyle = '#fff'; g.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
-  g.strokeStyle = INK; g.lineWidth = px; g.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
-  g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `bold ${16 * px}px sans-serif`; g.fillText(`${(Geo.area(model) / 1e6).toFixed(2)} ㎡`, cx, cy - 9 * px);
-  g.font = `${12 * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy + 12 * px);
+  const k = cad ? 0.75 : 1;
+  g.strokeStyle = cad ? '#000' : INK; g.lineWidth = (cad ? 0.6 : 1) * px; g.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+  g.fillStyle = cad ? '#000' : INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `bold ${16 * k * px}px sans-serif`; g.fillText(`${(Geo.area(model) / 1e6).toFixed(2)} ㎡`, cx, cy - 9 * k * px);
+  g.font = `${12 * k * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy + 12 * k * px);
   g.restore();
 }
 
+// 1辺で端から端まで届いていない側に、全体の寸法をもう1段外に書く
+function paintOverallDims(g, px) {
+  const [x0, y0, x1, y1] = bounds(), T = wallT(px), near = 2;
+  const sides = [
+    { key: 'top', on: (a, b) => Math.abs(a.y - y0) < near && Math.abs(b.y - y0) < near, a: { x: x0, y: y0 }, b: { x: x1, y: y0 }, nx: 0, ny: -1, full: x1 - x0 },
+    { key: 'bottom', on: (a, b) => Math.abs(a.y - y1) < near && Math.abs(b.y - y1) < near, a: { x: x0, y: y1 }, b: { x: x1, y: y1 }, nx: 0, ny: 1, full: x1 - x0 },
+    { key: 'left', on: (a, b) => Math.abs(a.x - x0) < near && Math.abs(b.x - x0) < near, a: { x: x0, y: y0 }, b: { x: x0, y: y1 }, nx: -1, ny: 0, full: y1 - y0 },
+    { key: 'right', on: (a, b) => Math.abs(a.x - x1) < near && Math.abs(b.x - x1) < near, a: { x: x1, y: y0 }, b: { x: x1, y: y1 }, nx: 1, ny: 0, full: y1 - y0 }
+  ];
+  sides.forEach(s => {
+    let longest = 0, named = false;
+    model.edges.forEach((e, i) => {
+      const f = Geo.edgeInfo(model, i);
+      if (f.arc || !s.on(f.a, f.b)) return;
+      longest = Math.max(longest, f.chord);
+      if (openings.some(o => o.face === i && fittingType(o) !== 'counter')) named = true;
+    });
+    if (longest > s.full - 5) return;   // 1辺で全部の長さが分かる
+    dim(g, s.a, s.b, s.nx, s.ny, T + (named ? 84 : 68) * px, fmt(Math.round(s.full)), px, INK);
+  });
+}
 function paintPartitionPlace(g, px) {
   const box = bounds();
   partitions.forEach(w => {
@@ -4235,9 +4306,9 @@ function paperTable(g, y, title, rows) {
   const room = Math.floor((254 - y) / rh);
   const shown = rows.length > room ? rows.slice(0, room - 1).concat([['ほか', `${rows.length - room + 1}件`]]) : rows;
   shown.forEach(([a, b]) => {
-    if (fine) { g.fillStyle = '#f2f4f7'; g.fillRect(333, y, 24, rh); }
+    if (fine && !cad) { g.fillStyle = '#f2f4f7'; g.fillRect(333, y, 24, rh); }
     paperBox(g, 333, y, 24, rh); paperBox(g, 357, y, 52, rh);
-    paperText(g, a, 335, y + rh / 2 + 0.1, fine ? 3.2 : 2.9, { max: 20, color: fine ? '#4b5563' : undefined });
+    paperText(g, a, 335, y + rh / 2 + 0.1, fine ? 3.2 : 2.9, { max: 20, color: cad ? '#000' : fine ? '#4b5563' : undefined });
     paperText(g, b, 359.5, y + rh / 2 + 0.1, fine ? 3.5 : 2.9, { max: 48 });
     y += rh;
   });
@@ -4269,10 +4340,10 @@ function paintLegend(g, y) {
     for (let i = -4; i < 20; i += 2) { g.moveTo(x + i, top + 3.6); g.lineTo(x + i + 3.6, top); }
     g.stroke(); g.restore();
   };
-  items.push(['既存壁', (x, top) => paperBox(g, x, top, 18, 3.6, 0.9, fine ? '#b9c0c8' : '#c9d1da')]);
+  items.push(['既存壁', cad ? (x, top) => { hatch('#000')(x, top); paperBox(g, x, top, 18, 3.6, 0.5); } : (x, top) => paperBox(g, x, top, 18, 3.6, 0.9, fine ? '#b9c0c8' : '#c9d1da')]);
   if (demos.length || openings.some(o => o.demo)) items.push(['撤去', hatch(fine ? '#b34444' : '#d32f2f')]);
   if (partitions.length) items.push(['新設間仕切', hatch(fine ? '#245d91' : '#1565c0')]);
-  if (furniture.some(f => f.type === 'pillar')) items.push(['柱型', (x, top) => paperBox(g, x, top, 18, 3.6, 0.4, '#8b95a3')]);
+  if (furniture.some(f => f.type === 'pillar')) items.push(['柱型', cad ? (x, top) => { g.save(); g.beginPath(); g.rect(x, top, 18, 3.6); g.clip(); g.beginPath(); for (let i = -4; i < 20; i += 1.2) { g.moveTo(x + i, top + 3.6); g.lineTo(x + i + 3.6, top); g.moveTo(x + i, top); g.lineTo(x + i + 3.6, top + 3.6); } g.strokeStyle = '#000'; g.lineWidth = 0.08; g.stroke(); g.restore(); paperBox(g, x, top, 18, 3.6, 0.4); } : (x, top) => paperBox(g, x, top, 18, 3.6, 0.4, '#8b95a3')]);
   paperHead(g, y, '凡例');
   y += 6.5;
   items.forEach(([name, draw]) => {
@@ -4328,13 +4399,24 @@ function paintSide(g, key) {
   paperText(g, rough ? '※寸法未入力の壁あり(手描きからの概算・要確認)' : '施工前に現地で寸法を確認すること。', 333, 264, 2.7, { max: 76, color: rough ? '#c62828' : '#111' });
 }
 
-function buildSheet(sheet) {
+function condenseText(g, k) {
+  const fill = g.fillText.bind(g), stroke = g.strokeText.bind(g), measure = g.measureText.bind(g);
+  const run = f => (t, x, y, max) => {
+    g.save(); g.translate(x, y); g.scale(k, 1);
+    if (max === undefined) f(t, 0, 0); else f(t, 0, 0, max / k);
+    g.restore();
+  };
+  g.fillText = run(fill); g.strokeText = run(stroke);
+  g.measureText = t => ({ width: measure(t).width * k });
+}
+function buildSheet(sheet, dpm = DOTS_PER_MM) {
   const c = document.createElement('canvas');
-  c.width = Math.round(420 * DOTS_PER_MM); c.height = Math.round(297 * DOTS_PER_MM);
+  c.width = Math.round(420 * dpm); c.height = Math.round(297 * dpm);
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  g.scale(DOTS_PER_MM, DOTS_PER_MM);
-  cleanSheet = true; wallWeight = 2.2; fine = sheetDesign === 'new';
+  g.scale(dpm, dpm);
+  cleanSheet = true; wallWeight = 2.2; fine = sheetDesign !== 'classic'; cad = sheetDesign === 'cad';
+  if (cad) condenseText(g, 0.86);
   try {
     const d = drawingOf(sheet.key), [x0, y0, x1, y1] = d.box;
     // 用紙に収まる、いちばん大きい縮尺
@@ -4345,15 +4427,18 @@ function buildSheet(sheet) {
     g.scale(1 / scale, 1 / scale);
     d.paint(g, 0.25 * scale);   // 画面の1ピクセル分を、紙の0.25mmにする
     if (fine && sheet.key === 'plan') { paintPartitionPlace(g, 0.25 * scale); paintRoomName(g, 0.25 * scale); }
+    if (cad && sheet.key === 'plan') paintOverallDims(g, 0.25 * scale);
     g.restore();
     paintFrame(g, sheet, scale);
     paintSide(g, sheet.key);
   } finally {
-    cleanSheet = false; wallWeight = 1; fine = false;
+    cleanSheet = false; wallWeight = 1; fine = false; cad = false;
   }
   return c;
 }
 
+// PDF用。1枚ずつ作ってすぐ手放す(iPadのメモリを使い切らない)
+const sheetPages = () => sheetList().map(s => ({ make: () => buildSheet(s, PDF_DOTS_PER_MM) }));
 function renderSheet() {
   if (!model) { $('#hint').textContent = '先に「平面図」で部屋の形を描いてください'; return; }
   const list = sheetList();
@@ -4383,8 +4468,7 @@ function initSheet() {
   $('#sheetfit').onclick = () => { views.sheet = null; render(); };
   $('#sheetpdf').onclick = () => {
     if (!model) return say('先に「平面図」で部屋の形を描いてください');
-    const pages = sheetList().map(s => { const c = buildSheet(s); return { w: c.width, h: c.height, grid: false, img: c, strokes: [] }; });
-    exportPdf(pages, 420, '_図面');
+    exportPdf(sheetPages(), 420, '_図面');
   };
   $('#sheetnote').onclick = async () => {
     if (!model) return say('先に「平面図」で部屋の形を描いてください');
@@ -4621,15 +4705,19 @@ function addPages(list) {
 function exportPdf(list = pages, long = 297, suffix = '') {
   if (!window.jspdf) return say('書き出しの部品を読み込めていません。通信できる場所でもう一度開いてください。');
   let doc = null;
-  for (const p of list) {
-    const c = document.createElement('canvas');
-    c.width = p.w; c.height = p.h;
-    paintPage(c.getContext('2d'), p);
+  for (const item of list) {
+    // 清書図面は線がにじまないようにPNGで入れる
+    const made = item.make ? item.make() : null;
+    const p = made ? { w: made.width, h: made.height } : item;
+    let c = made;
+    if (!made) { c = document.createElement('canvas'); c.width = p.w; c.height = p.h; paintPage(c.getContext('2d'), p); }
     const w = p.w >= p.h ? long : long * p.w / p.h, h = p.w >= p.h ? long * p.h / p.w : long;
     const o = w >= h ? 'l' : 'p';
     if (!doc) doc = new jspdf.jsPDF({ unit: 'mm', format: [w, h], orientation: o });
     else doc.addPage([w, h], o);
-    doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
+    if (made) doc.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, w, h, undefined, 'FAST');
+    else doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
+    c.width = 0; c.height = 0;   // すぐメモリを返す
   }
   const d = new Date();
   const name = `${(siteName || '現調ノート').replace(/[\\/:*?"<>|]/g, '_')}${suffix}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.pdf`;
@@ -4650,25 +4738,25 @@ function exportPdf(list = pages, long = 297, suffix = '') {
 function dim(g, a, b, nx, ny, off, text, px, col) {
   const p = { x: a.x + nx * off, y: a.y + ny * off }, q = { x: b.x + nx * off, y: b.y + ny * off };
   g.save();
-  g.strokeStyle = fine ? '#5b6470' : col; g.fillStyle = fine ? '#5b6470' : col; g.lineWidth = fine ? 0.55 * px : px;
+  g.strokeStyle = cad ? '#000' : fine ? '#5b6470' : col; g.fillStyle = g.strokeStyle; g.lineWidth = cad ? 0.4 * px : fine ? 0.55 * px : px;
   g.beginPath();
   g.moveTo(a.x + nx * 8 * px, a.y + ny * 8 * px); g.lineTo(p.x + nx * 4 * px, p.y + ny * 4 * px);
   g.moveTo(b.x + nx * 8 * px, b.y + ny * 8 * px); g.lineTo(q.x + nx * 4 * px, q.y + ny * 4 * px);
   g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
   g.stroke();
   if (fine) {
-    const l = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / l, uy = (q.y - p.y) / l, k = 4.2 * px;
-    g.lineWidth = 1.6 * px; g.strokeStyle = INK; g.beginPath();
+    const l = Math.hypot(q.x - p.x, q.y - p.y) || 1, ux = (q.x - p.x) / l, uy = (q.y - p.y) / l, k = (cad ? 3 : 4.2) * px;
+    g.lineWidth = (cad ? 1 : 1.6) * px; g.strokeStyle = cad ? '#000' : INK; g.beginPath();
     [p, q].forEach(t => { g.moveTo(t.x - (ux - uy) * k, t.y - (uy + ux) * k); g.lineTo(t.x + (ux - uy) * k, t.y + (uy + ux) * k); });
-    g.stroke(); g.fillStyle = INK;
+    g.stroke(); g.fillStyle = cad ? '#000' : INK;
   } else [p, q].forEach(t => { g.beginPath(); g.arc(t.x, t.y, 2.2 * px, 0, 7); g.fill(); });
   let ang = Math.atan2(q.y - p.y, q.x - p.x);
   if (ang >= Math.PI / 2 - 0.01) ang -= Math.PI;
   if (ang < -Math.PI / 2 - 0.01) ang += Math.PI;
   g.translate((p.x + q.x) / 2, (p.y + q.y) / 2);
   g.rotate(ang);
-  g.font = `${(fine ? 15 : 14) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
-  g.fillText(text, 0, -4 * px);
+  g.font = `${(cad ? 10.5 : fine ? 15 : 14) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+  g.fillText(text, 0, -(cad ? 2.5 : 4) * px);
   g.restore();
 }
 
@@ -4710,7 +4798,50 @@ function wallFrame(i) {
   return { a: f.a, u, n: { x: u.y, y: -u.x }, length: f.chord };   // n は外向き(時計回り)
 }
 // 太く引いた線の内側を塗り直すと、外側に壁の帯が残る
+// 外形(時計回り)を外へ d ずらした形
+function offsetOutline(pts, d) {
+  const n = pts.length, out = [];
+  const nrm = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.y - a.y) / l, y: -(b.x - a.x) / l }; };
+  for (let i = 0; i < n; i++) {
+    const a = pts[(i - 1 + n) % n], p = pts[i], b = pts[(i + 1) % n];
+    const n1 = nrm(a, p), n2 = nrm(p, b), k = 1 + n1.x * n2.x + n1.y * n2.y;
+    out.push(k < 0.15 ? { x: p.x + n2.x * d, y: p.y + n2.y * d } : { x: p.x + (n1.x + n2.x) * d / k, y: p.y + (n1.y + n2.y) * d / k });
+  }
+  return out;
+}
+function roomPoints() {
+  const pts = [];
+  Geo.outline(model).forEach(p => { const q = pts[pts.length - 1]; if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 0.5) pts.push(p); });
+  if (pts.length > 2 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 0.5) pts.pop();
+  return pts;
+}
+// 四角や壁の帯の中に、細い斜線を引く(先に clip しておく)
+function hatchArea(g, x0, y0, x1, y1, px, cross) {
+  const step = (cross ? 10 : 6) * px, h = y1 - y0;
+  g.beginPath();
+  for (let s = x0 - h; s < x1; s += step) {
+    g.moveTo(s, y1); g.lineTo(s + h, y0);
+    if (cross) { g.moveTo(s, y0); g.lineTo(s + h, y1); }
+  }
+  g.strokeStyle = '#000'; g.lineWidth = 0.35 * px; g.stroke();
+}
+function paintCadWalls(g, px) {
+  const T = wallT(px), inner = roomPoints(), outer = offsetOutline(inner, T);
+  const poly = pts => { pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); };
+  const xs = outer.map(p => p.x), ys = outer.map(p => p.y);
+  g.save();
+  g.beginPath(); poly(outer); poly(inner); g.fillStyle = '#fff'; g.fill('evenodd');
+  g.save(); g.beginPath(); poly(outer); poly(inner); g.clip('evenodd');
+  hatchArea(g, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), px);
+  g.restore();
+  g.beginPath(); poly(inner); g.fillStyle = '#fff'; g.fill();
+  g.lineJoin = 'miter'; g.miterLimit = 6; g.strokeStyle = '#000';
+  g.beginPath(); poly(outer); g.lineWidth = 4.4 * px; g.stroke();   // 外周線は1.1mm
+  g.beginPath(); poly(inner); g.lineWidth = 1.4 * px; g.stroke();   // 室内側は0.35mm
+  g.restore();
+}
 function paintWalls(g, px) {
+  if (cad) return paintCadWalls(g, px);
   const T = wallT(px);
   g.save();
   g.lineJoin = 'miter'; g.miterLimit = 6;
@@ -4764,7 +4895,19 @@ function paintPlan(g, px, forPrint) {
     const away = (f.arc ? 40 : inside ? 66 : 34) * px;
     const spot = f.arc ? { x: m.x - nx * away, y: m.y - ny * away } : labelSpot(f, nx, ny, away);
     const tx = spot.x, ty = spot.y;
-    if (fine) {
+    if (cad && !f.arc) {
+      const r = 8.5 * px, tip = 15 * px, ax = -ny, ay = nx;   // 壁の向き(外向き)へ三角
+      g.beginPath();
+      g.moveTo(tx + nx * tip, ty + ny * tip);
+      g.lineTo(tx + ax * r * 0.8 + nx * r * 0.45, ty + ay * r * 0.8 + ny * r * 0.45);
+      g.lineTo(tx - ax * r * 0.8 + nx * r * 0.45, ty - ay * r * 0.8 + ny * r * 0.45);
+      g.closePath(); g.fillStyle = '#000'; g.fill();
+    }
+    if (cad) {
+      g.beginPath(); g.arc(tx, ty, 8.5 * px, 0, Math.PI * 2);
+      g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 0.8 * px; g.stroke();
+      g.font = `bold ${10 * px}px sans-serif`; g.fillStyle = '#000'; g.fillText(faceName(i).replace('面', ''), tx, ty);
+    } else if (fine) {
       g.beginPath(); g.arc(tx, ty, 12 * px, 0, Math.PI * 2);
       g.fillStyle = '#fff'; g.fill(); g.strokeStyle = NAVY; g.lineWidth = 1.4 * px; g.stroke();
       g.fillStyle = NAVY; g.fillText(faceName(i).replace('面', ''), tx, ty);
@@ -4794,7 +4937,7 @@ function paintPlan(g, px, forPrint) {
     g.save();
     g.translate(w.a.x + w.u.x * s + w.n.x * t, w.a.y + w.u.y * s + w.n.y * t);
     g.rotate(ang);
-    g.font = `${(fine ? 14 : 11) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fine ? INK : '#17365d';
+    g.font = `${(cad ? 9.5 : fine ? 14 : 11) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = cad ? '#000' : fine ? INK : '#17365d';
     g.fillText(counter ? `面台 L${o.w}×D${o.d || 200}` : `${FITTINGS[fittingType(o)].name} W${o.w}`, 0, 0);
     g.restore();
   });
@@ -5216,6 +5359,10 @@ function paintElev(g, px, forPrint, only) {
     if (photo) g.globalAlpha = 0.6;   // 下の写真が見えるようにする
     for (const o of openings.filter(o => o.face === b.i)) paintFittingElev(g, b.x + o.x, b.y + b.h - o.y - o.h, o, px);
     g.restore();
+    if (cad) openings.filter(o => o.face === b.i && o.y > 0 && fittingType(o) !== 'counter').forEach(o => {
+      const x = b.x + o.x + o.w;
+      dim(g, { x, y: b.y + b.h - o.y }, { x, y: b.y + b.h }, 1, 0, 14 * px, fmt(o.y), px, '#000');
+    });
     for (const o of openings.filter(o => o.face === b.i && o.demo)) {
       const x = b.x + o.x, y = b.y + b.h - o.y - o.h;
       paintCross(g, [{ x, y }, { x: x + o.w, y }, { x: x + o.w, y: y + o.h }, { x, y: y + o.h }], px);
@@ -5227,10 +5374,24 @@ function paintElev(g, px, forPrint, only) {
       if (d.face === b.i) paintDevice(g, b.x + d.x, b.y + b.h - d.y, d, px, !forPrint && selDev === k ? '#1769c2' : '#111');
     });
     if (!forPrint) paintElevGuide(g, b, px);
-    g.fillStyle = '#1769c2'; g.font = `bold ${14 * px}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'bottom';
-    g.fillText(faceName(b.i) + (model.edges[b.i].arc ? '(R面の展開)' : '') + finishElevText(b.i), b.x, b.y - 6 * px);
+    g.fillStyle = cad ? '#000' : '#1769c2'; g.font = `${cad ? '' : 'bold '}${(cad ? 10 : 14) * px}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'bottom';
+    g.fillText((cad ? '' : faceName(b.i)) + (model.edges[b.i].arc ? '(R面の展開)' : '') + finishElevText(b.i), b.x, b.y - 6 * px);
     dim(g, { x: b.x, y: b.y + b.h }, { x: b.x + b.w, y: b.y + b.h }, 0, 1, 32 * px, fmt(b.w), px, '#17365d');
-    dim(g, { x: b.x, y: b.y }, { x: b.x, y: b.y + b.h }, -1, 0, 22 * px, fmt(b.h), px, '#17365d');
+    dim(g, { x: b.x, y: b.y }, { x: b.x, y: b.y + b.h }, -1, 0, 22 * px, cad ? 'CH' + fmt(b.h) : fmt(b.h), px, '#17365d');
+    if (cad) {
+      g.save();
+      g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineWidth = 0.5 * px;
+      g.beginPath(); g.moveTo(b.x - 60 * px, b.y + b.h); g.lineTo(b.x, b.y + b.h); g.stroke();
+      g.font = `${9 * px}px sans-serif`; g.textAlign = 'right'; g.textBaseline = 'bottom';
+      g.fillText('▽FL±0', b.x - 26 * px, b.y + b.h - 1.5 * px);
+      const label = `${faceName(b.i).replace('面', '')}:展開図`, ty = b.y + b.h + 50 * px;
+      g.font = `${11 * px}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const tw = g.measureText(label).width;
+      g.fillText(label, b.x, ty);
+      g.lineWidth = 0.8 * px; g.beginPath(); g.moveTo(b.x, ty + 8 * px); g.lineTo(b.x + tw + 6 * px, ty + 8 * px); g.stroke();
+      g.lineWidth = 0.4 * px; g.beginPath(); g.moveTo(b.x, ty + 10 * px); g.lineTo(b.x + tw + 6 * px, ty + 10 * px); g.stroke();
+      g.restore();
+    }
   }
   return L;
 }
