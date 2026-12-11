@@ -126,6 +126,26 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
 .grp #partbtn.on{color:#fff}
 #redraw{color:#8a97a6}
 .grp #sheettitle{width:210px}
+
+/* 配色 D案(2026-12-13 本人承認。ChatGPT・Geminiの意見を反映): 帯は紺、色は選んだタブの下線だけ */
+header{background:linear-gradient(90deg,#132a45 0%,#17365d 70%,#17505c 100%);border-bottom:0;box-shadow:0 2px 8px #0f274733}
+header b{color:#fff;letter-spacing:.04em}
+header b::before{content:'';display:inline-block;width:15px;height:19px;vertical-align:-4px;margin-right:6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 80'%3E%3Cpath fill='%234fd1b5' d='M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z'/%3E%3Cpath fill='%232f86d6' d='M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z'/%3E%3C/svg%3E") no-repeat center/contain;filter:drop-shadow(0 0 5px #4fd1b5aa)}
+header button[data-mode]{background:transparent;color:#d5e0ec;font-size:14px;border-bottom-width:4px}
+header button[data-mode].on{color:#fff;background:#ffffff12;border-radius:6px 6px 0 0}
+header button[data-mode=note].on{border-color:#5fd39a}
+header button[data-mode=plan].on{border-color:#6cb8ff}
+header button[data-mode=elev].on{border-color:#4fd1b5}
+header button[data-mode=ceil].on{border-color:#b49cff}
+header button[data-mode=lay].on{border-color:#ffb347}
+header button[data-mode=sheet].on{border-color:#ffffff}
+header button:not([data-mode]){background:#ffffff2e;border-color:#ffffffa6;color:#fff;font-weight:bold}
+header #savebtn{background:#fff;border-color:#fff;color:#17365d}
+header button.main{background:#4fd1b5;border-color:#4fd1b5;color:#0f2747}
+header button:disabled{opacity:.38;border-style:dashed}
+.bar{background:#f4f7fa;border-bottom:1px solid #d3dce6}
+.grp{border-color:#d3dce6;box-shadow:0 1px 2px #17365d12}
+.grp>small{color:#17365d}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
