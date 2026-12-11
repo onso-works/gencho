@@ -208,6 +208,8 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
   <button data-dev="outlet">コンセント</button>
   <button data-dev="lan">LAN・電話</button>
   <button data-dev="remote">リモコン</button>
+  <button data-dev="smokesw">排煙スイッチ</button>
+  <button data-dev="opehandle">オペレーターハンドル</button>
   <button data-dev="ext">消火器</button>
   <button data-dev="hyd">消火栓</button>
   <button data-dev="sink">流し台</button>
@@ -217,6 +219,10 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
   <button data-dev="urinal">小便器</button>
   <button data-dev="wash">洗面台</button>
   <button data-dev="mirror">鏡</button>
+  <button data-dev="smokewin">排煙窓</button>
+  <button data-dev="handwash">手洗い器</button>
+  <button data-dev="paper">ペーパーホルダー</button>
+  <button data-dev="shelfboard">棚板</button>
 </div>
 
 <div class="bar" id="bar-ceil">
@@ -240,6 +246,8 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
 
 <div class="bar" id="bar-sheet">
   <button id="sheetprev">◀</button><select id="sheetpick"></select><button id="sheetnext">▶</button>
+  <label>縮尺 <select id="sheetscale"><option value="0">推奨</option><option value="20">1/20</option><option value="30">1/30</option><option value="50">1/50</option><option value="100">1/100</option><option value="200">1/200</option></select></label>
+  <button id="scaleprev">見比べる</button>
   <label>工事名 <input id="sheettitle" type="text" maxlength="40" placeholder="例: 〇〇ビル5階 改修工事"></label>
   <button id="sheetpdf" class="main">図面PDF出力(A3)</button>
   <button id="sheetnote">野帳へ転記</button>
@@ -666,6 +674,9 @@ const DEVICES = {
   outlet: { name: 'コンセント', w: 70,  h: 120, y: 250 },
   lan:    { name: 'LAN・電話',  w: 70,  h: 120, y: 250 },
   remote: { name: 'リモコン',   w: 120, h: 120, y: 1300 },
+  // 排煙の手動開放装置は壁付けで床から800〜1500mm(建築基準法施行令126条の3)
+  smokesw:   { name: '排煙スイッチ',         w: 150, h: 200, y: 1200 },
+  opehandle: { name: 'オペレーターハンドル', w: 120, h: 300, y: 1100 },
   // big は実寸で描く。幅と高さを直せる
   ext:    { name: '消火器',     w: 200,  h: 520,  y: 260,  big: true },
   hyd:    { name: '消火栓',     w: 750,  h: 1300, y: 850,  big: true },
@@ -675,7 +686,12 @@ const DEVICES = {
   toilet: { name: '洋式便器',   w: 400,  h: 750,  y: 375,  big: true },
   urinal: { name: '小便器',     w: 400,  h: 800,  y: 600,  big: true },
   wash:   { name: '洗面台',     w: 750,  h: 800,  y: 400,  big: true },
-  mirror: { name: '鏡',         w: 600,  h: 900,  y: 1450, big: true }
+  mirror: { name: '鏡',         w: 600,  h: 900,  y: 1450, big: true },
+  // 排煙窓は天井から80cm以内の高い所(内倒し)。手洗い器・ペーパーホルダー・棚板
+  smokewin:   { name: '排煙窓',           w: 1200, h: 400, y: 2250, big: true },
+  handwash:   { name: '手洗い器',         w: 400,  h: 300, y: 800,  big: true },
+  paper:      { name: 'ペーパーホルダー', w: 150,  h: 120, y: 700,  big: true },
+  shelfboard: { name: '棚板',             w: 900,  h: 30,  y: 1500, big: true }
 };
 
 // 設備を実寸の大きさで描く(正面から見た形)
@@ -726,8 +742,30 @@ function paintEquip(g, cx, cy, d, t, px, color) {
       rect(L + w * 0.05, T + h * 0.34, w * 0.9, h * 0.66); line(0, T + h * 0.34, 0, B);
       line(0, T + h * 0.22, 0, T + h * 0.04); line(0, T + h * 0.04, w * 0.1, T + h * 0.04);
       break;
+    case 'smokewin': {   // 枠+ガラス+内倒しの印(上の角から下のまん中へ破線)
+      rect(L, T, w, h);
+      rect(L + w * 0.04, T + h * 0.1, w * 0.92, h * 0.8, cad ? '#fff' : '#d6eefc');
+      g.save(); g.setLineDash([8 * px, 5 * px]); g.lineWidth = px;
+      line(L + w * 0.04, T + h * 0.1, 0, B - h * 0.1); line(-L - w * 0.04, T + h * 0.1, 0, B - h * 0.1);
+      g.restore();
+      break;
+    }
+    case 'handwash':     // 鉢+水栓
+      g.beginPath(); g.moveTo(L, T + h * 0.35); g.lineTo(-L, T + h * 0.35); g.lineTo(w * 0.38, B); g.lineTo(-w * 0.38, B); g.closePath();
+      g.fillStyle = '#fff'; g.fill(); g.stroke();
+      line(L, T + h * 0.35, -L, T + h * 0.35);
+      line(0, T + h * 0.35, 0, T + h * 0.05); line(0, T + h * 0.05, w * 0.14, T + h * 0.05); line(w * 0.14, T + h * 0.05, w * 0.14, T + h * 0.15);
+      break;
+    case 'paper':        // 受け+ロール
+      rect(L, T, w, h * 0.35);
+      oval(0, T + h * 0.62, w * 0.42, h * 0.38);
+      break;
+    case 'shelfboard':   // 板+受け金物
+      rect(L, T, w, h);
+      for (const x of [L + w * 0.12, -L - w * 0.12]) { line(x, B, x, B + Math.max(h * 4, 60)); line(x, B + Math.max(h * 4, 60), x + (x < 0 ? 1 : -1) * Math.max(h * 3, 45), B); }
+      break;
     case 'mirror':
-      rect(L, T, w, h, '#d6eefc');
+      rect(L, T, w, h, cad ? '#fff' : '#d6eefc');
       line(L + w * 0.18, T + h * 0.3, L + w * 0.42, T + h * 0.12); line(L + w * 0.18, T + h * 0.46, L + w * 0.62, T + h * 0.14);
       break;
   }
@@ -761,6 +799,15 @@ function paintDevice(g, cx, cy, d, px, color) {
     }
   }
   if (d.type === 'lan') g.rect(-w * 0.22, -h * 0.13, w * 0.44, h * 0.26);
+  if (d.type === 'smokesw') {   // 箱+押しボタン+「排煙」の札
+    g.rect(-w * 0.36, -h * 0.4, w * 0.72, h * 0.22);
+    g.moveTo(w * 0.2, h * 0.12); g.arc(0, h * 0.12, w * 0.2, 0, Math.PI * 2);
+  }
+  if (d.type === 'opehandle') { // 箱+巻き取りのハンドル
+    g.moveTo(w * 0.22, -h * 0.12); g.arc(0, -h * 0.12, w * 0.22, 0, Math.PI * 2);
+    g.moveTo(0, -h * 0.12); g.lineTo(w * 0.3, h * 0.08); g.lineTo(w * 0.3, h * 0.2);
+    g.rect(-w * 0.3, h * 0.3, w * 0.6, h * 0.1);
+  }
   if (d.type === 'remote') {
     g.rect(-w * 0.32, -h * 0.32, w * 0.64, h * 0.34);
     g.moveTo(-w * 0.2, h * 0.24); g.lineTo(w * 0.2, h * 0.24);
@@ -1415,6 +1462,49 @@ function paintBase(g, b, px) {
   const base = finishes.base[b.i];
   if (!base) return;
   const h = Math.max(base.h, 4 * px);   // 引きで見ても分かる太さにする
+  if (cad) {
+    g.save();
+    g.strokeStyle = '#000'; g.lineWidth = 0.6 * px;
+    baseRuns(b.i, b.w).forEach(([from, to]) => {
+      g.beginPath(); g.moveTo(b.x + from, b.y + b.h - h); g.lineTo(b.x + to, b.y + b.h - h);
+      g.moveTo(b.x + from, b.y + b.h - h); g.lineTo(b.x + from, b.y + b.h);
+      g.moveTo(b.x + to, b.y + b.h - h); g.lineTo(b.x + to, b.y + b.h); g.stroke();
+    });
+    // 引出線で「ソフト巾木 H60」。器具・建具の文字と重ならない場所を選ぶ
+    const runs = baseRuns(b.i, b.w);
+    if (runs.length) {
+      g.font = `${9.5 * px}px sans-serif`;
+      const text = `${base.type} H${base.h}`, tw = g.measureText(text).width;
+      // 注記の上端の高さ(床から)。これより下まで来る器具の文字・建具・窓の下端寸法だけをよける
+      const top = h / 2 + 30 * px;
+      const busy = devices.filter(d => {
+        if (d.face !== b.i) return false;
+        const t = DEVICES[d.type], dh = t.big ? (d.h || t.h) : Math.max(t.h, 20 * px);
+        return d.y - dh / 2 - 30 * px < top;
+      }).map(d => [d.x - 70 * px, d.x + 70 * px])
+        .concat(openings.filter(o => o.face === b.i).map(o => o.y < top ? [o.x - 10 * px, o.x + o.w + 10 * px] : [o.x + o.w, o.x + o.w + 30 * px]));
+      // 候補: 右端・左端・いちばん長い区間のまん中。文字は引出線の左(右寄せ)か右(左寄せ)
+      const long = runs.reduce((m, r) => r[1] - r[0] > m[1] - m[0] ? r : m);
+      const spots = [
+        { ax: runs[runs.length - 1][1] - 40 * px, dir: -1 },
+        { ax: runs[0][0] + 40 * px, dir: 1 },
+        { ax: (long[0] + long[1]) / 2, dir: 1 },
+        { ax: (long[0] + long[1]) / 2, dir: -1 }
+      ].filter(p => p.ax > 0 && p.ax < b.w);
+      const span = p => p.dir < 0 ? [p.ax - 22 * px - tw, p.ax] : [p.ax, p.ax + 22 * px + tw];
+      const free = p => { const [l, r] = span(p); return l > 0 && r < b.w && busy.every(([x0, x1]) => r < x0 || l > x1); };
+      const p = spots.find(free) || spots[0];
+      if (p) {
+        const ax = b.x + p.ax, ay = b.y + b.h - h / 2, tx = ax + p.dir * 12 * px, ty = ay - 22 * px;
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(tx, ty); g.lineTo(tx + p.dir * 4 * px, ty); g.stroke();
+        g.beginPath(); g.arc(ax, ay, 1.4 * px, 0, Math.PI * 2); g.fillStyle = '#000'; g.fill();
+        g.textAlign = p.dir < 0 ? 'right' : 'left'; g.textBaseline = 'middle';
+        g.fillText(text, tx + p.dir * 6 * px, ty);
+      }
+    }
+    g.restore();
+    return;
+  }
   g.save();
   baseRuns(b.i, b.w).forEach(([from, to]) => {
     g.fillStyle = '#7c6a58'; g.fillRect(b.x + from, b.y + b.h - h, to - from, h);
@@ -1465,7 +1555,7 @@ const MENUS = [
   },
   {
     bar: '#bar-elev', title: '器具・設備', attr: 'dev',
-    groups: { '電気系': ['switch', 'outlet'], '空調系': ['remote'], '通信系': ['lan'], '消防': ['ext', 'hyd'], 'キッチン': ['sink', 'upper', 'fridge'], 'トイレ・洗面': ['toilet', 'urinal', 'wash', 'mirror'] }
+    groups: { '電気系': ['switch', 'outlet'], '空調系': ['remote'], '通信系': ['lan'], '消防': ['ext', 'hyd'], '排煙': ['smokewin', 'smokesw', 'opehandle'], 'キッチン': ['sink', 'upper', 'fridge'], 'トイレ・洗面': ['toilet', 'urinal', 'wash', 'handwash', 'mirror', 'paper'], '棚・収納': ['shelfboard'] }
   },
   {
     bar: '#bar-ceil', title: '天井設備', attr: 'ceil',
@@ -4065,6 +4155,7 @@ const TOOLBARS = {
   ],
   '#bar-sheet': () => [
     ['図面選択', [$('#sheetprev'), $('#sheetpick'), $('#sheetnext')]],
+    ['縮尺', [labelOf('#sheetscale'), $('#scaleprev')]],
     ['表題欄', [labelOf('#sheettitle')]],
     ['出力', [$('#sheetpdf'), $('#sheetnote'), $('#sheetfit')]]
   ],
@@ -4096,7 +4187,7 @@ function arrangeBars() {
 </script>
 <script>
 // 清書図面。スケッチした内容を、枠と表題欄の付いたA3の図面にまとめる
-let sheetIndex = 0, sheetCache = null, drawingTitle = '';
+let sheetIndex = 0, sheetCache = null, drawingTitle = '', sheetScale = 0;   // 0 = 自動
 let cleanSheet = false;   // 清書中は、色分けや付せんの代わりに仕上表を使う
 let wallWeight = 1;       // 清書は外周の線を太くする
 let sheetDesign = 'cad';       // 'cad' CAD風(2026-12-12採用・既定) / 'new' その前の見た目 / 'classic' 最初の見た目
@@ -4164,9 +4255,10 @@ const LOGO_PATHS = [['#4fd1b5', 'M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 
 function paintCadTitle(g, sheet, scale) {
   const d = new Date();
   const cells = [
-    ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 150],
+    ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 120],
     ['図面名称', sheet.name, 80],
     ['縮尺', `1/${scale}(A3)`, 36],
+    ['天井高', `CH ${fmt(ch)}`, 30],
     ['作成日', `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 36],
     ['作成', '', 70],
     ['図番', sheet.no, 32]
@@ -4176,12 +4268,12 @@ function paintCadTitle(g, sheet, scale) {
     if (i) paperLine(g, x, 269, x, 289, 0.35);
     paperText(g, label, x + 1.6, 271.8, 2.1);
     paperLine(g, x, 273.8, x + w, 273.8, 0.13);
-    if (i === 4) {
+    if (i === 5) {
       g.save(); g.translate(x + 4, 275.2); g.scale(0.15, 0.15);
       LOGO_PATHS.forEach(([c, p]) => { g.fillStyle = c; g.fill(new Path2D(p)); });
       g.restore();
       paperText(g, 'オンソー有限会社', x + 15, 281.4, 4.3, { bold: true, max: w - 17 });
-    } else paperText(g, value, x + w / 2, 281.6, i === 1 || i === 5 ? 5.6 : i === 0 ? 4.6 : 3.8, { align: 'center', bold: i === 0 || i === 1 || i === 5, max: w - 4 });
+    } else paperText(g, value, x + w / 2, 281.6, i === 1 || i === 6 ? 5.6 : i === 0 ? 4.6 : 3.8, { align: 'center', bold: i === 0 || i === 1 || i === 3 || i === 6, max: w - 4 });
     x += w;
   });
 }
@@ -4204,9 +4296,10 @@ function paintFrame(g, sheet, scale) {
   if (cad) return paintCadTitle(g, sheet, scale);
   const d = new Date();
   const cells = [
-    ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 150],
+    ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 120],
     ['図面名称', sheet.name, 80],
     ['縮尺', `1/${scale} (A3)`, 36],
+    ['天井高', `CH ${fmt(ch)}`, 30],
     ['作成日', `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 36],
     ['施工', 'オンソー有限会社', 70],
     ['図番', sheet.no, 32]
@@ -4214,10 +4307,10 @@ function paintFrame(g, sheet, scale) {
   let x = 8;
   cells.forEach(([label, value, w], i) => {
     if (i) paperLine(g, x, 269, x, 289, 0.35);
-    const solid = fine && (i === 1 || i === 5);   // 図面名と図番は紺で目立たせる
+    const solid = fine && (i === 1 || i === 6);   // 図面名と図番は紺で目立たせる
     if (solid) { g.fillStyle = NAVY; g.fillRect(x, 269, w, 20); }
     paperText(g, label, x + 2, 272.5, fine ? 2.2 : 2.6, { color: solid ? '#c7d2e5' : fine ? '#6b7480' : '#555' });
-    paperText(g, value, x + w / 2, 281.5, i === 1 || i === 5 ? (fine ? 7 : 6) : 4.8, { align: 'center', bold: i !== 2 && i !== 3, max: w - 4, color: solid ? '#fff' : undefined });
+    paperText(g, value, x + w / 2, 281.5, i === 1 || i === 6 ? (fine ? 7 : 6) : 4.8, { align: 'center', bold: i !== 2 && i !== 4, max: w - 4, color: solid ? '#fff' : undefined });
     x += w;
   });
 }
@@ -4239,7 +4332,7 @@ function paperHead(g, y, title) {
 // 平面図のまん中に、床面積と天井高を書く。物と重ならない場所を選ぶ
 function paintRoomName(g, px, onCeil) {
   const [x0, y0, x1, y1] = bounds(), w = x1 - x0, h = y1 - y0;
-  const bw = (cad ? 118 : 150) * px, bh = (onCeil ? (cad ? 26 : 32) : (cad ? 40 : 50)) * px;
+  const bw = (cad ? 118 : 150) * px, bh = (cad ? 24 : 30) * px;
   const things = (onCeil ? (typeof ceilItems !== 'undefined' ? ceilItems : []).map(c => [c.x - 350, c.y - 350, c.x + 350, c.y + 350]) : [])
     .concat(partitions.concat(demos).map(p => [Math.min(p.x1, p.x2) - 200, Math.min(p.y1, p.y2) - 300, Math.max(p.x1, p.x2) + 200, Math.max(p.y1, p.y2) + 200])
     .concat(furniture.map(f => { const s = furnSize(f); return [f.x - s.w / 2, f.y - s.h / 2, f.x + s.w / 2, f.y + s.h / 2]; })));
@@ -4262,10 +4355,7 @@ function paintRoomName(g, px, onCeil) {
   if (onCeil) {
     g.font = `bold ${15 * k * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy);
   } else {
-    g.font = `bold ${16 * k * px}px sans-serif`; g.fillText(`${(Geo.area(model) / 1e6).toFixed(2)} ㎡`, cx, cy - 10 * k * px);
-    g.strokeStyle = cad ? '#000' : INK; g.lineWidth = 0.4 * px;
-    g.beginPath(); g.moveTo(cx - bw / 2 + 8 * px, cy + 2 * k * px); g.lineTo(cx + bw / 2 - 8 * px, cy + 2 * k * px); g.stroke();
-    g.font = `bold ${14 * k * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy + 14 * k * px);
+    g.font = `bold ${16 * k * px}px sans-serif`; g.fillText(`${(Geo.area(model) / 1e6).toFixed(2)} ㎡`, cx, cy);
   }
   g.restore();
 }
@@ -4375,7 +4465,13 @@ function paintSide(g, key) {
     y = paperTable(g, y, '面積', [area]);
     paperTable(g, y, '建具表', openings.map(o => [faceName(o.face), `${FITTINGS[fittingType(o)].name} ${o.w}×${o.h}${o.demo ? ' 撤去' : ''}`]));
   } else if (key === 'elev') {
-    paperTable(g, y, '内部仕上表(既存)', finishRows());
+    y = paperTable(g, y, '内部仕上表(既存)', finishRows());
+    const used = Object.keys(DEVICES).filter(type => devices.some(d => d.type === type));
+    if (used.length) paperTable(g, y, '器具表', used.map(type => {
+      const list = devices.filter(d => d.type === type);
+      const faces = [...new Set(list.map(d => faceName(d.face).replace('面', '')))].join('・');
+      return [DEVICES[type].name, `${list.length}か所 (${faces})`];
+    }));
   } else if (key === 'ceil') {
     y = paperTable(g, y, '天井', [['仕上', finishRows().find(r => r[0] === '天井')[1]], ['天井高', `CH ${fmt(ch)}`], ['天井面積', area[1]]]);
     const used = Object.keys(CEIL).filter(type => ceilItems.some(it => it.type === type));
@@ -4420,6 +4516,13 @@ function condenseText(g, k) {
   g.fillText = run(fill); g.strokeText = run(stroke);
   g.measureText = t => ({ width: measure(t).width * k });
 }
+const sheetScaleNote = {};
+// その図が用紙に入るための縮尺。fit = 入る中でいちばん大きい標準の縮尺(推奨)
+function scaleNeed(key) {
+  const d = drawingOf(key), [x0, y0, x1, y1] = d.box;
+  const need = Math.max((x1 - x0) / (AREA.w - d.margin * 2), (y1 - y0) / (AREA.h - d.margin * 2));
+  return { need, fit: SCALES.find(s => s >= need) || Math.ceil(need / 100) * 100 };
+}
 function buildSheet(sheet, dpm = DOTS_PER_MM) {
   const c = document.createElement('canvas');
   c.width = Math.round(420 * dpm); c.height = Math.round(297 * dpm);
@@ -4431,15 +4534,17 @@ function buildSheet(sheet, dpm = DOTS_PER_MM) {
   try {
     const d = drawingOf(sheet.key), [x0, y0, x1, y1] = d.box;
     // 用紙に収まる、いちばん大きい縮尺
-    const need = Math.max((x1 - x0) / (AREA.w - d.margin * 2), (y1 - y0) / (AREA.h - d.margin * 2));
-    const scale = SCALES.find(s => s >= need) || Math.ceil(need / 100) * 100;
+    const { need, fit } = scaleNeed(sheet.key);
+    const scale = sheetScale && sheetScale >= need ? sheetScale : fit;   // 選んだ縮尺で入らない図は自動
+    sheetScaleNote[sheet.key] = sheetScale && scale !== sheetScale ? fit : 0;
     g.save();
     g.translate(AREA.x + AREA.w / 2 - (x0 + x1) / 2 / scale, AREA.y + AREA.h / 2 - (y0 + y1) / 2 / scale);
     g.scale(1 / scale, 1 / scale);
-    d.paint(g, 0.25 * scale);   // 画面の1ピクセル分を、紙の0.25mmにする
-    if (fine && sheet.key === 'plan') { paintPartitionPlace(g, 0.25 * scale); paintRoomName(g, 0.25 * scale); }
-    if (fine && sheet.key === 'ceil') paintRoomName(g, 0.25 * scale, true);
-    if (cad && sheet.key === 'plan') paintOverallDims(g, 0.25 * scale);
+    // 画面の1ピクセル分を、紙の0.25mmにする。用紙いっぱいより小さい縮尺を選んだときは、記号と文字も少し小さく
+    const px = 0.25 * scale * Math.max(0.6, Math.min(1, fit / scale));
+    d.paint(g, px);
+    if (fine && sheet.key === 'plan') { paintPartitionPlace(g, px); paintRoomName(g, px); }
+    if (cad && sheet.key === 'plan') paintOverallDims(g, px);
     g.restore();
     paintFrame(g, sheet, scale);
     paintSide(g, sheet.key);
@@ -4459,6 +4564,7 @@ function renderSheet() {
     sheetCache = buildSheet(list[sheetIndex]);
     $('#sheetpick').innerHTML = list.map((s, i) => `<option value="${i}">${s.no} ${s.name}</option>`).join('');
     $('#sheetpick').value = sheetIndex;
+    $('#sheetscale').options[0].textContent = `推奨(1/${scaleNeed(list[sheetIndex].key).fit})`;
   }
   if (!views.sheet) views.sheet = fitBox(0, 0, sheetCache.width, sheetCache.height, 12);
   const v = views.sheet;
@@ -4477,7 +4583,13 @@ function initSheet() {
   $('#sheetprev').onclick = () => showSheet(Math.max(0, sheetIndex - 1));
   $('#sheetnext').onclick = () => showSheet(sheetIndex + 1);
   $('#sheettitle').onchange = e => { drawingTitle = e.target.value.trim(); save(); showSheet(sheetIndex); };
+  $('#sheetscale').onchange = e => {
+    sheetScale = +e.target.value; save(); showSheet(sheetIndex);
+    const over = Object.entries(sheetScaleNote).filter(([, v]) => v);
+    if (over.length) $('#hint').textContent = `1/${sheetScale}では用紙に入らない図は、入る縮尺(1/${over[0][1]}など)で出します`;
+  };
   $('#sheetfit').onclick = () => { views.sheet = null; render(); };
+  $('#scaleprev').onclick = openScalePreview;
   $('#sheetpdf').onclick = () => {
     if (!model) return say('先に「平面図」で部屋の形を描いてください');
     exportPdf(sheetPages(), 420, '_図面');
@@ -4487,6 +4599,44 @@ function initSheet() {
     const page = await imagePage(buildSheet(sheetList()[sheetIndex]).toDataURL('image/jpeg', 0.92));
     setMode('note'); addPages([page]);
   };
+}
+
+// 縮尺ごとの仕上がりを並べて見せ、タップで決める
+function openScalePreview() {
+  if (!model) return say('先に「平面図」で部屋の形を描いてください');
+  const sheet = sheetList()[sheetIndex], { need, fit } = scaleNeed(sheet.key);
+  const choices = [{ v: 0, label: `推奨 1/${fit}` }].concat([20, 30, 50, 100, 200].filter(s => s !== fit).map(s => ({ v: s, label: `1/${s}` })));
+  const wrap = document.createElement('div');
+  wrap.id = 'scalebox';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0f172acc;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:18px';
+  wrap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;width:min(1100px,100%);color:#fff;margin-bottom:12px">
+    <b style="font-size:17px">縮尺を見比べる(${sheet.no} ${sheet.name})　タップで決定</b>
+    <button id="scaleclose" style="font-size:15px;padding:6px 14px">閉じる</button></div>
+    <div id="scalegrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;width:min(1100px,100%)"></div>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('#scaleclose').onclick = close;
+  wrap.onclick = e => { if (e.target === wrap) close(); };
+  const grid = wrap.querySelector('#scalegrid');
+  const keep = sheetScale;
+  choices.forEach((c, i) => {
+    const ok = c.v === 0 || c.v >= need, now = c.v === keep;
+    const card = document.createElement('button');
+    card.style.cssText = `background:#fff;border-radius:10px;padding:8px;text-align:left;border:3px solid ${now ? '#1769c2' : 'transparent'};opacity:${ok ? 1 : 0.45}`;
+    card.innerHTML = `<div style="font-weight:bold;font-size:15px;margin-bottom:6px">${c.label}${now ? '　(今の設定)' : ''}${ok ? '' : '　用紙に入りません'}</div><div class="thumb" style="aspect-ratio:420/297;background:#f1f3f6;border:1px solid #d5dae1"></div>`;
+    grid.appendChild(card);
+    if (!ok) { card.disabled = true; return; }
+    card.onclick = () => {
+      sheetScale = c.v; $('#sheetscale').value = String(c.v); save(); close(); showSheet(sheetIndex);
+    };
+    // 1枚ずつ少し待って描く(画面を止めない)
+    setTimeout(() => {
+      if (!wrap.isConnected) return;
+      sheetScale = c.v;
+      try { const cv = buildSheet(sheet, 2); cv.style.cssText = 'width:100%;height:100%;display:block'; card.querySelector('.thumb').replaceChildren(cv); }
+      finally { sheetScale = keep; }
+    }, 60 * (i + 1));
+  });
 }
 
 </script>
@@ -4555,7 +4705,7 @@ function openDb() {
   });
 }
 function stateData() {
-  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch };
+  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale };
 }
 function save() {
   clearTimeout(saveTimer);
@@ -4583,6 +4733,7 @@ async function applyState(data) {
   demos = data.demos || []; checks = data.checks || {};
   finishes = Object.assign(emptyFinishes(), data.finishes);
   drawingTitle = data.drawingTitle || ''; $('#sheettitle').value = drawingTitle;
+  sheetScale = data.sheetScale || 0; $('#sheetscale').value = String(sheetScale);
   layouts = Object.assign({ floor: null, ceil: null }, data.layouts); syncLayBar();
   takeoffOpt = Object.assign({ room: '室内', cloth: true, floor: true, layers: 1, newDoors: 0 }, data.takeoffOpt);
   await restorePins(data);
