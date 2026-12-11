@@ -124,7 +124,8 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
 .grp #measurebtn.on,.grp #pinbtn.on,.grp #pillarbtn.on{background:#17365d;border-color:#17365d;color:#fff}
 .grp #partbtn{font-weight:bold;border-color:#1565c0!important;color:#1565c0}
 .grp #partbtn.on{color:#fff}
-#redraw{color:#8a97a6}
+.grp #redraw{color:#c62828;border-color:#e6a3a3;font-weight:bold}
+.grp #redraw.arm{background:#c62828;border-color:#c62828;color:#fff}
 .grp #sheettitle{width:210px}
 
 /* 配色 D案(2026-12-13 本人承認。ChatGPT・Geminiの意見を反映): 帯は紺、色は選んだタブの下線だけ */
@@ -200,7 +201,7 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button id="partbtn" style="border-color:#1565c0;color:inherit">新設間仕切</button>
   <label>壁厚 <select id="partthick"><option value="70">70</option><option value="90" selected>90</option><option value="109">109</option><option value="115">115</option><option value="125">125</option><option value="150">150</option></select></label>
   <span class="sep"></span>
-  <button id="redraw">外形を描き直す</button>
+  <button id="redraw">リセット</button>
   
   <button id="fit">全体表示</button>
   <button id="planpage" class="main">野帳へ転記</button>
@@ -5954,7 +5955,20 @@ $('#delpage').onclick = () => {
   });
 };
 $('#export').onclick = () => exportPdf(pages);
-$('#redraw').onclick = () => { if (model) snapshot(); model = null; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; demos = []; pins = []; layouts = { floor: null, ceil: null }; finishes = emptyFinishes(); setFinish(null); views.lay = null; setDemoMode(false); setPinMode(false); setMeasureMode(false); selFurn = null; setPlacingFurn(null); selPart = null; setPartMode(false); views.ceil = null; sel = null; selFit = null; setPlacing(null); save(); showEdgePanel(); };
+let resetArm = null;
+$('#redraw').onclick = () => {
+  const b = $('#redraw');
+  if (!model) return say('まだ部屋が描かれていません');
+  if (!resetArm) {
+    b.classList.add('arm'); b.textContent = 'もう一度押すと全部消去';
+    b.title = '平面図・展開図・天井伏図・割付図の内容を消します(↶ 戻るで元に戻せます)';
+    resetArm = setTimeout(() => { resetArm = null; b.classList.remove('arm'); b.textContent = 'リセット'; }, 4000);
+    return;
+  }
+  clearTimeout(resetArm); resetArm = null; b.classList.remove('arm'); b.textContent = 'リセット';
+  resetPlanAll();
+};
+function resetPlanAll() { if (model) snapshot(); model = null; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; demos = []; pins = []; layouts = { floor: null, ceil: null }; finishes = emptyFinishes(); setFinish(null); views.lay = null; setDemoMode(false); setPinMode(false); setMeasureMode(false); selFurn = null; setPlacingFurn(null); selPart = null; setPartMode(false); views.ceil = null; sel = null; selFit = null; setPlacing(null); save(); showEdgePanel(); };
 $$('[data-dev]').forEach(b => b.onclick = () => {
   if (!model) return say('先に「平面図」で部屋の形を描いてください');
   selFace = null; selDev = null; selElevFit = null; $('#panel').classList.remove('show');
