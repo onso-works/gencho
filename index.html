@@ -196,9 +196,11 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
   <button data-fit="counter">面台</button>
 </div>
 
+<label class="chbox">天井高 CH <input id="chplan" class="chin" type="number" inputmode="numeric" value="2500"> mm</label>
+<label class="chbox">天井高 CH <input id="chceil" class="chin" type="number" inputmode="numeric" value="2500"> mm</label>
 <div class="bar" id="bar-elev">
   <span class="seg"><button data-elevmode="sketch">写真から作図</button><button data-elevmode="photo">写真を下敷き</button></span>
-  <label>天井高 CH <input id="ch" type="number" inputmode="numeric" value="2500"> mm</label>
+  <label>天井高 CH <input id="ch" class="chin" type="number" inputmode="numeric" value="2500"> mm</label>
   <button id="elevfit">全体表示</button>
   <button id="elevpage" class="main">野帳へ転記</button>
   <span class="sep"></span>
@@ -4044,6 +4046,7 @@ const TOOLBARS = {
   ],
   '#bar-plan': () => [
     ['現況調査', [menuButton('fp'), $('#oabtn'), $('#measurebtn'), $('#pinbtn')]],
+    ['天井高', [labelOf('#chplan')]],
     ['撤去・新設', [$('#demobtn'), $('#partbtn'), labelOf('#partthick')]],
     ['部材配置', [menuButton('fit'), $('#pillarbtn'), menuButton('furn')]],
     ['図面', [$('#fit'), $('#planpage'), $('#redraw')]]
@@ -4056,6 +4059,7 @@ const TOOLBARS = {
   ],
   '#bar-ceil': () => [
     ['現況調査', [menuButton('fc')]],
+    ['天井高', [labelOf('#chceil')]],
     ['部材配置', [menuButton('ceil'), labelOf('#ceilgrid')]],
     ['図面', [$('#ceilfit'), $('#ceilpage')]]
   ],
@@ -4233,11 +4237,12 @@ function paperHead(g, y, title) {
   paperText(g, title, 336, y + 3.4, 3.3, { bold: true, color: '#fff' });
 }
 // 平面図のまん中に、床面積と天井高を書く。物と重ならない場所を選ぶ
-function paintRoomName(g, px) {
+function paintRoomName(g, px, onCeil) {
   const [x0, y0, x1, y1] = bounds(), w = x1 - x0, h = y1 - y0;
-  const bw = (cad ? 118 : 150) * px, bh = (cad ? 36 : 46) * px;
-  const things = partitions.concat(demos).map(p => [Math.min(p.x1, p.x2) - 200, Math.min(p.y1, p.y2) - 300, Math.max(p.x1, p.x2) + 200, Math.max(p.y1, p.y2) + 200])
-    .concat(furniture.map(f => { const s = furnSize(f); return [f.x - s.w / 2, f.y - s.h / 2, f.x + s.w / 2, f.y + s.h / 2]; }));
+  const bw = (cad ? 118 : 150) * px, bh = (onCeil ? (cad ? 26 : 32) : (cad ? 40 : 50)) * px;
+  const things = (onCeil ? (typeof ceilItems !== 'undefined' ? ceilItems : []).map(c => [c.x - 350, c.y - 350, c.x + 350, c.y + 350]) : [])
+    .concat(partitions.concat(demos).map(p => [Math.min(p.x1, p.x2) - 200, Math.min(p.y1, p.y2) - 300, Math.max(p.x1, p.x2) + 200, Math.max(p.y1, p.y2) + 200])
+    .concat(furniture.map(f => { const s = furnSize(f); return [f.x - s.w / 2, f.y - s.h / 2, f.x + s.w / 2, f.y + s.h / 2]; })));
   const spots = [[0.5, 0.5], [0.33, 0.5], [0.33, 0.78], [0.5, 0.78], [0.8, 0.45], [0.25, 0.35], [0.5, 0.25], [0.78, 0.75], [0.62, 0.78], [0.2, 0.65], [0.8, 0.7]];
   // 壁のへこみにかからないよう、枠のまわりまで部屋の中にある場所だけ使う
   const poly = Geo.outline(model);
@@ -4254,8 +4259,14 @@ function paintRoomName(g, px) {
   const k = cad ? 0.75 : 1;
   g.strokeStyle = cad ? '#000' : INK; g.lineWidth = (cad ? 0.6 : 1) * px; g.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
   g.fillStyle = cad ? '#000' : INK; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `bold ${16 * k * px}px sans-serif`; g.fillText(`${(Geo.area(model) / 1e6).toFixed(2)} ㎡`, cx, cy - 9 * k * px);
-  g.font = `${12 * k * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy + 12 * k * px);
+  if (onCeil) {
+    g.font = `bold ${15 * k * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy);
+  } else {
+    g.font = `bold ${16 * k * px}px sans-serif`; g.fillText(`${(Geo.area(model) / 1e6).toFixed(2)} ㎡`, cx, cy - 10 * k * px);
+    g.strokeStyle = cad ? '#000' : INK; g.lineWidth = 0.4 * px;
+    g.beginPath(); g.moveTo(cx - bw / 2 + 8 * px, cy + 2 * k * px); g.lineTo(cx + bw / 2 - 8 * px, cy + 2 * k * px); g.stroke();
+    g.font = `bold ${14 * k * px}px sans-serif`; g.fillText(`CH = ${fmt(ch)}`, cx, cy + 14 * k * px);
+  }
   g.restore();
 }
 
@@ -4427,6 +4438,7 @@ function buildSheet(sheet, dpm = DOTS_PER_MM) {
     g.scale(1 / scale, 1 / scale);
     d.paint(g, 0.25 * scale);   // 画面の1ピクセル分を、紙の0.25mmにする
     if (fine && sheet.key === 'plan') { paintPartitionPlace(g, 0.25 * scale); paintRoomName(g, 0.25 * scale); }
+    if (fine && sheet.key === 'ceil') paintRoomName(g, 0.25 * scale, true);
     if (cad && sheet.key === 'plan') paintOverallDims(g, 0.25 * scale);
     g.restore();
     paintFrame(g, sheet, scale);
@@ -4577,7 +4589,7 @@ async function applyState(data) {
   for (const p of pages) p.img = p.src ? await loadImage(p.src) : null;
   cur = data.cur; model = data.model; openings = data.openings || []; devices = data.devices || []; partitions = data.partitions || []; furniture = data.furniture || []; ceilItems = data.ceilItems || []; ceilGrid = data.ceilGrid || 'none';
   $('#ceilgrid').value = ceilGrid; ch = data.ch || 2500;
-  $('#ch').value = ch;
+  $$('.chin').forEach(i => i.value = ch);
   await restorePhotos(data);
   sketchShapes = data.sketchShapes || []; elevMode = data.elevMode || 'sketch';
   $$('[data-elevmode]').forEach(b => b.classList.toggle('on', b.dataset.elevmode === elevMode));
@@ -5786,11 +5798,12 @@ $$('[data-fit]').forEach(b => b.onclick = () => {
 });
 $('#fit').onclick = () => { views.plan = null; render(); };
 $('#elevfit').onclick = () => { views.elev = null; render(); };
-$('#ch').onchange = e => {
+// 天井高は平面図・展開図・天井伏図のどこで入れても同じ値
+$$('.chin').forEach(inp => inp.onchange = e => {
   const v = +e.target.value;
   if (v >= 500 && v <= 20000) { ch = v; views.elev = null; save(); render(); }
-  else e.target.value = ch;
-};
+  $$('.chin').forEach(i => i.value = ch);
+});
 $('#planpage').onclick = () => sendToPage('plan');
 $('#elevpage').onclick = () => sendToPage('elev');
 window.addEventListener('resize', () => { views.note = views.plan = views.elev = views.ceil = views.sheet = null; resize(); });
