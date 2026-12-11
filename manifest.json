@@ -1,0 +1,15 @@
+{
+ "name": "現調ノート",
+ "short_name": "現調ノート",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#0d1b2e",
+ "theme_color": "#0d1b2e",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "1024x1024",
+   "type": "image/png"
+  }
+ ]
+}
