@@ -150,6 +150,10 @@ header button:disabled{opacity:.38;border-style:dashed}
 .bar{background:#f4f7fa;border-bottom:1px solid #d3dce6}
 .grp{border-color:#d3dce6;box-shadow:0 1px 2px #17365d12}
 .grp>small{color:#17365d}
+.wallmenu.wd{border-color:#d32f2f!important;color:#d32f2f;font-weight:bold}
+.wallmenu.wn{border-color:#1565c0!important;color:#1565c0;font-weight:bold}
+.wallmenu.wd.on{background:#d32f2f!important;color:#fff!important}
+.wallmenu.wn.on{background:#1565c0!important;color:#fff!important}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -199,11 +203,14 @@ header button:disabled{opacity:.38;border-style:dashed}
 
 <div class="bar" id="bar-plan">
   <button id="measurebtn">実測</button>
-  <button id="demobtn">撤去</button>
+  <button id="demobtn" style="display:none">撤去</button>
+  <button data-wd="lgs">造作壁</button><button data-wd="ranma">造作壁ランマオープン</button><button data-wd="steel">パーテーション</button><button data-wd="glass">ガラスパーテーション</button>
+  <button data-wn="lgs">造作壁</button><button data-wn="ranma">造作壁ランマオープン</button><button data-wn="steel">パーテーション</button><button data-wn="glass">ガラスパーテーション</button>
+  <label class="ranbox" id="ranbox-wd" style="display:none">ランマH <input class="ranh" type="number" inputmode="numeric" value="2100" style="width:80px"></label>
+  <label class="ranbox" id="ranbox-wn" style="display:none">ランマH <input class="ranh" type="number" inputmode="numeric" value="2100" style="width:80px"></label>
   <button id="pinbtn">現況写真</button>
   <button id="memoplan" data-ex="memo">文字メモ</button>
-  <button id="partbtn" style="border-color:#1565c0;color:inherit">新設間仕切</button>
-  <label>種類 <select id="partkind"><option value="lgs">LGS壁</option><option value="steel">パーテーション</option></select></label>
+  <button id="partbtn" style="display:none">新設</button>
   <label>壁厚 <select id="partthick"><option value="40">40</option><option value="60">60</option><option value="70">70</option><option value="90" selected>90</option><option value="109">109</option><option value="115">115</option><option value="125">125</option><option value="150">150</option></select></label>
   <span class="sep"></span>
   <button id="redraw">全消去</button>
@@ -1676,6 +1683,9 @@ const MENUS = [
       '建物': ['ps', 'eps', 'step', 'exit']
     }
   },
+  // 後ろに足すほど左に並ぶので、新設を先に書く
+  { bar: '#bar-plan', title: '新設する壁', attr: 'wn', groups: { '壁の種類': ['lgs', 'ranma', 'steel', 'glass'] } },
+  { bar: '#bar-plan', title: '撤去する壁', attr: 'wd', groups: { '壁の種類': ['lgs', 'ranma', 'steel', 'glass'] } },
   {
     bar: '#bar-plan', title: '建具', attr: 'fit',
     groups: { '扉': ['swing', 'double', 'slide', 'bypass', 'fold', 'glass', 'auto'], '窓・サッシ': ['sash', 'fix'], 'その他': ['opening', 'counter'] }
@@ -1711,6 +1721,16 @@ function menuIcon(attr, key) {
     g.fillStyle = col || '#fff'; g.fillRect(8, 6, 28, 24);
     g.strokeStyle = '#555'; g.lineWidth = 1; g.strokeRect(8, 6, 28, 24);
     if (!col) { g.beginPath(); g.moveTo(14, 11); g.lineTo(30, 25); g.moveTo(30, 11); g.lineTo(14, 25); g.stroke(); }
+  } else if (attr === 'wd' || attr === 'wn') {
+    const col = attr === 'wd' ? '#d32f2f' : '#1565c0';
+    g.strokeStyle = col; g.lineWidth = 1.4; g.fillStyle = key === 'glass' ? '#d6eefc' : '#fff';
+    g.fillRect(4, 13, 36, 10);
+    g.beginPath();
+    if (key === 'lgs' || key === 'ranma') for (let x = 6; x < 38; x += 6) { g.moveTo(x, 23); g.lineTo(x + 5, 13); }
+    else { g.moveTo(4, 18); g.lineTo(40, 18); for (const x of [16, 28]) { g.moveTo(x, 13); g.lineTo(x, 23); } }
+    g.stroke();
+    if (key === 'ranma') g.setLineDash([4, 3]);
+    g.strokeRect(4, 13, 36, 10);
   } else if (attr === 'furn') {
     const t = FURN[key], tall = ['desk', 'desk10', 'island', 'meet4', 'meet6'].includes(key) ? t.d + 750 : t.d;
     const k = Math.min(40 / t.w, 32 / tall);
@@ -1740,6 +1760,7 @@ function initMenus() {
     const bar = $(m.bar);
     const open = document.createElement('button');
     open.className = m.finish ? 'menu-open fin-open' : 'menu-open';
+    if (m.attr === 'wd' || m.attr === 'wn') open.classList.add('wallmenu', m.attr);
     const pop = document.createElement('div');
     pop.className = 'menu'; pop.hidden = true;
     const side = document.createElement('div');
@@ -1813,7 +1834,17 @@ function updateMenus() {
 <script>
 // 間仕切り壁。位置は部屋の左上を基準にした壁の芯(mm)
 let partitions = [], partMode = false, selPart = null, partThick = 90, partDraft = null;
-let partKind = 'lgs';      // 'lgs' LGS壁 / 'steel' スチールパーテーション
+// 撤去も新設も同じ4種類。t は壁厚の初めの値
+const WALL_KINDS = {
+  lgs:   { name: '造作壁', t: 90 },
+  ranma: { name: '造作壁ランマオープン', t: 90 },
+  steel: { name: 'パーテーション', t: 70 },
+  glass: { name: 'ガラスパーテーション', t: 70 }
+};
+const wallKind = w => WALL_KINDS[w.kind] ? w.kind : 'lgs';
+const isStud = w => wallKind(w) === 'lgs' || wallKind(w) === 'ranma';   // 造作壁(LGS下地)
+const wallTop = w => wallKind(w) === 'ranma' ? Math.min(w.h || 2100, ch) : ch;   // 壁の高さ
+let partKind = 'lgs', ranH = 2100;
 let draftIsDemo = false;   // 今引いているのが解体の線か
 let partChain = [], partTimer = null, partHoldAt = null;   // 折れ曲がりの途中
 const CORNER_WAIT = 2000;   // この時間止まると角になる(ミリ秒)
@@ -1833,13 +1864,13 @@ function paintPartition(g, px, box, w, picked, style) {
   const s0 = joined(w.x1, w.y1) ? -t / 2 : 0, s1 = joined(w.x2, w.y2) ? len + t / 2 : len;
   g.translate(a.x, a.y);
   g.rotate(Math.atan2(uy, ux));
-  g.fillStyle = fine && !style ? '#dbe7f3' : '#fff'; g.fillRect(s0, -t / 2, s1 - s0, t);
+  g.fillStyle = wallKind(w) === 'glass' ? '#d6eefc' : fine && !style ? '#dbe7f3' : '#fff'; g.fillRect(s0, -t / 2, s1 - s0, t);
   // 中の斜線
   g.save();
   g.beginPath(); g.rect(s0, -t / 2, s1 - s0, t); g.clip();
   const step = Math.max(t * 0.75, 6 * px);
   g.beginPath();
-  if (w.kind === 'steel') {
+  if (!isStud(w)) {
     // パネルの割り付け(900ごとの方立)と芯の線。撤去は×
     for (let x = 900; x < len; x += 900) { g.moveTo(x, -t / 2); g.lineTo(x, t / 2); }
     g.moveTo(s0, 0); g.lineTo(s1, 0);
@@ -1848,6 +1879,7 @@ function paintPartition(g, px, box, w, picked, style) {
   g.restore();
   g.strokeStyle = red; g.lineWidth = (fine ? 1.5 : 1.8) * px;
   if (fine && style) g.setLineDash([12 * px, 6 * px]);
+  else if (wallKind(w) === 'ranma') g.setLineDash([7 * px, 4 * px]);
   g.strokeRect(s0, -t / 2, s1 - s0, t);
   g.restore();
   // 長さと壁厚
@@ -1859,7 +1891,9 @@ function paintPartition(g, px, box, w, picked, style) {
   g.rotate(ang);
   g.font = `bold ${13 * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
   g.lineWidth = 4 * px; g.strokeStyle = '#fff'; g.fillStyle = red;
-  const text = (w.kind === 'steel' ? 'SP ' : '') + (style ? style.label(w) : `${fmt(len)}(厚${w.t})`);
+  const ran = wallKind(w) === 'ranma' ? ` H${fmt(wallTop(w))}` : '';
+  const kind = WALL_KINDS[wallKind(w)].name.replace('造作壁ランマオープン', '造作壁ランマ開');
+  const text = style ? `${kind} ${style.label(w)}${ran}` : `${kind} ${fmt(len)}(厚${w.t})${ran}`;
   const up = -t / 2 - (fine ? 9 : 4) * px;
   g.strokeText(text, 0, up);
   g.fillText(text, 0, up);
@@ -1909,7 +1943,7 @@ function startPartition(screen) {
   const s = snapPoint(q, -1) || { x: Math.round(q.x / 10) * 10, y: Math.round(q.y / 10) * 10 };
   selPart = null; sel = null; selFit = null;
   $('#panel').classList.remove('show');
-  partDraft = { x1: Math.round(s.x), y1: Math.round(s.y), x2: Math.round(s.x), y2: Math.round(s.y), t: partThick, kind: partKind };
+  partDraft = { x1: Math.round(s.x), y1: Math.round(s.y), x2: Math.round(s.x), y2: Math.round(s.y), t: partThick, kind: partKind, h: ranH };
   partChain = [];
   gesture = { newPart: true };
   partHoldAt = null;
@@ -1923,7 +1957,7 @@ function watchCorner(screen) {
   partTimer = setTimeout(() => {
     if (!partDraft || partLength(partDraft) < 150) return;
     partChain.push(partDraft);
-    partDraft = { x1: partDraft.x2, y1: partDraft.y2, x2: partDraft.x2, y2: partDraft.y2, t: partDraft.t, kind: partDraft.kind };
+    partDraft = { x1: partDraft.x2, y1: partDraft.y2, x2: partDraft.x2, y2: partDraft.y2, t: partDraft.t, kind: partDraft.kind, h: partDraft.h };
     render();
   }, CORNER_WAIT);
 }
@@ -1955,7 +1989,7 @@ function movePartition(screen, depth = 0) {
       // 角を作る
       endAt(d, flat, along);
       partChain.push(d);
-      partDraft = { x1: d.x2, y1: d.y2, x2: d.x2, y2: d.y2, t: d.t, kind: d.kind, axis: flat ? 'v' : 'h' };
+      partDraft = { x1: d.x2, y1: d.y2, x2: d.x2, y2: d.y2, t: d.t, kind: d.kind, h: d.h, axis: flat ? 'v' : 'h' };
     } else if (partChain.length) {
       partDraft = partChain.pop();        // 戻して引き直したら、前の角を取り消す
     } else if (Math.abs(off) > Math.abs(along)) {
@@ -1981,7 +2015,7 @@ function takeDraftLines(min) {
   list.forEach(w => {
     const p = merged[merged.length - 1];
     if (p && p.kind === w.kind && Math.abs((p.x2 - p.x1) * (w.y2 - w.y1) - (p.y2 - p.y1) * (w.x2 - w.x1)) < partLength(p) * partLength(w) * 0.01) { p.x2 = w.x2; p.y2 = w.y2; }
-    else merged.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, t: w.t, kind: w.kind });
+    else merged.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, t: w.t, kind: w.kind, h: w.h });
   });
   return merged;
 }
@@ -2013,24 +2047,46 @@ function partHint(w) {
   return `長さ ${fmt(partLength(w))}　${side} (壁の芯・mm)`;
 }
 function partSummary() {
-  if (!partitions.length) return '';
-  const part = (name, list) => {
+  return Object.entries(WALL_KINDS).map(([key, k]) => {
+    const list = partitions.filter(w => wallKind(w) === key);
     const m = list.reduce((s, w) => s + partLength(w), 0) / 1000;
-    return m ? `　<span style="color:#1565c0">${name} <b>${m.toFixed(2)}m</b> / <b>${(m * ch / 1000).toFixed(2)}㎡</b>(CHまで・片面)</span>` : '';
-  };
-  return part('新設間仕切り', partitions.filter(w => w.kind !== 'steel')) + part('新設パーテーション', partitions.filter(w => w.kind === 'steel'));
+    const area = list.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
+    return m ? `　<span style="color:#1565c0">新設 ${k.name} <b>${m.toFixed(2)}m</b> / <b>${area.toFixed(2)}㎡</b></span>` : '';
+  }).join('');
 }
 
 function setPartMode(on) {
   partMode = on;
   $('#partbtn').classList.toggle('on', on);
-  $('#partbtn').textContent = on ? '新設間仕切 ✕' : '新設間仕切';
+  syncWall();
+}
+// メニューの選択中の印と、ランマ高さの欄を合わせる
+function syncWall() {
+  for (const [attr, on] of [['wd', demoMode], ['wn', partMode]]) {
+    $$(`[data-${attr}]`).forEach(b => b.classList.toggle('on', on && b.dataset[attr] === partKind));
+    $('#ranbox-' + attr).style.display = on && partKind === 'ranma' ? '' : 'none';
+  }
+}
+// 「撤去する壁」「新設する壁」で種類を選ぶ。選択中のものをもう一度押すと終わる
+function pickWall(attr, kind) {
+  const same = (attr === 'wd' ? demoMode : partMode) && partKind === kind;
+  setEx(null); setPlacing(null); setPlacingFurn(null); setMeasureMode(false); setDemoMode(false); setPinMode(false); setPartMode(false);
+  sel = null; selFit = null; selPart = null; selFurn = null;
+  $('#panel').classList.remove('show');
+  if (!same) {
+    partKind = kind; partThick = WALL_KINDS[kind].t;
+    $('#partthick').value = partThick;
+    if (attr === 'wd') setDemoMode(true); else setPartMode(true);
+  }
+  syncWall();
+  resize();
 }
 function showPartPanel() {
   const p = $('#panel'), w = partitions[selPart];
   if (!w) { selPart = null; p.classList.remove('show'); resize(); return; }
-  p.innerHTML = `<b style="color:#1565c0">新設の${w.kind === 'steel' ? 'パーテーション' : '間仕切り'}</b>
-    <label>種類 <select id="pkind"><option value="lgs">LGS壁</option><option value="steel">パーテーション</option></select></label>
+  p.innerHTML = `<b style="color:#1565c0">新設</b>
+    <label>種類 <select id="pkind">${Object.entries(WALL_KINDS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select></label>
+    ${wallKind(w) === 'ranma' ? `<label>高さ <input id="ph" type="number" inputmode="numeric" value="${w.h || 2100}" style="width:90px"> mm</label>` : ''}
     <label>長さ <input id="plen" type="number" inputmode="numeric" value="${Math.round(partLength(w))}"> mm</label>
     <label>壁厚 <input id="pthick" type="number" inputmode="numeric" value="${w.t}"> mm</label>
     <button class="main" id="ok">決定</button>
@@ -2038,14 +2094,16 @@ function showPartPanel() {
     <button id="remove">削除</button>
     <button id="close">閉じる</button>`;
   p.classList.add('show');
-  $('#pkind').value = w.kind === 'steel' ? 'steel' : 'lgs';
-  $('#pkind').onchange = () => { snapshot(); partitions[selPart] = Object.assign({}, w, { kind: $('#pkind').value }); save(); showPartPanel(); };
+  $('#pkind').value = wallKind(w);
+  $('#pkind').onchange = () => { const k = $('#pkind').value; snapshot(); partitions[selPart] = Object.assign({}, w, { kind: k, t: WALL_KINDS[k].t, h: w.h || ranH }); save(); showPartPanel(); };
   $('#ok').onclick = () => {
     const len = +$('#plen').value, t = +$('#pthick').value;
     if (!(len >= 50 && t >= 10 && t <= 500)) return say('寸法を確認してください');
     snapshot();
     const k = len / partLength(w);
-    partitions[selPart] = Object.assign({}, w, { x2: Math.round(w.x1 + (w.x2 - w.x1) * k), y2: Math.round(w.y1 + (w.y2 - w.y1) * k), t });
+    const h = $('#ph') ? +$('#ph').value : w.h;
+    if ($('#ph') && !(h >= 300 && h <= 20000)) return say('高さを確認してください');
+    partitions[selPart] = Object.assign({}, w, { h, x2: Math.round(w.x1 + (w.x2 - w.x1) * k), y2: Math.round(w.y1 + (w.y2 - w.y1) * k), t });
     save(); showPartPanel();
   };
   $$('[data-shift]').forEach(btn => btn.onclick = () => {
@@ -2067,11 +2125,13 @@ function initPartition() {
     resize();
   };
   $('#partthick').onchange = e => { partThick = +e.target.value; };
-  $('#partkind').onchange = e => {
-    partKind = e.target.value;
-    partThick = partKind === 'steel' ? 60 : 90;
-    $('#partthick').value = partThick;
-  };
+  $$('[data-wd]').forEach(b => b.onclick = () => model ? pickWall('wd', b.dataset.wd) : say('先に部屋の形を描いてください'));
+  $$('[data-wn]').forEach(b => b.onclick = () => model ? pickWall('wn', b.dataset.wn) : say('先に部屋の形を描いてください'));
+  $$('.ranh').forEach(inp => inp.onchange = () => {
+    const v = +inp.value;
+    if (v >= 300 && v <= 20000) ranH = v;
+    $$('.ranh').forEach(i => i.value = ranH);
+  });
 }
 
 </script>
@@ -3415,7 +3475,7 @@ function initSolid() {
 let demos = [];          // { x1, y1, x2, y2, t } 部屋の左上が基準(mm)
 let demoMode = false;
 
-const DEMO_STYLE = { color: '#d32f2f', label: w => `解体 ${fmt(partLength(w))}` };
+const DEMO_STYLE = { color: '#d32f2f', label: w => `撤去 ${fmt(partLength(w))}` };
 
 function paintDemos(g, px, forPrint) {
   const box = bounds();
@@ -3454,7 +3514,7 @@ function paintCross(g, p, px) {
 function startDemo(screen) {
   startPartition(screen);
   draftIsDemo = true;
-  partDraft.t = 100;
+  partDraft.t = WALL_KINDS[partKind].t;
   gesture = { demo: true, start: screen };
 }
 function pickDemo(screen) {
@@ -3486,7 +3546,8 @@ function demoSummary() {
   const m = demos.reduce((s, w) => s + partLength(w), 0) / 1000;
   const doors = openings.filter(o => o.demo).length;
   let t = '';
-  if (m) t += `　<span style="color:#d32f2f">解体 <b>${m.toFixed(2)}m</b> / <b>${(m * ch / 1000).toFixed(2)}㎡</b></span>`;
+  const area = demos.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
+  if (m) t += `　<span style="color:#d32f2f">撤去 <b>${m.toFixed(2)}m</b> / <b>${area.toFixed(2)}㎡</b></span>`;
   if (doors) t += `　<span style="color:#d32f2f">建具撤去 <b>${doors}か所</b></span>`;
   return t;
 }
@@ -3494,6 +3555,7 @@ function setDemoMode(on) {
   demoMode = on;
   if (draftIsDemo) cancelPartition();
   $('#demobtn').classList.toggle('on', on);
+  syncWall();
 }
 // 平面図のボタンで始めるモード(解体・写真ピン)の共通の切り替え
 function toolButton(id, isOn, set) {
@@ -3508,7 +3570,7 @@ function toolButton(id, isOn, set) {
   };
   $('#bar-plan').addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (isOn() && b && '#' + b.id !== id && b.id !== 'fit') { set(false); resize(); }
+    if (isOn() && b && '#' + b.id !== id && b.id !== 'fit' && !b.classList.contains('wallmenu')) { set(false); resize(); }
   }, true);
 }
 function initDemo() {
@@ -3675,29 +3737,40 @@ function takeoffRows() {
   const wallArea = Math.max(0, wallLen * H - openArea);
   const floorArea = (Geo.area(model) - pillar.floor) / 1e6;
   const lengthOf = list => list.reduce((s, w) => s + partLength(w), 0) / 1000;
-  const lgs = partitions.filter(w => w.kind !== 'steel');
-  const partM = lengthOf(lgs);
-  const demoM = lengthOf(demos);
-  const demoLgsM = lengthOf(demos.filter(w => w.kind !== 'steel'));
-  const steelNew = lengthOf(partitions.filter(w => w.kind === 'steel'));
-  const steelDemo = lengthOf(demos.filter(w => w.kind === 'steel'));
-
+  const lgs = partitions.filter(isStud);
+  const partM = lengthOf(lgs.filter(w => wallKind(w) === 'lgs'));
+  const ran = lgs.filter(w => wallKind(w) === 'ranma');
+  const ranM = lengthOf(ran);
+  // ランマオープンは壁ごとの高さで面積を出す
+  const ranArea = ran.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
+  const faceArea = partM * H + ranArea;
+  const faceCalc = [partM ? `${n2(partM)}m×CH${n2(H)}` : '', ranArea ? `ランマ開${n2(ranM)}m分${n2(ranArea)}㎡` : ''].filter(Boolean).join('+');
+  // 天井の補修は、天井に当たっていた壁だけ
+  const demoM = lengthOf(demos.filter(w => wallKind(w) !== 'ranma'));
   // 解体
-  add('解体', '間仕切壁撤去', '既存の壁(仕様は現地で確認)', `${n2(demoLgsM)}m×CH${n2(H)}`, demoLgsM * H, '㎡', '要確認', '※要確認 壁の構成');
-  add('解体', 'スチールパーテーション撤去', '既存(品番は現地で確認)', `${n2(steelDemo)}m×CH${n2(H)}`, steelDemo * H, '㎡', '要確認', '※要確認 ドア・ガラスの有無');
-  add('パーテーション', 'スチールパーテーション(新設)', '図面に指定なし(品番を確認)', `${n2(steelNew)}m×CH${n2(H)}`, steelNew * H, '㎡', '要確認', '※要確認 品番・パネル/ガラスの割付');
+  Object.entries(WALL_KINDS).forEach(([key, k]) => {
+    const list = demos.filter(w => wallKind(w) === key), m = lengthOf(list);
+    const area = list.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
+    const calc = key === 'ranma' ? `${n2(m)}m×壁の高さ` : `${n2(m)}m×CH${n2(H)}`;
+    add('解体', `${k.name}撤去`, key === 'lgs' || key === 'ranma' ? '既存の壁(仕様は現地で確認)' : '既存(品番は現地で確認)', calc, area, '㎡', '要確認', key === 'lgs' || key === 'ranma' ? '※要確認 壁の構成' : '※要確認 ドア・ガラスの有無');
+  });
+  ['steel', 'glass'].forEach(key => {
+    const m = lengthOf(partitions.filter(w => wallKind(w) === key));
+    add('パーテーション', `${WALL_KINDS[key].name}(新設)`, `図面に指定なし(想定: t${WALL_KINDS[key].t})`, `${n2(m)}m×CH${n2(H)}`, m * H, '㎡', '要確認', key === 'glass' ? '※要確認 品番・ガラスの種類' : '※要確認 品番・パネル割付');
+  });
   openings.filter(f => fittingType(f) === 'auto' && (f.demo || f.fresh)).forEach(f => add('自動ドア', f.demo ? '自動ドア撤去' : '自動ドア取付(新設)', `W${f.w}×H${f.h}(${faceName(f.face)})`, '1か所', 1, '箇所', '要確認', '※要確認 メーカー・センサー・電源'));
   openings.filter(f => f.demo && fittingType(f) !== 'auto').forEach(f => add('解体', '既存建具撤去', `${FITTINGS[fittingType(f)].name} W${f.w}×H${f.h}(${faceName(f.face)})`, '1か所', 1, '箇所'));
 
   // LGS・PB
   const pitch = o.layers === 2 ? '@455' : '@303';
-  [...new Set(lgs.map(w => w.t))].forEach(t => {
-    const m = lgs.filter(w => w.t === t).reduce((s, w) => s + partLength(w), 0) / 1000;
-    add('LGS・PB', '軽量鉄骨間仕切下地(新設)', `壁厚${t} 角スタッド${pitch}`, `${n2(m)}m×CH${n2(H)}`, m * H, '㎡', '仮', '天井までの高さで計算');
+  [...new Set(lgs.map(w => wallKind(w) + ':' + w.t + ':' + wallTop(w)))].forEach(key => {
+    const list = lgs.filter(w => wallKind(w) + ':' + w.t + ':' + wallTop(w) === key);
+    const w = list[0], m = lengthOf(list), top = wallTop(w) / 1000, open = wallKind(w) === 'ranma';
+    add('LGS・PB', open ? '造作壁ランマオープン 軽量下地(新設)' : '造作壁 軽量下地(新設)', `壁厚${w.t} 角スタッド${pitch}`, `${n2(m)}m×${open ? 'H' : 'CH'}${n2(top)}`, m * top, '㎡', '仮', open ? '欄間は開放。天端の固定方法を確認' : '天井までの高さで計算');
   });
-  add('LGS・PB', '石膏ボード張り(新設・両面)', `吉野石膏 タイガーボード(GB-R)t12.5 ${o.layers}枚張り`, `${n2(partM)}m×CH${n2(H)}×2面×${o.layers}枚`, partM * H * 2 * o.layers, '㎡', '仮', 'ロス別');
+  add('LGS・PB', '石膏ボード張り(新設・両面)', `吉野石膏 タイガーボード(GB-R)t12.5 ${o.layers}枚張り`, `(${faceCalc})×2面×${o.layers}枚`, faceArea * 2 * o.layers, '㎡', '仮', 'ロス別');
   add('LGS・PB', '建具開口補強', '図面に指定なし(想定: LGS開口補強材)', `新設建具 ${o.newDoors}か所`, o.newDoors, '箇所', '要確認', '※要確認 建具の寸法');
-  add('LGS・PB', '天井補修', '壁の撤去ライン', `解体の長さ ${n2(demoM)}m`, demoM, 'm', '要確認', '※要確認 天井の仕上げ');
+  add('LGS・PB', '天井補修', '壁の撤去ライン', `撤去の長さ ${n2(demoM)}m`, demoM, 'm', '要確認', '※要確認 天井の仕上げ');
 
   // クロス
   const clothSpec = '図面に指定なし(想定: サンゲツ AA級)';
@@ -3721,9 +3794,9 @@ function takeoffRows() {
     add('クロス', '既存クロス剥がし', clothMemo ? `現状: クロス ${clothMemo}` : '既存壁', calc, clothArea, '㎡');
     add('クロス', 'クロス貼り(既存壁)', clothSpec, calc, clothArea, '㎡', '要確認', '※要確認 品番');
   }
-  const newFace = partM * H * 2;
-  add('クロス', '下地パテ処理(新設壁)', '新設ボード面', `${n2(partM)}m×CH${n2(H)}×2面`, newFace, '㎡', '仮', '');
-  add('クロス', 'クロス貼り(新設壁)', clothSpec, `${n2(partM)}m×CH${n2(H)}×2面`, newFace, '㎡', '要確認', '※要確認 品番');
+  const newFace = faceArea * 2;
+  add('クロス', '下地パテ処理(新設壁)', '新設ボード面', `(${faceCalc})×2面`, newFace, '㎡', '仮', '');
+  add('クロス', 'クロス貼り(新設壁)', clothSpec, `(${faceCalc})×2面`, newFace, '㎡', '要確認', '※要確認 品番');
 
   if (o.cloth) {
     otherList.filter(x => x.f.key === 'paint').forEach(x => add('塗装', '壁塗装塗り替え(既存壁)', `現状: ${finishLabel('wall', x.f)}`, `${x.faces.join('・')}(開口を除く)`, x.area, '㎡', '要確認', '※要確認 塗料・下地処理'));
@@ -3762,7 +3835,8 @@ function takeoffRows() {
     const some = model.edges.some((_, i) => !finishes.base[i]);
     if (some) add('巾木', 'ソフト巾木(既存壁)', 'H60(図面に指定なし)', `壁${n2(wallLen)}m−建具${n2(doorWidth / 1000)}m` + (recorded ? `−記録済み${n2(recorded)}m` : ''), Math.max(0, wallLen - doorWidth / 1000 - recorded), 'm', '要確認', '※要確認 品番');
   }
-  add('巾木', 'ソフト巾木(新設壁)', 'H60(図面に指定なし)', `${n2(partM)}m×2面`, partM * 2, 'm', '要確認', '※要確認 品番');
+  add('巾木', 'ソフト巾木(新設壁)', 'H60(図面に指定なし)', `${n2(partM + ranM)}m×2面`, (partM + ranM) * 2, 'm', '要確認', '※要確認 品番');
+  add('その他', '造作壁の天端仕上げ(ランマオープン)', '図面に指定なし(笠木など)', `${n2(ranM)}m`, ranM, 'm', '要確認', '※要確認 天端の仕上げ');
 
   // その他
   if (o.cloth) otherList.filter(x => x.f.key !== 'paint' && x.f.key !== 'sheet').forEach(x => add('その他', '壁仕上げやり替え', `現状: ${finishLabel('wall', x.f)}`, `${x.faces.join('・')}(開口を除く)`, x.area, '㎡', '要確認', '※要確認 やり替えの方法'));
@@ -4781,7 +4855,8 @@ const TOOLBARS = {
   '#bar-plan': () => [
     ['現況調査', [menuButton('fp'), $('#oabtn'), $('#measurebtn'), $('#pinbtn'), $('#memoplan')]],
     ['天井高', [labelOf('#chplan')]],
-    ['撤去・新設', [$('#demobtn'), $('#partbtn'), labelOf('#partkind'), labelOf('#partthick')]],
+    ['撤去', [menuButton('wd'), $('#ranbox-wd')]],
+    ['新設', [menuButton('wn'), labelOf('#partthick'), $('#ranbox-wn')]],
     ['部材配置', [menuButton('fit'), $('#pillarbtn'), menuButton('furn')]],
     ['操作', [undoButton(), $('#redraw')]],
     ['図面', [$('#fit'), $('#planpage')]]
@@ -5093,7 +5168,7 @@ function paintLegend(g, y) {
   };
   items.push(['既存壁', cad ? (x, top) => { hatch('#000')(x, top); paperBox(g, x, top, 18, 3.6, 0.5); } : (x, top) => paperBox(g, x, top, 18, 3.6, 0.9, fine ? '#b9c0c8' : '#c9d1da')]);
   if (demos.length || openings.some(o => o.demo)) items.push(['撤去', hatch(fine ? '#b34444' : '#d32f2f')]);
-  if (partitions.length) items.push(['新設間仕切', hatch(fine ? '#245d91' : '#1565c0')]);
+  if (partitions.length) items.push(['新設壁', hatch(fine ? '#245d91' : '#1565c0')]);
   if (furniture.some(f => f.type === 'pillar')) items.push(['柱型', cad ? (x, top) => { g.save(); g.beginPath(); g.rect(x, top, 18, 3.6); g.clip(); g.beginPath(); for (let i = -4; i < 20; i += 1.2) { g.moveTo(x + i, top + 3.6); g.lineTo(x + i + 3.6, top); g.moveTo(x + i, top); g.lineTo(x + i + 3.6, top + 3.6); } g.strokeStyle = '#000'; g.lineWidth = 0.08; g.stroke(); g.restore(); paperBox(g, x, top, 18, 3.6, 0.4); } : (x, top) => paperBox(g, x, top, 18, 3.6, 0.4, '#8b95a3')]);
   paperHead(g, y, '凡例');
   y += 6.5;
@@ -5827,7 +5902,7 @@ function renderPlan() {
     paintMemos(ctx, 1 / v.s, 'plan');
     ctx.restore();
     if (exTool) $('#hint').textContent = exHint();
-    else if (demoMode) $('#hint').textContent = partDraft ? `解体 ${fmt(partLength(partDraft))}mm　(直角の向きに引くと折れます)` : '撤去する壁をなぞってください。建具はタップで「撤去」の印(もう一度で外す)';
+    else if (demoMode) $('#hint').textContent = partDraft ? `撤去 ${fmt(partLength(partDraft))}mm　(直角の向きに引くと折れます)` : '撤去する壁をなぞってください。建具はタップで「撤去」の印(もう一度で外す)';
     else if (pinMode) $('#hint').textContent = '写真を残したい場所をタップしてください';
     else if (measureMode) $('#hint').textContent = measureDraft && measureDraft.len ? `${fmt(measureDraft.len)} mm` : '壁などの辺をタッチして、そのまま引っ張ってください(ゆっくり動かすと1mmずつ)';
     else if (partDraft) $('#hint').textContent = partChain.length && partLength(partDraft) < 1 ? '角ができました。そのまま直角の向きに引いてください' : `長さ ${fmt(partLength(partDraft))}mm　(直角の向きに引くと折れます)`;
