@@ -124,8 +124,11 @@ header button[data-mode].on{background:transparent;color:#17365d;border-color:#f
 .grp #measurebtn.on,.grp #pinbtn.on,.grp #pillarbtn.on{background:#17365d;border-color:#17365d;color:#fff}
 .grp #partbtn{font-weight:bold;border-color:#1565c0!important;color:#1565c0}
 .grp #partbtn.on{color:#fff}
-.grp #redraw{color:#c62828;border-color:#e6a3a3;font-weight:bold}
-.grp #redraw.arm{background:#c62828;border-color:#c62828;color:#fff}
+.grp #redraw,.grp .clearall{color:#c62828;border-color:#e6a3a3;font-weight:bold}
+.grp #redraw.arm,.grp .clearall.arm{background:#c62828;border-color:#c62828;color:#fff}
+.grp .undo1{color:#17365d;font-weight:bold}
+#flick{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#17365de6;color:#fff;font-size:22px;font-weight:bold;padding:14px 28px;border-radius:14px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:5}
+#flick.show{opacity:1}
 .grp #sheettitle{width:210px}
 
 /* 配色 D案(2026-12-13 本人承認。ChatGPT・Geminiの意見を反映): 帯は紺、色は選んだタブの下線だけ */
@@ -201,7 +204,10 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button id="partbtn" style="border-color:#1565c0;color:inherit">新設間仕切</button>
   <label>壁厚 <select id="partthick"><option value="70">70</option><option value="90" selected>90</option><option value="109">109</option><option value="115">115</option><option value="125">125</option><option value="150">150</option></select></label>
   <span class="sep"></span>
-  <button id="redraw">リセット</button>
+  <button id="redraw">全消去</button>
+  <button class="undo1" data-undo1>↶ 1つ戻る</button>
+  <button id="noteclear" class="clearall">全消去</button>
+  <button id="elevclear" class="clearall">全消去</button>
   
   <button id="fit">全体表示</button>
   <button id="planpage" class="main">野帳へ転記</button>
@@ -210,6 +216,7 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button data-fit="double">両開き戸</button>
   <button data-fit="slide">片引戸</button>
   <button data-fit="bypass">引違い戸</button>
+  <button data-fit="fold">折戸</button>
   <button data-fit="glass">ガラス扉</button>
   <button data-fit="sash">引違いサッシ</button>
   <button data-fit="fix">FIXガラス</button>
@@ -244,6 +251,12 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button data-dev="handwash">手洗い器</button>
   <button data-dev="paper">ペーパーホルダー</button>
   <button data-dev="shelfboard">棚板</button>
+  <button data-dev="panel">分電盤</button>
+  <button data-dev="weakpanel">弱電盤</button>
+  <button data-dev="intercom">インターホン</button>
+  <button data-dev="reader">カードリーダー</button>
+  <button data-dev="pushbtn">火報発信機</button>
+  <button data-dev="rail">手すり</button>
 </div>
 
 <div class="bar" id="bar-ceil">
@@ -277,7 +290,7 @@ header button:disabled{opacity:.38;border-style:dashed}
 
 <input type="file" id="facephoto" accept="image/*" hidden>
 
-<div id="stage"><canvas id="cv"></canvas><div id="hint"></div></div>
+<div id="stage"><canvas id="cv"></canvas><div id="hint"></div><div id="flick"></div></div>
 <div id="sum"></div>
 <div id="panel"></div>
 
@@ -555,6 +568,7 @@ const FITTINGS = {
   slide:   { name: '片引戸',       w: 900,  h: 2100, y: 0 },
   bypass:  { name: '引違い戸',     w: 1690, h: 2000, y: 0 },
   glass:   { name: 'ガラス扉',     w: 900,  h: 2100, y: 0 },
+  fold:    { name: '折戸',         w: 800,  h: 2000, y: 0 },
   sash:    { name: '引違いサッシ', w: 1690, h: 1100, y: 900 },
   fix:     { name: 'FIXガラス',    w: 1200, h: 1100, y: 900 },
   opening: { name: '開口',         w: 900,  h: 2000, y: 0 },
@@ -628,6 +642,11 @@ function paintFittingPlan(g, wall, o, T, px, color) {
     const ay = t + dir * Math.max(70, 9 * px);
     path([[X(w * 0.35), ay], [X(w * 1.15), ay]], 1);
     path([[X(w * 1.15), ay], [X(w * 1.15 - Math.max(120, 12 * px)), ay + dir * Math.max(60, 6 * px)]], 1);
+  } else if (type === 'fold') {
+    // 2枚の扉を「く」の字に折った形。吊元側の面から描く
+    const X = s => o.flip ? w - s : s, len = (w - 2 * j) / 2;
+    path([[j, T / 2], [w - j, T / 2]], 0.8);
+    path([[X(j), face], [X(j + len * 0.55), face + dir * len * 0.83], [X(j + len * 1.1), face]], 2.2);
   } else if (type === 'bypass' || type === 'sash') {
     path([[j, T * 0.36], [w * 0.55, T * 0.36]], 2);
     path([[w * 0.45, T * 0.64], [w - j, T * 0.64]], 2);
@@ -668,6 +687,12 @@ function paintFittingElev(g, x, y, o, px) {
     line([[w * 0.25 - a / 2, h / 2], [w * 0.25 + a / 2, h / 2], [w * 0.25 + a / 6, h / 2 - a / 4]]);
     line([[w * 0.75 + a / 2, h / 2], [w * 0.75 - a / 2, h / 2], [w * 0.75 - a / 6, h / 2 - a / 4]]);
   }
+  if (type === 'fold') {
+    line([[w / 2, 0], [w / 2, h]]);
+    g.setLineDash([6 * px, 4 * px]);
+    line([[0, 0], [w / 2, h / 2], [0, h]]); line([[w, 0], [w / 2, h / 2], [w, h]]);
+    g.setLineDash([]);
+  }
   if (type === 'slide') {
     const a = w * 0.5, from = o.flip ? w * 0.75 : w * 0.25, to = o.flip ? from - a : from + a;
     line([[from, h / 2], [to, h / 2], [to + (o.flip ? a / 4 : -a / 4), h / 2 - a / 8]]);
@@ -698,7 +723,14 @@ const DEVICES = {
   // 排煙の手動開放装置は壁付けで床から800〜1500mm(建築基準法施行令126条の3)
   smokesw:   { name: '排煙スイッチ',         w: 150, h: 200, y: 1200 },
   opehandle: { name: 'オペレーターハンドル', w: 120, h: 300, y: 1100 },
+  // 弱電と防災の小物
+  intercom: { name: 'インターホン',   w: 120, h: 180, y: 1400 },
+  reader:   { name: 'カードリーダー', w: 90,  h: 130, y: 1200 },
+  pushbtn:  { name: '火報発信機',     w: 180, h: 180, y: 1200 },
   // big は実寸で描く。幅と高さを直せる
+  panel:     { name: '分電盤', w: 400,  h: 600, y: 1500, big: true },
+  weakpanel: { name: '弱電盤', w: 400,  h: 500, y: 1500, big: true },
+  rail:      { name: '手すり', w: 1200, h: 35,  y: 800,  big: true },
   ext:    { name: '消火器',     w: 200,  h: 520,  y: 260,  big: true },
   hyd:    { name: '消火栓',     w: 750,  h: 1300, y: 850,  big: true },
   sink:   { name: '流し台',     w: 1200, h: 850,  y: 425,  big: true },
@@ -785,6 +817,18 @@ function paintEquip(g, cx, cy, d, t, px, color) {
       rect(L, T, w, h);
       for (const x of [L + w * 0.12, -L - w * 0.12]) { line(x, B, x, B + Math.max(h * 4, 60)); line(x, B + Math.max(h * 4, 60), x + (x < 0 ? 1 : -1) * Math.max(h * 3, 45), B); }
       break;
+    case 'panel':        // 盤の扉+取っ手+斜め線
+      rect(L, T, w, h); rect(L + w * 0.08, T + h * 0.06, w * 0.84, h * 0.88);
+      line(L + w * 0.08, B - h * 0.06, -L - w * 0.08, T + h * 0.06); line(w * 0.3, -h * 0.05, w * 0.3, h * 0.07);
+      break;
+    case 'weakpanel':    // 盤の扉+取っ手
+      rect(L, T, w, h); rect(L + w * 0.08, T + h * 0.08, w * 0.84, h * 0.84);
+      line(w * 0.3, -h * 0.07, w * 0.3, h * 0.07);
+      break;
+    case 'rail':         // 握り棒+受け金物
+      rect(L, T, w, h);
+      for (const x of [L + w * 0.1, -L - w * 0.1]) { line(x, B, x, B + 60); oval(x, B + 75, 22, 22); }
+      break;
     case 'mirror':
       rect(L, T, w, h, cad ? '#fff' : '#d6eefc');
       line(L + w * 0.18, T + h * 0.3, L + w * 0.42, T + h * 0.12); line(L + w * 0.18, T + h * 0.46, L + w * 0.62, T + h * 0.14);
@@ -833,6 +877,18 @@ function paintDevice(g, cx, cy, d, px, color) {
     g.rect(-w * 0.32, -h * 0.32, w * 0.64, h * 0.34);
     g.moveTo(-w * 0.2, h * 0.24); g.lineTo(w * 0.2, h * 0.24);
   }
+  if (d.type === 'intercom') {   // 画面+呼出ボタン
+    g.rect(-w * 0.34, -h * 0.36, w * 0.68, h * 0.38);
+    g.moveTo(w * 0.14, h * 0.24); g.arc(0, h * 0.24, w * 0.14, 0, Math.PI * 2);
+  }
+  if (d.type === 'reader') {     // カードをかざす面
+    g.rect(-w * 0.3, -h * 0.36, w * 0.6, h * 0.5);
+    g.moveTo(-w * 0.2, h * 0.3); g.lineTo(w * 0.2, h * 0.3);
+  }
+  if (d.type === 'pushbtn') {    // 丸い押しボタン
+    g.moveTo(w * 0.34, 0); g.arc(0, 0, w * 0.34, 0, Math.PI * 2);
+    g.moveTo(w * 0.14, 0); g.arc(0, 0, w * 0.14, 0, Math.PI * 2);
+  }
   g.stroke();
   g.fillStyle = color; g.font = `${11 * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top';
   // 床に近い器具は、文字が床の線に重なるので上に書く
@@ -863,6 +919,12 @@ const CEIL = {
   fan:     { name: '換気扇',           w: 300,  h: 300, group: '空調' },
   intake:  { name: '給気口',           w: 200,  h: 200, group: '空調', round: true },
   exhaust: { name: '排気口',           w: 200,  h: 200, group: '空調', round: true },
+  smokeout: { name: '排煙口',          w: 500,  h: 500, group: '防災', unit: '箇所' },
+  pir:     { name: '人感センサー',     w: 110,  h: 110, group: '照明', round: true },
+  duct:    { name: '配線ダクトレール', w: 1500, h: 60,  group: '照明', unit: '本' },
+  wifi:    { name: 'Wi-Fi',            w: 200,  h: 200, group: '通信', round: true },
+  camera:  { name: '防犯カメラ',       w: 160,  h: 160, group: '通信', round: true },
+  blind:   { name: 'ブラインドボックス', w: 1800, h: 150, group: 'その他', unit: '箇所' },
   hatch:   { name: '点検口450',        w: 450,  h: 450, group: 'その他' },
   hatch6:  { name: '点検口600',        w: 600,  h: 600, group: 'その他' }
 };
@@ -907,6 +969,18 @@ function paintCeilItem(g, cx, cy, it, px, color) {
     case 'fan': circle(w * 0.36); line(-w * 0.25, -h * 0.25, w * 0.25, h * 0.25); line(w * 0.25, -h * 0.25, -w * 0.25, h * 0.25); break;
     case 'intake': letter('給', w * 0.56); break;
     case 'exhaust': letter('排', w * 0.56); break;
+    case 'smokeout': box(w * 0.82, h * 0.82); letter('排煙', w * 0.3); break;
+    case 'pir': letter('人', w * 0.62); break;
+    case 'duct': it.turn ? line(0, -h / 2, 0, h / 2) : line(-w / 2, 0, w / 2, 0); break;
+    case 'wifi':
+      g.fillStyle = color; g.beginPath(); g.arc(0, w * 0.2, w * 0.07, 0, Math.PI * 2); g.fill();
+      for (const r of [0.22, 0.38]) { g.beginPath(); g.arc(0, w * 0.2, w * r, Math.PI * 1.25, Math.PI * 1.75); g.stroke(); }
+      break;
+    case 'camera': g.fillStyle = color; circle(w * 0.17, true); circle(w * 0.33); break;
+    case 'blind':
+      if (it.turn) { line(-w * 0.15, -h / 2, -w * 0.15, h / 2); line(w * 0.15, -h / 2, w * 0.15, h / 2); }
+      else { line(-w / 2, -h * 0.15, w / 2, -h * 0.15); line(-w / 2, h * 0.15, w / 2, h * 0.15); }
+      break;
     case 'hatch': case 'hatch6': line(-w / 2, -h / 2, w / 2, h / 2); line(w / 2, -h / 2, -w / 2, h / 2); break;
   }
   g.restore();
@@ -1567,25 +1641,27 @@ const MENUS = [
       '機器・その他': ['copier', 'fridge', 'board', 'counter', 'plant'],
       '消防': ['ext', 'hyd'],
       'キッチン': ['sink', 'kitchen', 'minik', 'cupboard'],
-      'トイレ・洗面': ['toilet', 'urinal', 'booth', 'wash', 'handwash', 'mirror']
+      'トイレ・洗面': ['toilet', 'urinal', 'booth', 'wash', 'handwash', 'mirror'],
+      '建物': ['ps', 'eps', 'step', 'exit']
     }
   },
   {
     bar: '#bar-plan', title: '建具', attr: 'fit',
-    groups: { '扉': ['swing', 'double', 'slide', 'bypass', 'glass'], '窓・サッシ': ['sash', 'fix'], 'その他': ['opening', 'counter'] }
+    groups: { '扉': ['swing', 'double', 'slide', 'bypass', 'fold', 'glass'], '窓・サッシ': ['sash', 'fix'], 'その他': ['opening', 'counter'] }
   },
   {
     bar: '#bar-elev', title: '器具・設備', attr: 'dev',
-    groups: { '電気系': ['switch', 'outlet'], '空調系': ['remote'], '通信系': ['lan'], '消防': ['ext', 'hyd'], '排煙': ['smokewin', 'smokesw', 'opehandle'], 'キッチン': ['sink', 'upper', 'fridge'], 'トイレ・洗面': ['toilet', 'urinal', 'wash', 'handwash', 'mirror', 'paper'], '棚・収納': ['shelfboard'] }
+    groups: { '電気系': ['switch', 'outlet', 'panel'], '空調系': ['remote'], '通信・防犯': ['lan', 'weakpanel', 'intercom', 'reader'], '消防': ['ext', 'hyd', 'pushbtn'], '排煙': ['smokewin', 'smokesw', 'opehandle'], 'キッチン': ['sink', 'upper', 'fridge'], 'トイレ・洗面': ['toilet', 'urinal', 'wash', 'handwash', 'mirror', 'paper'], '棚・手すり': ['shelfboard', 'rail'] }
   },
   {
     bar: '#bar-ceil', title: '天井設備', attr: 'ceil',
     groups: {
-      '電気系': ['base', 'grid', 'down', 'emg', 'exit', 'speaker'],
+      '電気系': ['base', 'grid', 'down', 'emg', 'exit', 'speaker', 'pir', 'duct'],
+      '通信・防犯': ['wifi', 'camera'],
       '空調系': ['ac4', 'ac2', 'supply', 'return'],
       '換気系': ['fan', 'intake', 'exhaust'],
-      '防災系': ['smoke', 'heat', 'sp'],
-      '点検口': ['hatch', 'hatch6']
+      '防災系': ['smoke', 'heat', 'sp', 'smokeout'],
+      '点検口・その他': ['hatch', 'hatch6', 'blind']
     }
   }
 ];
@@ -1984,7 +2060,11 @@ const FURN = {
   booth:     { name: 'トイレブース',     w: 900,  d: 1500 },
   wash:      { name: '洗面台',           w: 750,  d: 550 },
   handwash:  { name: '手洗器',           w: 450,  d: 300 },
-  mirror:    { name: '鏡',               w: 600,  d: 60 }
+  mirror:    { name: '鏡',               w: 600,  d: 60 },
+  ps:        { name: 'PS',               w: 600,  d: 450 },
+  eps:       { name: 'EPS',              w: 900,  d: 450 },
+  step:      { name: '段差',             w: 1500, d: 300 },
+  exit:      { name: '避難口',           w: 900,  d: 700 }
 };
 let furniture = [], placingFurn = null, selFurn = null;
 
@@ -2064,6 +2144,21 @@ function drawFurnShape(g, type, w, d, px) {
       break;
     case 'copier': rect(-w / 2, -d / 2, w, d); rect(-w * 0.35, -d * 0.3, w * 0.7, d * 0.45); break;
     case 'board': rect(-w / 2, -40, w, 80); line(-w * 0.4, -d / 2, -w * 0.4, d / 2); line(w * 0.4, -d / 2, w * 0.4, d / 2); break;
+    case 'ps': case 'eps':   // 壁で囲われた配管・配線スペース
+      rect(-w / 2, -d / 2, w, d); line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2);
+      break;
+    case 'step': {           // 段の線+下がる側のけば
+      line(-w / 2, -d / 2, w / 2, -d / 2);
+      const n = Math.max(3, Math.round(w / 200));
+      for (let i = 0; i <= n; i++) { const x = -w / 2 + w * i / n; line(x, -d / 2, x, -d / 2 + d * 0.3); }
+      break;
+    }
+    case 'exit':             // 外へ向かう矢印(上が出口側)
+      g.save(); g.fillStyle = '#2e9d5b'; g.beginPath();
+      g.moveTo(0, -d / 2); g.lineTo(w * 0.22, -d * 0.2); g.lineTo(w * 0.08, -d * 0.2); g.lineTo(w * 0.08, -d * 0.08);
+      g.lineTo(-w * 0.08, -d * 0.08); g.lineTo(-w * 0.08, -d * 0.2); g.lineTo(-w * 0.22, -d * 0.2);
+      g.closePath(); g.fill(); g.stroke(); g.restore();
+      break;
     default: rect(-w / 2, -d / 2, w, d);
   }
 }
@@ -2122,9 +2217,10 @@ function paintFurniture(g, px, forPrint) {
     g.font = `${(cad ? 8 : 10) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     // 名前は入るときだけ
     const name = FURN[it.type].name.replace(/ \d+$/, '');
-    if (g.measureText(name).width < s.w * 0.95) {
-      g.lineWidth = 3 * px; g.strokeStyle = '#fffdf8'; g.strokeText(name, x, y);
-      g.fillStyle = cad ? '#444' : fine ? '#6b7480' : picked ? '#1769c2' : '#17365d'; g.fillText(name, x, y);
+    const low = it.type === 'exit' || it.type === 'step' ? (it.rot ? 0 : it.d * 0.2) : 0;
+    if (g.measureText(name).width < s.w * 0.95 || it.type === 'exit') {
+      g.lineWidth = 3 * px; g.strokeStyle = '#fffdf8'; g.strokeText(name, x, y + low);
+      g.fillStyle = cad ? '#444' : fine ? '#6b7480' : picked ? '#1769c2' : '#17365d'; g.fillText(name, x, y + low);
     }
     g.restore();
   });
@@ -2508,17 +2604,17 @@ let selShape = null;
 
 const getSample = () => window.claude && window.claude.use ? window.claude.use('sample') : Promise.resolve(null);
 
-const SKETCH_FITTINGS = ['swing', 'double', 'slide', 'bypass', 'glass', 'sash', 'fix', 'opening', 'counter'];
-const SKETCH_DEVICES = ['switch', 'outlet', 'lan', 'remote'];
+const SKETCH_FITTINGS = ['swing', 'double', 'slide', 'bypass', 'fold', 'glass', 'sash', 'fix', 'opening', 'counter'];
+const SKETCH_DEVICES = ['switch', 'outlet', 'lan', 'remote', 'panel', 'intercom', 'reader', 'pushbtn'];
 
 const SKETCH_PROMPT = (width, height) => `添付は内装の壁1面を正面向きに補正した写真です。画像の左右の端が壁の両端、上端が天井、下端が床です。実寸は幅${width}mm、高さ${height}mmです。
 展開図を描くために、写真にはっきり写っている物を拾ってください。見えない物は推測で足さないでください。
 type は次から選びます。
-swing=片開き戸, double=両開き戸, slide=片引戸, bypass=引違い戸, glass=ガラス扉, sash=引違いの窓, fix=はめ殺し窓, opening=扉の無い開口, counter=面台・窓台・カウンター,
-switch=照明スイッチ, outlet=コンセント, lan=LAN・電話の口, remote=空調などのリモコン,
-other=それ以外(テレビ・モニター、エアコン、分電盤、柱型、梁型、棚、ホワイトボード、掲示板、巾木、見切りなど)。other には label に日本語の短い名前を入れます。
+swing=片開き戸, double=両開き戸, slide=片引戸, bypass=引違い戸, fold=折戸, glass=ガラス扉, sash=引違いの窓, fix=はめ殺し窓, opening=扉の無い開口, counter=面台・窓台・カウンター,
+switch=照明スイッチ, outlet=コンセント, lan=LAN・電話の口, remote=空調などのリモコン, panel=分電盤, intercom=インターホン, reader=カードリーダー, pushbtn=火災報知の押しボタン,
+other=それ以外(テレビ・モニター、エアコン、柱型、梁型、棚、ホワイトボード、掲示板、巾木、見切りなど)。other には label に日本語の短い名前を入れます。
 位置と大きさは画像に対する0〜1000の値で、left, top, right, bottom を返します(left=0が左端、top=0が上端)。
-JSONだけを返してください。形式: {"items":[{"type":"swing","left":100,"top":160,"right":230,"bottom":1000},{"type":"other","label":"分電盤","left":700,"top":200,"right":780,"bottom":400}]}`;
+JSONだけを返してください。形式: {"items":[{"type":"swing","left":100,"top":160,"right":230,"bottom":1000},{"type":"other","label":"エアコン","left":700,"top":200,"right":780,"bottom":400}]}`;
 
 // 読み取り結果を、実寸の建具・器具・その他に直す。おかしな値は捨てる
 function sketchFromItems(face, items, width) {
@@ -3617,7 +3713,7 @@ function takeoffRows() {
   add('その他', '面台', '現地の面台', '長さの合計', counter, 'm');
   Object.keys(CEIL).forEach(type => {
     const n = ceilItems.filter(it => it.type === type).length;
-    add('その他', '天井器具 ' + CEIL[type].name, '天伏図の配置', '配置数', n, '台', '仮', '参考');
+    add('その他', '天井器具 ' + CEIL[type].name, '天伏図の配置', '配置数', n, CEIL[type].unit || '台', '仮', '参考');
   });
   return rows;
 }
@@ -3732,7 +3828,8 @@ function initTakeoff() {
 const CHECK_ITEMS = [
   ['寸法', [['ch', '天井の高さを測った'], ['walls', '壁の長さを全部測った'], ['doors', '建具の幅と高さを測った'], ['above', '天井裏の高さと中の様子を見た']]],
   ['今の状態', [['wallbase', '壁の下地の種類(LGS・木・コンクリート)'], ['floor', '床の種類・段差・OAフロア'], ['number', '今の仕上げの品番・色'], ['damage', '傷・汚れ・雨漏りの跡']]],
-  ['設備', [['power', 'スイッチ・コンセントの位置'], ['fire', '感知器・スプリンクラーの移設があるか'], ['air', 'エアコン・換気口の位置']]],
+  ['設備', [['power', 'スイッチ・コンセントの位置'], ['fire', '感知器・スプリンクラーの移設があるか'], ['air', 'エアコン・換気口の位置'], ['board', '分電盤・弱電盤の場所と空き'], ['security', '防犯・入退室の機器を移すか']]],
+  ['天井裏・床下・点検', [['ceilinside', '天井裏の梁・ダクト・配管の位置'], ['underfloor', '床下の高さと配線の様子'], ['psbox', 'PS・EPSの場所と点検扉'], ['hatchpos', '点検口の位置と大きさ'], ['smokeeq', '排煙口・防煙垂れ壁の有無']]],
   ['段取り', [['route', '搬入経路(長い材料が通るか)'], ['lift', 'エレベーターの大きさ・使える時間'], ['parking', '駐車場と料金'], ['time', '作業できる曜日・時間(音の出る作業)'], ['cover', '養生が必要な範囲'], ['waste', 'ゴミの置き場・出し方'], ['water', '電源・水道・トイレは使えるか'], ['asbestos', '石綿(アスベスト)事前調査の結果(元請に確認)']]],
   ['写真', [['whole', '部屋の全景(四方向)'], ['entry', '搬入経路とエレベーター']]]
 ];
@@ -4147,12 +4244,15 @@ function initLayout() {
 // 上のボタンを、用途ごとのまとまりに並べる
 const menuButton = attr => MENUS.find(m => m.attr === attr).open;
 const labelOf = id => $(id).closest('label');
+// 「1つ戻る」は画面ごとに1つずつ(元のボタンを写して使う)
+const undoButton = () => { const src = $('[data-undo1]'); const b = src.isConnected && !src.dataset.used ? src : src.cloneNode(true); b.dataset.used = '1'; return b; };
 
 const TOOLBARS = {
   '#bar-note': () => [
     ['読込', [$('#open').closest('label'), $('#blank'), $('#sk3d')]],
     ['筆記具', [...$$('[data-tool]'), ...$$('.color'), $('#width')]],
     ['ページ', [$('#prev'), $('#pageno'), $('#next'), $('#delpage')]],
+    ['操作', [undoButton(), $('#noteclear')]],
     ['出力', [$('#export')]]
   ],
   '#bar-plan': () => [
@@ -4160,12 +4260,14 @@ const TOOLBARS = {
     ['天井高', [labelOf('#chplan')]],
     ['撤去・新設', [$('#demobtn'), $('#partbtn'), labelOf('#partthick')]],
     ['部材配置', [menuButton('fit'), $('#pillarbtn'), menuButton('furn')]],
-    ['図面', [$('#fit'), $('#planpage'), $('#redraw')]]
+    ['操作', [undoButton(), $('#redraw')]],
+    ['図面', [$('#fit'), $('#planpage')]]
   ],
   '#bar-elev': () => [
     ['作図方法', [$('#bar-elev .seg')]],
     ['現況調査', [menuButton('fe'), $('#basebtn')]],
     ['部材配置', [menuButton('dev'), labelOf('#ch')]],
+    ['操作', [undoButton(), $('#elevclear')]],
     ['図面', [$('#elevfit'), $('#elevpage')]]
   ],
   '#bar-ceil': () => [
@@ -5478,8 +5580,8 @@ function showFitPanel() {
     <button id="close">閉じる</button>`;
   p.classList.add('show');
   $('#ftype').value = type;
-  $('#flip').style.display = type === 'swing' || type === 'glass' || type === 'slide' ? '' : 'none';
-  $('#side').style.display = isSwing(type) || type === 'slide' ? '' : 'none';
+  $('#flip').style.display = type === 'swing' || type === 'glass' || type === 'slide' || type === 'fold' ? '' : 'none';
+  $('#side').style.display = isSwing(type) || type === 'slide' || type === 'fold' ? '' : 'none';
   const apply = change => {
     const n = Object.assign({}, o, change);
     const err = fitError(n);
@@ -5798,7 +5900,7 @@ cv.addEventListener('pointerdown', e => {
     if (hit) { startDrag(hit.kind, hit.k, p, e.timeStamp); if (hit.kind === 'shape') watchPress(p); return; }
     watchPress(p);
   }
-  if (finger) { gesture = { pan: p }; return; }
+  if (finger) { gesture = { pan: p, flick: { x: p.x, y: p.y, t: e.timeStamp, v: views[mode] && { ...views[mode] } } }; return; }
   if (mode === 'note') {
     const q = toWorld(p, views.note);
     if (tool === 'erase') { drawing = null; gesture = { erase: true, before: pages[cur].strokes }; eraseAt(q); }
@@ -5848,6 +5950,7 @@ function end(e) {
   const p = pos(e);
   pointers.delete(e.pointerId);
   if (gesture && gesture.two) { if (!pointers.size) gesture = null; return; }
+  if (gesture && gesture.flick && checkFlick(gesture.flick, p, e.timeStamp)) { gesture = null; tapStart = null; return; }
   clearTimeout(holdTimer);
   if (gesture && gesture.drag) return endDrag();
   const tap = tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) < 8;
@@ -5924,6 +6027,19 @@ cv.addEventListener('pointerup', end);
 cv.addEventListener('pointercancel', end);
 
 /* ---------- ボタン ---------- */
+const MODE_ORDER = ['note', 'plan', 'elev', 'ceil', 'lay', 'sheet'];
+function checkFlick(f, p, t) {
+  const dx = p.x - f.x, dy = p.y - f.y, dt = t - f.t;
+  if (dt > 350 || Math.abs(dx) < 140 || Math.abs(dy) > Math.abs(dx) * 0.5) return false;
+  const next = MODE_ORDER[MODE_ORDER.indexOf(mode) + (dx < 0 ? 1 : -1)];
+  if (!next) return false;
+  if (f.v && views[mode]) Object.assign(views[mode], f.v);   // はらった分だけ図が動いたのを戻す
+  setMode(next);
+  const box = $('#flick'), name = $(`header button[data-mode=${next}]`).textContent;
+  box.textContent = (dx < 0 ? '' : '← ') + name + (dx < 0 ? ' →' : '');
+  box.classList.add('show'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove('show'), 700);
+  return true;
+}
 function setMode(m) {
   mode = m; setFinish(null); setDemoMode(false); setPinMode(false); setMeasureMode(false); selShape = null; setTracing(null); selFurn = null; setPlacingFurn(null); selPart = null; setPartMode(false); sel = null; selFace = null; selFit = null; setPlacing(null); selDev = null; selElevFit = null; setPlacingDev(null); selCeil = null; setPlacingCeil(null);
   $('#panel').classList.remove('show');
@@ -5955,19 +6071,35 @@ $('#delpage').onclick = () => {
   });
 };
 $('#export').onclick = () => exportPdf(pages);
-let resetArm = null;
-$('#redraw').onclick = () => {
-  const b = $('#redraw');
-  if (!model) return say('まだ部屋が描かれていません');
-  if (!resetArm) {
-    b.classList.add('arm'); b.textContent = 'もう一度押すと全部消去';
-    b.title = '平面図・展開図・天井伏図・割付図の内容を消します(↶ 戻るで元に戻せます)';
-    resetArm = setTimeout(() => { resetArm = null; b.classList.remove('arm'); b.textContent = 'リセット'; }, 4000);
-    return;
-  }
-  clearTimeout(resetArm); resetArm = null; b.classList.remove('arm'); b.textContent = 'リセット';
-  resetPlanAll();
-};
+// 全消去は2回押し(1回目でボタンが赤くなり、4秒以内にもう一度)。消した後も「1つ戻る」で戻せる
+function armTwice(b, run) {
+  b.onclick = () => {
+    if (!b._arm) {
+      b._label = b.textContent; b.classList.add('arm'); b.textContent = 'もう一度押すと全部消去';
+      b._arm = setTimeout(() => { b._arm = null; b.classList.remove('arm'); b.textContent = b._label; }, 4000);
+      return;
+    }
+    clearTimeout(b._arm); b._arm = null; b.classList.remove('arm'); b.textContent = b._label;
+    run();
+  };
+}
+armTwice($('#redraw'), () => { if (!model) return; resetPlanAll(); });
+$('#redraw').title = '平面図・展開図・天井伏図・割付図の内容を消して、部屋を描き直します';
+armTwice($('#noteclear'), () => {
+  const p = pages[cur];
+  if (!p.strokes.length) return;
+  noteMark(p); p.strokes = []; save(); resize();
+});
+$('#noteclear').title = 'このページの書き込みを全部消します(下の図面・写真は残ります)';
+armTwice($('#elevclear'), () => {
+  if (!model) return;
+  snapshot(); future = [];
+  devices = []; sketchShapes = []; facePhotos = {}; finishes = Object.assign({}, finishes, { walls: {}, base: {} });
+  selDev = null; selShape = null; selElevFit = null; selFace = null; $('#panel').classList.remove('show');
+  save(); resize();
+});
+$('#elevclear').title = '展開図の器具・写真から作図した物・壁仕上・巾木を消します(建具と部屋の形は平面図のまま残ります)';
+document.addEventListener('click', e => { if (e.target.closest('[data-undo1]')) stepBack(); });
 function resetPlanAll() { if (model) snapshot(); model = null; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; demos = []; pins = []; layouts = { floor: null, ceil: null }; finishes = emptyFinishes(); setFinish(null); views.lay = null; setDemoMode(false); setPinMode(false); setMeasureMode(false); selFurn = null; setPlacingFurn(null); selPart = null; setPartMode(false); views.ceil = null; sel = null; selFit = null; setPlacing(null); save(); showEdgePanel(); };
 $$('[data-dev]').forEach(b => b.onclick = () => {
   if (!model) return say('先に「平面図」で部屋の形を描いてください');
