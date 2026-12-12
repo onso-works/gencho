@@ -2984,7 +2984,6 @@ const asPage = c => ({ w: c.width, h: c.height, grid: false, img: c, strokes: []
 function exportAll() {
   const sheets = [];
   if (model) {
-    sheets.push(...pinSheets());
     sheets.push(...sizeSheets());
     sheets.push(...takeoffSheets());
   }
@@ -4712,6 +4711,9 @@ function sheetList() {
   const list = [{ key: 'plan', name: '平面図' }, { key: 'elev', name: '展開図' }, { key: 'ceil', name: '天井伏図' }];
   if (layouts.floor) list.push({ key: 'floorlay', name: '床割付図' });
   if (layouts.ceil) list.push({ key: 'ceillay', name: '天井割付図' });
+  // 現況写真があれば、後ろに写真一覧(1枚に4枚)
+  const pages = Math.ceil(pins.length / 4);
+  for (let p = 0; p < pages; p++) list.push({ key: 'photos', page: p, name: '写真一覧' + (pages > 1 ? ` (${p + 1}/${pages})` : '') });
   return list.map((s, i) => Object.assign(s, { no: 'A-' + String(i + 1).padStart(2, '0') }));
 }
 
@@ -4733,7 +4735,7 @@ function drawingOf(key) {
     };
   }
   const paint = {
-    plan: (g, px) => { paintPlan(g, px, true); paintDemos(g, px, true); paintMeasures(g, px, true); paintMemos(g, px, 'plan', true); },
+    plan: (g, px) => { paintPlan(g, px, true); paintDemos(g, px, true); paintMeasures(g, px, true); paintPins(g, px); paintMemos(g, px, 'plan', true); },
     ceil: (g, px) => paintCeil(g, px, true),
     floorlay: (g, px) => paintLayout(g, px, 'floor', true),
     ceillay: (g, px) => paintLayout(g, px, 'ceil', true)
@@ -4765,7 +4767,7 @@ function paintCadTitle(g, sheet, scale) {
   const cells = [
     ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 120],
     ['図面名称', sheet.name, 80],
-    ['縮尺', `1/${scale}(A3)`, 36],
+    ['縮尺', scale ? `1/${scale}(A3)` : '―', 36],
     ['天井高', `CH ${fmt(ch)}`, 30],
     ['作成日', `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 36],
     ['作成', '', 70],
@@ -4806,7 +4808,7 @@ function paintFrame(g, sheet, scale) {
   const cells = [
     ['工事名称', drawingTitle || siteName || '(工事名を入れてください)', 120],
     ['図面名称', sheet.name, 80],
-    ['縮尺', `1/${scale} (A3)`, 36],
+    ['縮尺', scale ? `1/${scale} (A3)` : '―', 36],
     ['天井高', `CH ${fmt(ch)}`, 30],
     ['作成日', `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, 36],
     ['施工', 'オンソー有限会社', 70],
@@ -5040,6 +5042,7 @@ function buildSheet(sheet, dpm = DOTS_PER_MM) {
   cleanSheet = true; wallWeight = 2.2; fine = sheetDesign !== 'classic'; cad = sheetDesign === 'cad';
   if (cad) condenseText(g, 0.86);
   try {
+    if (sheet.key === 'photos') { paintPhotoSheet(g, sheet); return c; }
     const d = drawingOf(sheet.key), [x0, y0, x1, y1] = d.box;
     // 用紙に収まる、いちばん大きい縮尺
     const { need, fit } = scaleNeed(sheet.key);
@@ -5060,6 +5063,47 @@ function buildSheet(sheet, dpm = DOTS_PER_MM) {
     cleanSheet = false; wallWeight = 1; fine = false; cad = false;
   }
   return c;
+}
+
+// 写真一覧: 左に写真4枚、右に撮った場所の図と一覧
+function paintPhotoSheet(g, sheet) {
+  paintFrame(g, sheet, 0);
+  pins.slice(sheet.page * 4, sheet.page * 4 + 4).forEach((p, i) => {
+    const x = 16 + (i % 2) * 156, y = 16 + Math.floor(i / 2) * 124, no = sheet.page * 4 + i + 1;
+    paperBox(g, x, y, 152, 120, 0.25);
+    const img = pinImages[p.id];
+    if (img) {
+      const k = Math.min(148 / img.width, 106 / img.height), w = img.width * k, h = img.height * k;
+      g.drawImage(img, x + 76 - w / 2, y + 2 + (106 - h) / 2, w, h);
+    }
+    paperLine(g, x, y + 110, x + 152, y + 110, 0.25);
+    paperLine(g, x + 14, y + 110, x + 14, y + 120, 0.25);
+    paperText(g, String(no), x + 7, y + 115.2, 4.6, { align: 'center', bold: true });
+    paperText(g, p.memo || '', x + 17, y + 115.2, 3.4, { max: 132 });
+  });
+
+  paperHead(g, 12, '撮影位置');
+  const [x0, y0, x1, y1] = bounds(), scale = Math.max((x1 - x0) / 66, (y1 - y0) / 80);
+  g.save();
+  g.translate(371 - (x0 + x1) / 2 / scale, 64 - (y0 + y1) / 2 / scale);
+  g.scale(1 / scale, 1 / scale);
+  const T = scale * 1.6;
+  g.beginPath(); Geo.outline(model).forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath();
+  g.strokeStyle = '#000'; g.lineWidth = T * 0.5; g.stroke();
+  paintPins(g, scale * 0.22);
+  g.restore();
+
+  let y = 112;
+  paperHead(g, y, '写真一覧');
+  y += 6.5;
+  pins.forEach((p, i) => {
+    if (y > 248) return;
+    const here = Math.floor(i / 4) === sheet.page;
+    paperBox(g, 333, y, 76, 6, 0.2, here ? '#eef2f7' : undefined);
+    paperText(g, String(i + 1), 338, y + 3.2, 3.1, { align: 'center', bold: here });
+    paperText(g, p.memo || '', 344, y + 3.2, 2.9, { max: 63 });
+    y += 6;
+  });
 }
 
 // PDF用。1枚ずつ作ってすぐ手放す(iPadのメモリを使い切らない)
@@ -5112,7 +5156,9 @@ function initSheet() {
 // 縮尺ごとの仕上がりを並べて見せ、タップで決める
 function openScalePreview() {
   if (!model) return say('先に「平面図」で部屋の形を描いてください');
-  const sheet = sheetList()[sheetIndex], { need, fit } = scaleNeed(sheet.key);
+  const sheet = sheetList()[sheetIndex];
+  if (sheet.key === 'photos') return say('写真一覧には縮尺がありません');
+  const { need, fit } = scaleNeed(sheet.key);
   const choices = [{ v: 0, label: `推奨 1/${fit}` }].concat([20, 30, 50, 100, 200].filter(s => s !== fit).map(s => ({ v: s, label: `1/${s}` })));
   const wrap = document.createElement('div');
   wrap.id = 'scalebox';
