@@ -159,6 +159,11 @@ header button[data-mode=lay].on{border-color:#ffb347}
 header button[data-mode=sheet].on{border-color:#ffffff}
 header button:not([data-mode]){background:#ffffff2e;border-color:#ffffffa6;color:#fff;font-weight:bold}
 header #savebtn{background:#fff;border-color:#fff;color:#17365d}
+#bkdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px;vertical-align:middle;background:#9aa5b1}
+#bkdot.ok{background:#22a85a}#bkdot.err{background:#e53935;box-shadow:0 0 0 2px #fff,0 0 0 4px #e53935}#bkdot.wait{background:#ff9800}#bkdot.send{background:#2f86d6;animation:bkblink 1s infinite}
+@keyframes bkblink{50%{opacity:.3}}
+.autoinfo{font-size:13px;color:#17365d;background:#eef5ff;border-radius:8px;padding:6px 10px}
+.autoinfo:empty{display:none}
 header button.main{background:#4fd1b5;border-color:#4fd1b5;color:#0f2747}
 header button:disabled{opacity:.38;border-style:dashed}
 .bar{background:#f4f7fa;border-bottom:1px solid #d3dce6}
@@ -2982,6 +2987,7 @@ async function saveAs(name) {
 
 // 保存した内容(または新しい白紙)に切り替える
 async function switchTo(data) {
+  await bkFlush();   // 切り替える前に、今の現場の書きかけを保存・送信しておく
   history = []; future = [];
   model = null; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; solid = null; demos = []; memos = []; drops = []; pins = []; checks = {}; layouts = { floor: null, ceil: null }; finishes = emptyFinishes();
   await applyState(data);
@@ -3000,8 +3006,10 @@ async function openSaves() {
     <div class="row"><b style="flex:1">保存・現場一覧</b><button id="sclose">閉じる</button></div>
     <div class="row"><input id="sitename" type="text" placeholder="現場名(例: 〇〇ビル5階)"><button class="main" id="sdo">保存する</button></div>
     <div id="smsg" style="color:#2e7d32;font-weight:bold"></div>
+    <div id="sauto" class="autoinfo"></div>
     <div class="list" id="slist"></div>
     <div id="dbx"></div>
+    <div class="row"><b style="flex:1">バックアップファイル</b><button id="bkout">書き出す</button><button id="bkin">ファイルから戻す</button></div>
     <button id="snew">新しい現場を始める</button>
   </div>`;
   document.body.appendChild(box);
@@ -3033,12 +3041,16 @@ async function openSaves() {
     });
   };
   q('#sclose').onclick = () => box.remove();
+  q('#bkout').onclick = bkExport;
+  q('#bkin').onclick = () => bkImport(box);
+  const auto = async () => { q('#sauto').textContent = bkStatusText(!window.claude && !!(await dbxLoad()).refresh); };
+  auto();
   q('#sdo').onclick = async () => {
     const name = q('#sitename').value.trim();
     if (!name) return say('現場名を入れてください');
     if (!(await saveAs(name))) return say('保存できませんでした。端末の空き容量を確認してください');
     q('#smsg').textContent = `「${name}」を保存しました`;
-    show();
+    show(); auto();
     // Dropboxに接続していれば、続けて送る
     if (!window.claude && (await dbxLoad()).refresh) dbxSendSite(name, t => { q('#smsg').textContent = t; });
   };
@@ -4627,7 +4639,8 @@ async function dbxSendSite(name, note) {
   const folder = '/' + dbxName(name), d = today();
   try {
     note('Dropboxへ送っています… (データ)');
-    await dbxUpload(folder + '/現場データ.json', new Blob([JSON.stringify(stateData())]));
+    const sent = await dbxUpload(folder + '/現場データ.json', new Blob([JSON.stringify(stateData())]));
+    if (name === siteName) { bkResolved(name, (await sent.json()).rev); bk.dirty = false; bk.since = 0; bk.last = Date.now(); bkKeep(); }
     if (model) {
       note('Dropboxへ送っています… (数量表)');
       await dbxUpload(`${folder}/${dbxName(name)}_数量表_${d}.csv`, new Blob([takeoffCsv()]));
@@ -4658,14 +4671,22 @@ async function dbxOpenList(box, list) {
     folders.forEach(f => {
       const row = document.createElement('div');
       row.className = 'item';
-      row.innerHTML = '<span></span><button class="open">開く</button>';
+      row.innerHTML = '<span></span><button class="hist">履歴</button><button class="open">開く</button>';
       row.querySelector('span').textContent = f.name;
+      const sub = document.createElement('div');
+      sub.className = 'list'; sub.style.cssText = 'flex-basis:100%;margin-left:14px';
+      row.style.flexWrap = 'wrap';
+      row.querySelector('.hist').onclick = () => { if (sub.isConnected) return sub.remove(); row.appendChild(sub); dbxHistory(f, sub, box); };
       row.querySelector('.open').onclick = () => ask(`Dropboxの「${f.name}」を開きますか? 今の画面で保存していない分は消えます`, async () => {
         try {
           const res = await dbxCall('https://content.dropboxapi.com/2/files/download', { path: f.path_lower + '/現場データ.json' });
           const state = JSON.parse(await res.text());
+          if (!bkValid(state)) return say('このデータは壊れているので開けません。「履歴」から前の時点を選んでください');
+          // 開いた版の番号を覚える(次の自動送信はこの版の上に重ねる)
+          const meta = await (await dbxCall('https://api.dropboxapi.com/2/files/get_metadata', { path: f.path_lower + '/現場データ.json' })).json();
           box.remove();
-          await switchTo(state);
+          await bkOpen(state);
+          bkResolved(siteName, meta.rev);
         } catch (e) { say('開けませんでした'); }
       }, '開く');
       list.appendChild(row);
@@ -4716,6 +4737,208 @@ async function dbxPanel(box) {
       dbxPanel(box);
     } catch (e) { say('接続できませんでした。「② 許可の画面を開く」からやり直してください'); }
   };
+}
+
+/* ---------- 自動保存・自動バックアップ ----------
+   現場名を付けて一度保存したら、あとは書くたびに
+   ① この端末の「保存・現場一覧」のその現場を上書き(3秒後。書き続けても5秒以内に必ず)
+   ② Dropboxに接続していれば「現場データ.json」を上書き(30秒後。書き続けても60秒以内に必ず)
+      +30分ごとに「履歴」フォルダへ控え
+   ・電波が無いときは「送信待ち」にして、つながったら送る
+   ・Dropbox側が別の端末で新しくなっていたら上書きしない(版の番号 rev で確かめる)。こちらの分は「競合」の名前で別に残す */
+const BK_SEND_WAIT = 30000, BK_SEND_MAX = 60000, BK_LOCAL_WAIT = 3000, BK_LOCAL_MAX = 5000;
+const BK_HIST_EVERY = 30 * 60000, BK_RETRY = 120000, BK_LATE = 2 * 3600000;
+let bk = { dirty: false, since: 0, last: 0, hist: 0, site: '', sending: false, failed: false, auth: false, localErr: false, conflict: '', revs: {}, gen: 0, timer: null, localTimer: null, localSince: 0 };
+const bkStamp = (t = new Date()) => `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}_${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}`;
+const bkTime = t => t ? new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const bkKeep = () => db && dbWrite(store => store.put({ dirty: bk.dirty, since: bk.since, last: bk.last, hist: bk.hist, site: bk.site, auth: bk.auth, conflict: bk.conflict, revs: bk.revs }, 'bk'));
+const bkRev = (site, rev) => { if (rev) bk.revs[dbxName(site)] = rev; };
+
+// 保存ボタンの点: 緑=Dropbox済み、橙=送信待ち、青=送信中、赤=気づいてほしい問題、灰=この端末だけ
+let bkBadgeSeq = 0;
+async function bkBadge() {
+  const dot = $('#bkdot');
+  if (!dot) return;
+  const seq = ++bkBadgeSeq;
+  const on = !window.claude && !!(await dbxLoad()).refresh && !!siteName;
+  if (seq !== bkBadgeSeq) return;   // あとから呼ばれた方を優先する
+  const late = bk.dirty && bk.since && Date.now() - bk.since > BK_LATE;
+  const cls = bk.localErr ? 'err' : !on ? 'off' : bk.auth || bk.conflict === siteName || late ? 'err' : bk.sending ? 'send' : bk.dirty || bk.failed ? 'wait' : 'ok';
+  dot.className = cls;
+  $('#savebtn').title = bkStatusText(on);
+}
+// 今の状態を言葉で(保存ボタンの説明と保存の画面に出す)
+function bkStatusText(on) {
+  if (bk.localErr) return 'この端末に保存できませんでした。iPadの空き容量を確認してください';
+  if (!siteName) return '現場名を付けて一度保存すると、あとは書くたびに自動で保存します' + (window.claude ? '' : '(Dropboxに接続していればDropboxにも)');
+  const head = `「${siteName}」は自動保存中です`;
+  if (!on) return head + (window.claude ? '' : '。Dropboxに接続すると、自動でバックアップもします');
+  if (bk.auth) return head + '。Dropboxとの接続が切れました。下の「Dropbox」の欄から接続し直してください';
+  if (bk.conflict === siteName) return head + '。Dropboxの方が別の端末で新しくなっていたので、上書きせず「競合」の名前で別に残しました。「Dropboxから開く」で中身を確かめてから「保存する」を押してください';
+  if (bk.dirty || bk.failed) return head + `。Dropboxへは送信待ち${bk.since ? '(' + bkTime(bk.since) + 'から)' : ''}。電波がつながると送ります`;
+  return head + (bk.last ? `。Dropboxにも ${bkTime(bk.last)} にバックアップ済み` : '。Dropboxにも自動で送ります');
+}
+// save() のたびに呼ぶ
+function bkMark() {
+  if (bk.site !== siteName) { bk.site = siteName; bk.hist = 0; }
+  if (!siteName) return bkBadge();
+  const now = Date.now();
+  bk.gen++;
+  if (!bk.dirty) { bk.dirty = true; bk.since = now; }
+  // 端末: 3秒待つが、書き続けても5秒以内に必ず保存
+  if (!bk.localSince) bk.localSince = now;
+  clearTimeout(bk.localTimer);
+  bk.localTimer = setTimeout(bkLocal, Math.max(0, Math.min(BK_LOCAL_WAIT, bk.localSince + BK_LOCAL_MAX - now)));
+  // Dropbox: 30秒待つが、書き続けても60秒以内に必ず送る
+  bkSchedule(Math.max(0, Math.min(BK_SEND_WAIT, bk.since + BK_SEND_MAX - now)));
+  bkBadge();
+}
+// 端末の「保存・現場一覧」にある同じ名前の現場を上書き
+async function bkLocal() {
+  bk.localTimer = null; bk.localSince = 0;
+  if (!db || !siteName) return;
+  const list = (await dbGet('saves')) || [];
+  const hit = list.find(s => s.name === siteName);
+  if (!hit) return;
+  hit.time = Date.now();
+  const data = stateData();
+  const ok = await dbWrite(store => {
+    store.put(data, 'save:' + hit.id); store.put(list, 'saves');
+    store.put({ dirty: bk.dirty, since: bk.since, last: bk.last, hist: bk.hist, site: bk.site, auth: bk.auth, conflict: bk.conflict, revs: bk.revs }, 'bk');   // 送信待ちも一緒に記録
+  });
+  bk.localErr = !ok;
+  bkBadge();
+}
+// 今の現場の書きかけを、すぐ保存・送信する(別の現場に切り替える前)
+async function bkFlush() {
+  if (!siteName) return;
+  if (bk.localTimer) { clearTimeout(bk.localTimer); await bkLocal(); }
+  if (bk.dirty) await bkRun();
+}
+function bkSchedule(ms) { clearTimeout(bk.timer); bk.timer = setTimeout(bkRun, ms); }
+const dbxStatus = e => +((String(e && e.message).match(/(\d{3})/) || [])[1] || 0);
+async function bkRun() {
+  if (!bk.dirty || window.claude || !siteName) return bkBadge();
+  if (dbxBusy) return bkSchedule(10000);
+  if (!navigator.onLine) { bk.failed = true; bkSchedule(BK_RETRY); return bkBadge(); }
+  if (!(await dbxLoad()).refresh) return bkBadge();
+  if (bk.conflict === siteName) return bkBadge();   // 本人が確かめるまで本体は上書きしない
+  dbxBusy = true; bk.sending = true; bkBadge();
+  const site = siteName, folder = '/' + dbxName(site), gen = bk.gen;
+  try {
+    const blob = new Blob([JSON.stringify(stateData())], { type: 'application/json' });
+    const rev = bk.revs[dbxName(site)];
+    // 前に送った版の上にだけ重ねる(初めてなら、まだ無いときだけ作る)
+    const mode = rev ? { '.tag': 'update', update: rev } : 'add';
+    let res;
+    try {
+      res = await dbxCall('https://content.dropboxapi.com/2/files/upload', { path: folder + '/現場データ.json', mode, mute: true }, blob);
+    } catch (e) {
+      if (dbxStatus(e) !== 409) throw e;
+      // ぶつかった: こちらの分を別の名前で残し、本体は触らない
+      await dbxCall('https://content.dropboxapi.com/2/files/upload', { path: `${folder}/現場データ_競合_${bkStamp()}.json`, mode: 'add', autorename: true, mute: true }, blob);
+      bk.conflict = site;
+      if (bk.gen === gen) bk.dirty = false;
+      return;
+    }
+    bkRev(site, (await res.json()).rev);
+    if (Date.now() - bk.hist > BK_HIST_EVERY) {
+      await dbxUpload(`${folder}/履歴/現場データ_${bkStamp()}.json`, blob);
+      bk.hist = Date.now();
+    }
+    bk.last = Date.now(); bk.failed = false; bk.auth = false;
+    // 送っている間に書いた分があれば、まだ送信待ちのまま(緑にしない)
+    if (bk.gen === gen) { bk.dirty = false; bk.since = 0; } else bkSchedule(5000);
+  } catch (e) {
+    bk.failed = true;
+    if (/token/.test(e.message) || dbxStatus(e) === 401 || /not connected/.test(e.message)) bk.auth = true;
+    bkSchedule(BK_RETRY);
+  } finally { dbxBusy = false; bk.sending = false; bkKeep(); bkBadge(); }
+}
+// 本人が「保存する」で送った・Dropboxから開いた → 競合は解けた
+function bkResolved(site, rev) {
+  bkRev(site, rev);
+  if (bk.conflict === site) bk.conflict = '';
+  bk.auth = false; bkKeep(); bkBadge();
+}
+
+// 履歴の一覧(新しい順)
+async function dbxHistory(folder, list, box) {
+  list.textContent = '読み込み中…';
+  try {
+    const data = await (await dbxCall('https://api.dropboxapi.com/2/files/list_folder', { path: folder.path_lower + '/履歴' })).json();
+    const files = data.entries.filter(e => e['.tag'] === 'file' && /\.json$/.test(e.name)).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 30);
+    list.textContent = files.length ? '' : '履歴はまだありません';
+    files.forEach(f => {
+      const m = f.name.match(/(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)/);
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = '<span></span><button class="open">この時点に戻す</button>';
+      row.querySelector('span').textContent = m ? `${+m[2]}/${+m[3]} ${m[4]}:${m[5]} の控え${f.name.includes('戻す前') ? '(戻す前)' : ''}` : f.name;
+      row.querySelector('.open').onclick = () => ask(`「${folder.name}」を ${row.querySelector('span').textContent} に戻しますか? 今の画面は、戻す前の状態として履歴に残します`, async () => {
+        let state;
+        try { state = JSON.parse(await (await dbxCall('https://content.dropboxapi.com/2/files/download', { path: f.path_lower })).text()); } catch (e) { return say('開けませんでした'); }
+        if (!bkValid(state)) return say('この控えは壊れているので戻せません。ほかの時点を選んでください');
+        // 戻す前の控えが取れなければ、戻さない(今の分が消えないように)
+        if (!(await bkSnapshot())) return say('今の状態の控えをDropboxに残せなかったので、戻すのをやめました。電波を確認してください');
+        box.remove();
+        await bkOpen(state);
+      }, '戻す');
+      list.appendChild(row);
+    });
+  } catch (e) { list.textContent = '履歴はまだありません'; }
+}
+// 現調ノートのデータとして読めるか
+const bkValid = s => !!s && Array.isArray(s.pages) && s.pages.length > 0 && typeof s.cur === 'number';
+// 戻す前に、今の状態を履歴へ残す。残せたら true
+async function bkSnapshot() {
+  if (!siteName) return true;
+  try { await dbxUpload(`/${dbxName(siteName)}/履歴/現場データ_${bkStamp()}_戻す前.json`, new Blob([JSON.stringify(stateData())])); return true; } catch (e) { return false; }
+}
+// 開いた現場は端末の一覧にも入れる(以後は自動保存の対象)
+async function bkOpen(state) {
+  await switchTo(state);
+  if (siteName) await saveAs(siteName);
+}
+
+/* バックアップファイル(Dropboxが無くても使える) */
+function bkExport() {
+  const name = `${dbxName(siteName || '現調ノート')}_現場データ_${bkStamp()}.json`;
+  const file = new File([JSON.stringify(stateData())], name, { type: 'application/json' });
+  if (!window.claude && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] }).catch(() => {});
+  } else saveFile(name, file);
+}
+function bkImport(box) {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const f = input.files[0];
+    if (!f) return;
+    let state;
+    try { state = JSON.parse(await f.text()); } catch (e) { return say('このファイルは読めませんでした'); }
+    if (!bkValid(state)) return say('現調ノートのバックアップファイルではないか、壊れています');
+    ask(`「${state.siteName || f.name}」を開きますか? 今の画面で保存していない分は消えます`, async () => { box.remove(); await bkOpen(state); }, '開く');
+  };
+  input.click();
+}
+
+async function initBackup() {
+  if (!$('#bkdot')) $('#savebtn').insertAdjacentHTML('beforeend', '<i id="bkdot" class="off"></i>');
+  // iPadが空き容量不足のときに、このアプリのデータを消さないように頼む
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  if (db) { const saved = (await dbGet('bk')) || {}; Object.assign(bk, saved, { revs: saved.revs || {} }); }
+  if (bk.site && bk.site !== siteName) { bk.site = siteName; bk.hist = 0; }
+  addEventListener('online', () => { if (bk.dirty) bkSchedule(1500); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      // 閉じるときは端末の保存を先に(送信は途中で止まることがあるので、次に開いたときにも送る)
+      if (bk.localTimer) { clearTimeout(bk.localTimer); bkLocal(); }
+      if (bk.dirty) bkRun();
+    } else if (bk.dirty) bkSchedule(2000);
+  });
+  if (bk.dirty) bkSchedule(3000);
+  bkBadge();
 }
 
 </script>
@@ -6157,6 +6380,7 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     if (db) db.transaction('s', 'readwrite').objectStore('s').put(stateData(), 'state');
+    bkMark();   // 名前を付けた現場は自動保存・Dropboxへ自動バックアップ
   }, 500);
 }
 function loadImage(src) {
@@ -7497,7 +7721,7 @@ window.addEventListener('keydown', e => {
 initMenus();
 arrangeBars();
 
-restore().catch(() => {}).then(resize);
+restore().catch(() => {}).then(resize).then(initBackup);
 
 </script>
 <script>
