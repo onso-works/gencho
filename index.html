@@ -154,6 +154,20 @@ header button:disabled{opacity:.38;border-style:dashed}
 .wallmenu.wn{border-color:#1565c0!important;color:#1565c0;font-weight:bold}
 .wallmenu.wd.on{background:#d32f2f!important;color:#fff!important}
 .wallmenu.wn.on{background:#1565c0!important;color:#fff!important}
+#laycount{background:#0f766e!important;border-color:#0f766e!important;color:#fff!important;font-weight:bold}
+#countpop{position:fixed;inset:0;z-index:60;background:rgba(12,28,48,.45);display:flex;align-items:center;justify-content:center;padding:14px}
+#countpop .card{background:#fff;color:#14213d;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:16px 18px;max-width:640px;width:100%;max-height:100%;overflow:auto;text-align:center}
+#countpop h3{margin:0 0 10px;font-size:18px}
+#countpop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+#countpop .grid>div{border:1px solid #d5dbe5;border-radius:10px;padding:8px 6px;cursor:pointer}
+#countpop small{display:block;font-size:13px;color:#5b6577}
+#countpop b{display:block;font-size:30px;line-height:1.25}
+#countpop i{font-style:normal;font-size:15px;margin-left:2px}
+#countpop p{font-size:12px;color:#5b6577;margin:10px 0}
+#countpop button{min-height:44px;min-width:120px;margin:4px}
+#countpop.one{background:none;align-items:flex-end;pointer-events:none;padding-bottom:60px}
+#countpop.one .card{pointer-events:auto;max-width:340px;border:3px solid #ffb300}
+#countpop.one b{font-size:52px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -289,6 +303,7 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button id="layrot">張り方向 90°</button>
   <span class="nudge">目地調整 <button data-layshift="-50,0">←</button><button data-layshift="50,0">→</button><button data-layshift="0,-50">↑</button><button data-layshift="0,50">↓</button></span>
   <button id="layclear">割付解除</button>
+  <button id="laycount">数量一覧</button>
   <button id="lgsbtn">軽鉄下地</button>
   <label>張り方法 <select id="lgsmethod"><option value="direct">直張り</option><option value="under">捨て張り+仕上げ</option></select></label>
   <label>野縁間隔 <select id="lgspitch"><option value="0">自動</option><option value="227.5">@227</option><option value="303">@303</option><option value="364">@364</option><option value="455">@455</option></select></label>
@@ -4769,6 +4784,7 @@ function animateLayout() {
 }
 function applyLayout(screen) {
   const q = toWorld(screen, views.lay), old = layouts[laySurface], mat = layPick[laySurface];
+  if (laySurface === 'ceil' && lgsOn() && old.mat === mat) return lgsTap(q, 16 / views.lay.s);
   // 同じ材料をもう一度タップしても、ずらした位置はそのまま
   if (!old || old.mat !== mat) {
     snapshot();
@@ -4823,7 +4839,7 @@ function layoutSheet(surface) {
   return c;
 }
 function initLayout() {
-  $$('[data-surface]').forEach(b => b.onclick = () => { laySurface = b.dataset.surface; syncLayBar(); render(); });
+  $$('[data-surface]').forEach(b => b.onclick = () => { laySurface = b.dataset.surface; closeCounts(); lgsMark = null; syncLayBar(); render(); });
   $('#laymat').onchange = e => {
     layPick[laySurface] = e.target.value;
     if (layouts[laySurface]) changeLayout({ mat: e.target.value, rot: false, dx: 0, dy: 0, brick: undefined });
@@ -4864,6 +4880,17 @@ const lgsSet = () => Object.assign({ on: false, method: '', pitch: 0, type: 19, 
 // システム天井はTバーで組むので、ここでは拾わない
 const lgsOn = () => !!layouts.ceil && lgsSet().on && layouts.ceil.mat !== 'rw600';
 
+function lgsPieces(spans) {
+  const rest = [];
+  let count = 0;
+  spans.map(([a, b]) => b - a).sort((p, q) => q - p).forEach(len => {
+    while (len > LGS_STOCK + 1) { count++; len -= LGS_STOCK; }
+    const i = rest.findIndex(r => r >= len - 1);
+    if (i >= 0) rest[i] -= len;
+    else { count++; rest.push(LGS_STOCK - len); }
+  });
+  return count;
+}
 // 多角形を1本の線で切ったときの、内側の区間。axis='x' は x=u の縦の線
 function lgsSpans(poly, axis, u) {
   const other = axis === 'x' ? 'y' : 'x', hits = [];
@@ -4934,7 +4961,7 @@ function computeLgs() {
   // 本数・継ぎ・交点
   const stock = lines => {
     const spans = lines.flatMap(l => l.spans), mm = lgsTotal(spans);
-    return { m: mm / 1000, pieces: Math.ceil(mm / LGS_STOCK), joints: spans.reduce((s, [a, c]) => s + Math.ceil((c - a - 1) / LGS_STOCK) - 1, 0) };
+    return { m: mm / 1000, pieces: lgsPieces(spans), joints: spans.reduce((s, [a, c]) => s + Math.ceil((c - a - 1) / LGS_STOCK) - 1, 0) };
   };
   const clips = double => bars.filter(l => l.double === double).reduce((s, l) => s + uke.filter(k => l.spans.some(([a, c]) => k.v >= a - 1 && k.v <= c + 1)).length, 0);
   const perimeter = model.edges.reduce((s, _, i) => s + Geo.edgeInfo(model, i).length, 0) / 1000;
@@ -4977,11 +5004,19 @@ function lgsTakeoff(add) {
   if (g.set.depth >= 1500) add('LGS・PB', '天井ふところ補強(水平・斜め)', '標仕14.4.4: 水平1.8m・斜め3.6m程度', 'ふところ1.5m以上', g.area, '㎡', '要確認', '※要確認 補強の範囲');
 }
 
+// 画面に出す数。バーは4mの本数
+function lgsCounts(g = computeLgs()) {
+  const bars = { '野縁受': g.ukeQty, 'Mバー': g.singleQty, 'Wバー': g.doubleQty };
+  return lgsList(g).map(([key, item, , , qty, unit]) => bars[key]
+    ? { key, name: item, qty: bars[key].pieces, unit: '本', sub: `4m定尺・延べ${bars[key].m.toFixed(1)}m` }
+    : { key, name: item, qty: unit === 'm' ? qty.toFixed(1) : qty, unit, sub: key === '吊ボルト' ? `ふところ${g.set.depth}` : '' });
+}
+
 function lgsSummary() {
   const g = computeLgs();
   if (!g) return '';
   return `<b>軽鉄下地 ${g.set.type}形</b> ${g.method === 'under' ? '捨て張り' : '直張り'} 野縁@${Math.floor(g.pitch)}　` +
-    lgsList(g).map(([short, , , , qty, unit]) => `${short} <b>${unit === 'm' ? qty.toFixed(1) : qty}</b>${unit}`).join('　');
+    lgsCounts(g).map(c => `${c.key} <b>${c.qty}</b>${c.unit}`).join('　');
 }
 
 function paintLgs(c, px) {
@@ -5012,6 +5047,15 @@ function paintLgs(c, px) {
   c.beginPath(); room.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath();
   c.strokeStyle = '#111'; c.lineWidth = 1.8 * px * wallWeight; c.stroke();
   c.restore();
+  if (lgsMark && c.canvas === cv) {
+    c.save();
+    c.strokeStyle = 'rgba(255,179,0,.75)'; c.fillStyle = 'rgba(255,179,0,.8)'; c.lineWidth = 9 * px; c.lineCap = 'round';
+    if (lgsMark === '野縁受') g.uke.forEach(l => l.spans.forEach(([a, e]) => line(g.ukeAxis, l.v, a, e)));
+    if (lgsMark === 'Mバー' || lgsMark === 'Wバー') g.bars.filter(l => l.double === (lgsMark === 'Wバー')).forEach(l => l.spans.forEach(([a, e]) => line(g.barAxis, l.u, a, e)));
+    if (lgsMark === '吊ボルト') g.bolts.forEach(p => { c.beginPath(); c.arc(p.x, p.y, Math.max(60, 8 * px), 0, Math.PI * 2); c.fill(); });
+    if (lgsMark === '回り縁') { c.beginPath(); room.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.stroke(); }
+    c.restore();
+  }
   // 寸法: 全体と、野縁受の割り、ダブル野縁の割り
   const T = wallT(px), chain = (axis, list, offset, col) => list.slice(1).forEach((v, i) => {
     const a = list[i], text = fmt(Math.round(v - a));
@@ -5024,6 +5068,74 @@ function paintLgs(c, px) {
   chain(g.barAxis, [ba, ...g.doubles.filter(u => u - ba > 1 && bb - u > 1), bb], T + 18 * px, '#0d47a1');
   dim(c, { x: b[0], y: b[3] }, { x: b[2], y: b[3] }, 0, 1, T + 30 * px, fmt(b[2] - b[0]), px, '#17365d');
   dim(c, { x: b[2], y: b[1] }, { x: b[2], y: b[3] }, 1, 0, T + 30 * px, fmt(b[3] - b[1]), px, '#17365d');
+}
+
+let lgsMark = null;
+function closeCounts() {
+  const box = $('#countpop');
+  if (box) box.remove();
+}
+// 数量をパッと出す。one があればその部材だけを大きく
+function showCounts(one) {
+  closeCounts();
+  if (!layouts[laySurface]) return say('先に図面をタップして割り付けてください');
+  const frame = laySurface === 'ceil' && lgsOn();
+  let title, list;
+  if (frame) {
+    title = '天井の軽鉄下地';
+    list = lgsCounts();
+  } else {
+    const r = computeLayout(laySurface);
+    title = (laySurface === 'floor' ? '床 ' : '天井 ') + r.mat.name;
+    list = r.mat.roll
+      ? [{ name: '列数', qty: r.strips, unit: '列' }, { name: '長さ(切りしろ込み)', qty: r.meters.toFixed(1), unit: 'm' }]
+      : [{ name: '全形', qty: r.full, unit: '枚' }, { name: '切り物', qty: r.cut, unit: '枚' }, { name: '合計', qty: r.total, unit: '枚' }, { name: '予備5%込み', qty: Math.ceil(r.total * 1.05), unit: '枚' }];
+    list.push({ name: '面積', qty: r.area.toFixed(2), unit: '㎡' });
+  }
+  const box = document.createElement('div');
+  box.id = 'countpop';
+  if (one) {
+    const c = list.find(x => x.key === one);
+    box.className = 'one';
+    box.innerHTML = `<div class="card"><small>${c.name}</small><b>${c.qty}<i>${c.unit}</i></b><small>${c.sub || ''}</small>
+      <div><button id="countall">全部の数量</button><button id="countclose">閉じる</button></div></div>`;
+  } else {
+    box.innerHTML = `<div class="card"><h3>${title}</h3><div class="grid">${list.map(c =>
+      `<div ${c.key ? `data-part="${c.key}"` : ''}><small>${c.name}</small><b>${c.qty}<i>${c.unit}</i></b><small>${c.sub || ''}</small></div>`).join('')}</div>
+      <p>${frame ? '部材を押すと、図の中で光ります。予備(ロス)は入っていません。' : ''}</p><button id="countclose">閉じる</button></div>`;
+    box.onclick = e => { if (e.target === box) closeCounts(); };
+  }
+  document.body.appendChild(box);
+  $('#countclose').onclick = () => { closeCounts(); lgsMark = null; render(); };
+  if ($('#countall')) $('#countall').onclick = () => { lgsMark = null; render(); showCounts(); };
+  box.querySelectorAll('[data-part]').forEach(el => el.onclick = () => {
+    if (!['野縁受', 'Mバー', 'Wバー', '吊ボルト', '回り縁'].includes(el.dataset.part)) return;
+    lgsMark = el.dataset.part; render(); showCounts(lgsMark);
+  });
+}
+// 下地の図を押したら、その部材の数を出す(q は図の上の位置、tol は指の幅)
+function lgsTap(q, tol) {
+  const g = computeLgs(), room = Geo.outline(model);
+  // それぞれの部材までの距離を出して、いちばん近いものにする
+  const toLine = (axis, u, spans) => {
+    const across = axis === 'x' ? q.x : q.y, along = axis === 'x' ? q.y : q.x;
+    return Math.min(Infinity, ...spans.map(([a, e]) => Math.hypot(across - u, Math.max(a - along, 0, along - e))));
+  };
+  const wall = Math.min(...room.map((a, i) => {
+    const b = room[(i + 1) % room.length], vx = b.x - a.x, vy = b.y - a.y, len = vx * vx + vy * vy;
+    const k = len ? Math.max(0, Math.min(1, ((q.x - a.x) * vx + (q.y - a.y) * vy) / len)) : 0;
+    return Math.hypot(q.x - a.x - vx * k, q.y - a.y - vy * k);
+  }));
+  const found = [
+    ['吊ボルト', 0.6 * Math.min(Infinity, ...g.bolts.map(p => Math.hypot(p.x - q.x, p.y - q.y)))],
+    ['回り縁', 1.3 * wall],
+    ['Wバー', Math.min(Infinity, ...g.bars.filter(l => l.double).map(l => toLine(g.barAxis, l.u, l.spans)))],
+    ['Mバー', Math.min(Infinity, ...g.bars.filter(l => !l.double).map(l => toLine(g.barAxis, l.u, l.spans)))],
+    ['野縁受', Math.min(Infinity, ...g.uke.map(l => toLine(g.ukeAxis, l.v, l.spans)))]
+  ].sort((a, b) => a[1] - b[1])[0];
+  lgsMark = found[1] < tol ? found[0] : null;
+  render();
+  if (lgsMark) showCounts(lgsMark); else closeCounts();
 }
 
 function syncLgs() {
@@ -5040,7 +5152,8 @@ function syncLgs() {
   $('#lgsdepth').value = set.depth;
 }
 function initLgs() {
-  const change = c => { changeLayout({ lgs: Object.assign(lgsSet(), c) }); syncLgs(); };
+  $('#laycount').onclick = () => { lgsMark = null; render(); showCounts(); };
+  const change = c => { lgsMark = null; closeCounts(); changeLayout({ lgs: Object.assign(lgsSet(), c) }); syncLgs(); };
   $('#lgsbtn').onclick = () => {
     if (!layouts.ceil) return say('先に天井の材料を選んで、図面をタップしてください');
     if (layouts.ceil.mat === 'rw600') return say('システム天井はTバー下地のため、軽鉄下地は拾いません');
@@ -5107,6 +5220,7 @@ const TOOLBARS = {
     ['仕様', [labelOf('#laymat'), labelOf('#laybond')]],
     ['割付調整', [labelOf('#layfrom'), $('#layrot'), $('#bar-lay .nudge')]],
     ['軽鉄下地(天井)', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
+    ['数量', [$('#laycount')]],
     ['図面', [$('#layfit'), $('#laypage'), $('#layclear')]]
   ]
 };
@@ -5442,7 +5556,7 @@ function paintSide(g, key) {
   } else if (key === 'ceillgs') {
     const q = computeLgs();
     paperTable(g, y, '下地数量(ロス別)', [['工法', `${q.set.type}形 ${q.method === 'under' ? '捨て張り' : '直張り'} @${Math.floor(q.pitch)}`]].concat(
-      lgsList(q).map(([short, , , , qty, unit]) => [short, `${unit === 'm' ? qty.toFixed(1) : qty} ${unit}`])));
+      lgsCounts(q).map(c => [c.key, `${c.qty} ${c.unit}` + (c.sub.startsWith('4m') ? `(${c.sub.split('延べ')[1]})` : '')])));
     paperText(g, '緑の鎖線=野縁受　青線=Mバー', 333, 247, 2.7, { max: 76 });
     paperText(g, '青帯=Wバー　赤丸=吊りボルト', 333, 251.5, 2.7, { max: 76 });
   } else {
@@ -6935,7 +7049,7 @@ function checkFlick(f, p, t) {
   return true;
 }
 function setMode(m) {
-  mode = m; setEx(null); selMemo = null; selDrop = null; setFinish(null); setDemoMode(false); setPinMode(false); setMeasureMode(false); selShape = null; setTracing(null); selFurn = null; setPlacingFurn(null); selPart = null; setPartMode(false); sel = null; selFace = null; selFit = null; setPlacing(null); selDev = null; selElevFit = null; setPlacingDev(null); selCeil = null; setPlacingCeil(null);
+  mode = m; closeCounts(); lgsMark = null; setEx(null); selMemo = null; selDrop = null; setFinish(null); setDemoMode(false); setPinMode(false); setMeasureMode(false); selShape = null; setTracing(null); selFurn = null; setPlacingFurn(null); selPart = null; setPartMode(false); sel = null; selFace = null; selFit = null; setPlacing(null); selDev = null; selElevFit = null; setPlacingDev(null); selCeil = null; setPlacingCeil(null);
   $('#panel').classList.remove('show');
   $$('header button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $$('.bar').forEach(b => b.classList.toggle('show', b.id === 'bar-' + m));
