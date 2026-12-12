@@ -168,6 +168,9 @@ header button:disabled{opacity:.38;border-style:dashed}
 #countpop.one{background:none;align-items:flex-end;pointer-events:none;padding-bottom:60px}
 #countpop.one .card{pointer-events:auto;max-width:340px;border:3px solid #ffb300}
 #countpop.one b{font-size:52px}
+#countpop h4{margin:12px 0 6px;font-size:14px;text-align:left;border-left:4px solid #0f766e;padding-left:8px}
+#countpop .tabs{display:flex;gap:6px;justify-content:center}
+#countpop .tabs button.on{background:#0f766e;border-color:#0f766e;color:#fff}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -4880,14 +4883,14 @@ const lgsSet = () => Object.assign({ on: false, method: '', pitch: 0, type: 19, 
 // システム天井はTバーで組むので、ここでは拾わない
 const lgsOn = () => !!layouts.ceil && lgsSet().on && layouts.ceil.mat !== 'rw600';
 
-function lgsPieces(spans) {
+function lgsPieces(spans, stock = LGS_STOCK) {
   const rest = [];
   let count = 0;
   spans.map(([a, b]) => b - a).sort((p, q) => q - p).forEach(len => {
-    while (len > LGS_STOCK + 1) { count++; len -= LGS_STOCK; }
+    while (len > stock + 1) { count++; len -= stock; }
     const i = rest.findIndex(r => r >= len - 1);
     if (i >= 0) rest[i] -= len;
-    else { count++; rest.push(LGS_STOCK - len); }
+    else { count++; rest.push(stock - len); }
   });
   return count;
 }
@@ -5009,6 +5012,7 @@ function lgsCounts(g = computeLgs()) {
   const bars = { '野縁受': g.ukeQty, 'Mバー': g.singleQty, 'Wバー': g.doubleQty };
   return lgsList(g).map(([key, item, , , qty, unit]) => bars[key]
     ? { key, name: item, qty: bars[key].pieces, unit: '本', sub: `4m定尺・延べ${bars[key].m.toFixed(1)}m` }
+    : key === '回り縁' ? { key, name: item, qty: lgsPieces(zSides(), MIKIRI_STOCK), unit: '本', sub: `定尺${MIKIRI_STOCK / 1000}m(仮)・${qty.toFixed(1)}m` }
     : { key, name: item, qty: unit === 'm' ? qty.toFixed(1) : qty, unit, sub: key === '吊ボルト' ? `ふところ${g.set.depth}` : '' });
 }
 
@@ -5076,38 +5080,33 @@ function closeCounts() {
   if (box) box.remove();
 }
 // 数量をパッと出す。one があればその部材だけを大きく
-function showCounts(one) {
+function showCounts(one, tab) {
   closeCounts();
-  if (!layouts[laySurface]) return say('先に図面をタップして割り付けてください');
-  const frame = laySurface === 'ceil' && lgsOn();
-  let title, list;
-  if (frame) {
-    title = '天井の軽鉄下地';
-    list = lgsCounts();
-  } else {
-    const r = computeLayout(laySurface);
-    title = (laySurface === 'floor' ? '床 ' : '天井 ') + r.mat.name;
-    list = r.mat.roll
-      ? [{ name: '列数', qty: r.strips, unit: '列' }, { name: '長さ(切りしろ込み)', qty: r.meters.toFixed(1), unit: 'm' }]
-      : [{ name: '全形', qty: r.full, unit: '枚' }, { name: '切り物', qty: r.cut, unit: '枚' }, { name: '合計', qty: r.total, unit: '枚' }, { name: '予備5%込み', qty: Math.ceil(r.total * 1.05), unit: '枚' }];
-    list.push({ name: '面積', qty: r.area.toFixed(2), unit: '㎡' });
-  }
-  const box = document.createElement('div');
-  box.id = 'countpop';
+  if (!model) return say("先に「平面図」で部屋の形を描いてください");
+  tab = tab || (laySurface === "floor" ? "床" : "天井");
+  const list = one ? lgsCounts() : zairyoList(tab);
+  const box = document.createElement("div");
+  box.id = "countpop";
   if (one) {
     const c = list.find(x => x.key === one);
-    box.className = 'one';
-    box.innerHTML = `<div class="card"><small>${c.name}</small><b>${c.qty}<i>${c.unit}</i></b><small>${c.sub || ''}</small>
+    box.className = "one";
+    box.innerHTML = `<div class="card"><small>${c.name}</small><b>${c.qty}<i>${c.unit}</i></b><small>${c.sub || ""}</small>
       <div><button id="countall">全部の数量</button><button id="countclose">閉じる</button></div></div>`;
   } else {
-    box.innerHTML = `<div class="card"><h3>${title}</h3><div class="grid">${list.map(c =>
-      `<div ${c.key ? `data-part="${c.key}"` : ''}><small>${c.name}</small><b>${c.qty}<i>${c.unit}</i></b><small>${c.sub || ''}</small></div>`).join('')}</div>
-      <p>${frame ? '部材を押すと、図の中で光ります。予備(ロス)は入っていません。' : ''}</p><button id="countclose">閉じる</button></div>`;
+    let html = "", open = false;
+    list.forEach(c => {
+      if (c.head) { html += (open ? "</div>" : "") + `<h4>${c.head}</h4><div class="grid">`; open = true; return; }
+      html += `<div ${c.key ? `data-part="${c.key}"` : ""}><small>${c.name}</small><b>${c.qty}<i>${c.unit}</i></b><small>${c.sub || ""}</small></div>`;
+    });
+    html += open ? "</div>" : "<p>まだありません。割付や造作壁を入れると出ます。</p>";
+    box.innerHTML = `<div class="card"><div class="tabs">${["天井", "壁", "床"].map(t => `<button data-tab="${t}"${t === tab ? " class=\"on\"" : ""}>${t}</button>`).join("")}</div>${html}
+      <p>予備(ロス)は入っていません。「目安」「仮」は現場で確認してください。</p><button id="countclose">閉じる</button></div>`;
     box.onclick = e => { if (e.target === box) closeCounts(); };
   }
   document.body.appendChild(box);
   $('#countclose').onclick = () => { closeCounts(); lgsMark = null; render(); };
   if ($('#countall')) $('#countall').onclick = () => { lgsMark = null; render(); showCounts(); };
+  box.querySelectorAll('[data-tab]').forEach(el => el.onclick = () => showCounts(null, el.dataset.tab));
   box.querySelectorAll('[data-part]').forEach(el => el.onclick = () => {
     if (!['野縁受', 'Mバー', 'Wバー', '吊ボルト', '回り縁'].includes(el.dataset.part)) return;
     lgsMark = el.dataset.part; render(); showCounts(lgsMark);
@@ -5169,6 +5168,144 @@ function initLgs() {
   };
   $('#lgsturn').onclick = () => change({ turn: !lgsSet().turn });
 }
+
+</script>
+<script>
+// 材料一覧(天井・壁・床)。下地のほか、ボード・ビス・パテ・接着剤・見切りを拾う
+// 使う量の根拠: 下請け資料スキルの施工要領ノート(吉野石膏・サンゲツの資料)
+const MIKIRI_STOCK = 2000;   // 見切り・回り縁の定尺(仮)
+
+const zCard = (name, qty, unit, sub = '') => ({ name, qty, unit, sub });
+const zHead = name => ({ head: name });
+const zCans = (area, perCan) => Math.ceil(area / perCan - 1e-9);
+
+// 天井ボード1枚のビス本数。野縁に沿って、端の列は@150、中の列は@200
+function zScrews(across, along, pitch) {
+  const lines = Math.round(across / pitch) + 1;
+  return 2 * (Math.ceil(along / 150) + 1) + Math.max(0, lines - 2) * (Math.ceil(along / 200) + 1);
+}
+// 部屋の辺を1本ずつ(見切りや巾木の本数用)
+const zSides = () => model.edges.map((_, i) => [0, Geo.edgeInfo(model, i).length]);
+// 入隅と出隅の数
+function zCorners() {
+  const p = Geo.outline(model), turn = i => {
+    const a = p[(i + p.length - 1) % p.length], b = p[i], c = p[(i + 1) % p.length];
+    return Math.sign((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x));
+  };
+  const turns = p.map((_, i) => turn(i)), main = turns.reduce((s, t) => s + t, 0) >= 0 ? 1 : -1;
+  return { inner: turns.filter(t => t === main).length, outer: turns.filter(t => t === -main).length };
+}
+
+function zCeiling() {
+  if (!model) return [];
+  const out = [], lay = layouts.ceil, frame = lgsOn();
+  const sides = zSides(), perimeter = lgsTotal(sides) / 1000, corner = zCorners();
+  if (frame) out.push(zHead('下地'), ...lgsCounts().filter(c => c.key !== '回り縁'));
+  if (lay) {
+    const mat = MATERIALS.ceil[lay.mat], r = computeLayout('ceil'), area = r.area;
+    const method = lgsSet().method || (lay.mat === 'rw3060' ? 'under' : 'direct');
+    out.push(zHead('ボード・仕上げ材'));
+    if (method === 'under') out.push(zCard('捨て張りボード PB9.5', Math.ceil(area / 1.6562), '枚', '910×1820・面積割り'));
+    out.push(zCard(mat.name, r.total, '枚', `予備5%込み ${Math.ceil(r.total * 1.05)}枚`));
+    out.push(zHead('ビス・副資材'));
+    if (method === 'under') {
+      out.push(zCard('ビス(捨て張り)', Math.ceil(area / 1.6562) * zScrews(1820, 910, 364), '本', '長さ22mm以上・目安'));
+      if (lay.mat === 'rw3060') out.push(
+        zCard('接着剤(サクビボンド)', (area * 0.15).toFixed(1), 'kg', '150g/㎡以上'),
+        zCard('ステープル', r.total * 30, '本', '1枚に約30本'));
+    } else if (lay.mat !== 'rw600') {
+      const small = Math.min(mat.w, mat.h) <= 455, q = frame ? computeLgs() : null;
+      const per = zScrews(Math.max(mat.w, mat.h), Math.min(mat.w, mat.h), q ? q.pitch : small ? 227.5 : 303);
+      out.push(zCard(lay.mat === 'pb' ? 'ボードビス' : lay.mat.startsWith('gt') ? 'カラービス(同色)' : 'ビス', r.total * per, '本', `1枚に${per}本・目安`));
+    }
+    if (lay.mat === 'pb') out.push(
+      zCard('クロス(天井に貼る場合)', Math.ceil(Math.ceil((bounds()[2] - bounds()[0] + 100) / 900) * (bounds()[3] - bounds()[1] + 100) / 1000), 'm', '無地・予備別'),
+      zCard('下塗りパテ(Uライト7kg)', zCans(area, 150), '袋', '1袋で150㎡'),
+      zCard('上塗りパテ(Fライト7kg)', zCans(area, 150), '袋', '1袋で150㎡'),
+      zCard('ジョイントテープ', (area * 1.65).toFixed(1), 'm', '継目の長さ・目安'));
+  }
+  out.push(zHead('見切り・回り縁'));
+  out.push(zCard('回り縁・見切り', lgsPieces(sides, MIKIRI_STOCK), '本', `定尺${MIKIRI_STOCK / 1000}m(仮)・${perimeter.toFixed(1)}m`));
+  out.push(zCard('角の数', corner.inner + corner.outer, 'か所', `入隅${corner.inner}・出隅${corner.outer}`));
+  const hatch = ceilItems.filter(it => it.type === 'hatch' || it.type === 'hatch6').length;
+  if (hatch) out.push(zCard('点検口', hatch, 'か所', '開口補強も同じ数'));
+  return out;
+}
+
+function zWall() {
+  const out = [], walls = partitions.filter(isStud), layers = takeoffOpt.layers || 1;
+  if (walls.length) {
+    const pitch = layers > 1 ? 455 : 303;
+    const lens = walls.map(partLength), runner = lens.flatMap(l => [[0, l], [0, l]]);
+    const studs = lens.reduce((s, l) => s + Math.ceil(l / pitch) + 1, 0);
+    const pins = lens.reduce((s, l) => s + 2 * (Math.ceil(Math.max(0, l - 100) / 900) + 1), 0);
+    const face = walls.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
+    // 継目ができないように、壁の高さ以上の長さのボードを選ぶ
+    const sizes = {};
+    walls.forEach(w => {
+      const size = [1820, 2420, 2730].find(v => v >= wallTop(w) - 10) || 0;
+      sizes[size] = (sizes[size] || 0) + Math.ceil(partLength(w) / 910) * 2 * layers;
+    });
+    const joints = walls.reduce((s, w) => s + Math.max(0, Math.ceil(partLength(w) / 910) - 1) * wallTop(w) * 2, 0) / 1000;
+    out.push(zHead('造作壁の下地(新設)'),
+      zCard('ランナー', lgsPieces(runner), '本', `4m定尺・延べ${(lgsTotal(runner) / 1000).toFixed(1)}m`),
+      zCard('角スタッド', studs, '本', `@${pitch}・長さは壁の高さ−10`),
+      zCard('打込みピン', pins, '本', '端50以内・@900'),
+      zHead('ボード・ビス・パテ'));
+    Object.entries(sizes).forEach(([size, n]) => out.push(zCard(`石膏ボード12.5 ${+size ? '910×' + size : '(長尺・要確認)'}`, n, '枚', `両面${layers}枚張り`)));
+    out.push(
+      zCard(layers > 1 ? 'ボードビス(下張り25mm)' : 'ボードビス25mm', Math.ceil(face * 2 * (layers > 1 ? 21 : 24)), '本', '目安'));
+    if (layers > 1) out.push(zCard('ボードビス(上張り38mm以上)', Math.ceil(face * 2 * 21), '本', '接着剤併用なら減ります'));
+    out.push(
+      zCard('下塗りパテ(Uライト7kg)', zCans(face * 2, 150), '袋', '1袋で150㎡'),
+      zCard('上塗りパテ(Fライト7kg)', zCans(face * 2, 150), '袋', '1袋で150㎡'),
+      zCard('ジョイントテープ', joints.toFixed(1), 'm', '縦の継目'));
+  }
+  // クロス: 面ごとに 巾数×(高さ+切りしろ100)。有効巾900は仮
+  const strips = (len, h) => Math.ceil((len + 100) / 900) * (h + 100) / 1000;
+  const cloth = [];
+  if (walls.length) {
+    const m = walls.reduce((s, w) => s + 2 * strips(partLength(w), wallTop(w)), 0);
+    cloth.push(zCard('クロス(新設壁の両面)', Math.ceil(m), 'm', '無地・予備別'));
+  }
+  if (model && takeoffOpt.cloth) {
+    const m = model.edges.reduce((s, _, i) => s + strips(Geo.edgeInfo(model, i).length, ch), 0);
+    cloth.push(zCard('クロス(既存壁の貼替)', Math.ceil(m), 'm', '開口は引いていません'));
+  }
+  if (cloth.length) {
+    const area = cloth.reduce((s, c) => s + c.qty * 0.9, 0);
+    out.push(zHead('クロス'), ...cloth, zCard('クロス糊(18kg)', zCans(area, 180), '箱', '1箱で180㎡'));
+  }
+  return out;
+}
+
+function zFloor() {
+  if (!model) return [];
+  const out = [], lay = layouts.floor;
+  if (lay) {
+    const mat = MATERIALS.floor[lay.mat], r = computeLayout('floor'), area = r.area;
+    out.push(zHead('床材'));
+    if (mat.roll) out.push(zCard(mat.name, r.meters.toFixed(1), 'm', `${r.strips}列・切りしろ込み`),
+      zCard('溶接棒', ((r.strips - 1) * r.meters / r.strips).toFixed(1), 'm', '継目の長さ'));
+    else out.push(zCard(mat.name, r.total, '枚', `予備5%込み ${Math.ceil(r.total * 1.05)}枚`));
+    out.push(zHead('接着剤'));
+    if (lay.mat === 'tc500') out.push((area <= 36 ? zCard('ピールアップ接着剤(3kg)', 1, '缶', '1缶で36㎡') : zCard('ピールアップ接着剤(18kg)', zCans(area, 220), '缶', '1缶で220㎡')));
+    else if (lay.mat === 'sheet') out.push(zCard('長尺シート用(12kg)', zCans(area, 34), '缶', '1缶で34㎡'));
+    else if (lay.mat !== 'oa500') out.push(zCard('タイル用(18kg)', zCans(area, 55), '缶', '1缶で55㎡'));
+  }
+  // 巾木と、出入口の見切り
+  const doors = openings.filter(f => fittingType(f) !== 'counter' && f.y < 50);
+  const sides = zSides(), doorW = doors.reduce((s, f) => s + f.w, 0);
+  const base = Math.max(0, lgsTotal(sides) - doorW) / 1000
+    + partitions.filter(isStud).reduce((s, w) => s + partLength(w) * 2, 0) / 1000;
+  out.push(zHead('巾木・見切り'),
+    zCard('ソフト巾木 H60', base.toFixed(1), 'm', '建具の巾を引いた長さ'),
+    zCard('巾木糊(8kg)', zCans(base * 0.06, 27), '缶', '1缶で27㎡'));
+  if (doors.length) out.push(zCard('出入口の床見切り', doors.length, '本', `延べ${(doorW / 1000).toFixed(2)}m`));
+  return out;
+}
+
+const zairyoList = tab => tab === '天井' ? zCeiling() : tab === '壁' ? zWall() : zFloor();
 
 </script>
 <script>
