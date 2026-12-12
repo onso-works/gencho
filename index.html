@@ -87,6 +87,20 @@ header{flex-wrap:wrap}
 .solid .top b{margin-right:auto}
 .solid .bottom{border-top:2px solid #7b3fb5;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 .solid canvas{flex:1;min-height:0;width:100%;touch-action:none}
+.solid .bottom{flex-direction:column;align-items:stretch}
+.solid .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.solid .row[hidden]{display:none}
+.solid .grp3{display:flex;gap:4px;padding-left:8px;border-left:1px solid #d5dbe3}
+.solid .grp3[hidden]{display:none}
+.solid #s3parts>small{font-weight:bold;color:#17365d}
+.solid .chip{padding:5px 12px;border-radius:16px}
+.solid .chip.on{background:#ff8a3d;border-color:#ff8a3d;color:#fff;font-weight:bold}
+.solid .undo1{color:#17365d;font-weight:bold}
+.solid .clr{color:#c62828;font-weight:bold}
+.solid .clr.arm{background:#c62828;border-color:#c62828;color:#fff}
+.solid #s3views button.on{background:#17365d;border-color:#17365d;color:#fff}
+.solid #s3note{flex-basis:100%;background:#fff4e5;border:1px solid #ffb366;border-radius:8px;padding:5px 10px;color:#8a3a00;font-size:13px}
+.solid #s3note[hidden]{display:none}
 #demobtn{border-color:#d32f2f;color:#d32f2f;font-weight:bold}
 #demobtn.on{background:#d32f2f;color:#fff}
 #pinbtn{border-color:#7b3fb5;color:#7b3fb5;font-weight:bold}
@@ -3250,7 +3264,22 @@ function initMeasure() {
 </script>
 <script>
 // 3Dスケッチ。手描きの形(正面)に縦・横・奥行きを入れると、立体にして回して見る
-let solid = null;   // { parts: [[{x,y}…]], w, h, d }  点は全体を 0〜1 にした位置(yは下向き)
+// solid = { items: [{ name, w, h, d, parts: [{ name, pts: [{x,y}…], z0, z1, t }] }], cur }
+//   pts は全体を 0〜1 にした位置(yは下向き)。z0/z1 は正面からの距離(mm)。t は板の厚み(mm)
+let solid = null;
+const esc3 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// 保存の形をそろえる(前の版は立体1つだけ)
+function solidBook() {
+  if (!solid) solid = { items: [], cur: 0 };
+  if (!solid.items) {
+    const old = solid;
+    solid = { items: [], cur: 0 };
+    if (old.parts && old.parts.length) solid.items.push({ name: '立体1', w: old.w, h: old.h, d: old.d, parts: old.parts.map((pts, i) => ({ name: '形' + (i + 1), pts, z0: 0, z1: old.d })) });
+  }
+  solid.cur = Math.max(0, Math.min(solid.cur | 0, solid.items.length - 1));
+  return solid;
+}
 
 // 手描きの1本の線を形にする。丸は丸、四角などは角を立てて清書する
 function cleanShape(stroke) {
@@ -3281,13 +3310,14 @@ function cleanShape(stroke) {
   // 描いた場所と大きさに戻す
   return out.map(p => ({ x: x0 + (p.x - ox) / ow * (x1 - x0), y: y0 + (p.y - oy) / oh * (y1 - y0) }));
 }
-function makeSolid(strokes, w, h, d) {
+// 描いた線から立体の部品を作る(全部同じ奥行で始める)
+function makeParts(strokes, w, h, d) {
   const shapes = strokes.map(cleanShape).filter(Boolean);
   if (!shapes.length) return null;
   const all = shapes.flat();
   const x0 = Math.min(...all.map(p => p.x)), y0 = Math.min(...all.map(p => p.y));
   const sw = Math.max(...all.map(p => p.x)) - x0 || 1, sh = Math.max(...all.map(p => p.y)) - y0 || 1;
-  return { parts: shapes.map(s => s.map(p => ({ x: (p.x - x0) / sw, y: (p.y - y0) / sh }))), w, h, d };
+  return shapes.map((s, i) => ({ name: '形' + (i + 1), pts: s.map(p => ({ x: (p.x - x0) / sw, y: (p.y - y0) / sh })), z0: 0, z1: d }));
 }
 // 点が形の中にあるか
 function insideShape(p, poly) {
@@ -3298,10 +3328,47 @@ function insideShape(p, poly) {
   }
   return hit;
 }
+// 別の形の中に描いた形は、その形の正面の線。入っている形の番号(無ければ -1)
+function innerOf(s) {
+  return s.parts.map((a, i) => s.parts.findIndex((b, j) => i !== j && a.pts.every(p => insideShape(p, b.pts))));
+}
+// 板の厚みを入れる。横長の形は高さを、縦長の形は幅をその厚みにする。
+// 全体の幅W・高さHは変えない: 端にある板(天板・地板・側板)は、空いた分を残りの部品に回す
+function setThick(s, part, t) {
+  const xs = part.pts.map(p => p.x), ys = part.pts.map(p => p.y);
+  const flat = (Math.max(...xs) - Math.min(...xs)) * s.w >= (Math.max(...ys) - Math.min(...ys)) * s.h;
+  const ax = flat ? 'y' : 'x', size = flat ? s.h : s.w;
+  const vs = flat ? ys : xs, a = Math.min(...vs), b = Math.max(...vs);
+  const all = s.parts.flatMap(p => p.pts.map(q => q[ax]));
+  const lo = Math.min(...all), hi = Math.max(...all), tn = t / size, near = 0.02;
+  const before = new Map(s.parts.map(p => { const v = p.pts.map(q => q[ax]); return [p, Math.max(...v) - Math.min(...v)]; }));
+  // 1次の写像 [from0,from1] → [to0,to1]
+  const map = (v, f0, f1, t0, t1) => t0 + (v - f0) * (t1 - t0) / ((f1 - f0) || 1);
+  if (a - lo < near) {          // 上端(左端)の板
+    s.parts.forEach(p => p.pts.forEach(q => { q[ax] = p === part ? map(q[ax], a, b, lo, lo + tn) : map(q[ax], b, hi, lo + tn, hi); }));
+  } else if (hi - b < near) {   // 下端(右端)の板
+    s.parts.forEach(p => p.pts.forEach(q => { q[ax] = p === part ? map(q[ax], a, b, hi - tn, hi) : map(q[ax], lo, a, lo, hi - tn); }));
+  } else {                      // 途中の棚板などは真ん中を中心に
+    const c = (a + b) / 2;
+    part.pts.forEach(q => { q[ax] = map(q[ax], a, b, c - tn / 2, c + tn / 2); });
+  }
+  part.t = t;
+  // 変わった部品を知らせる(知らないうちに寸法が変わらないように)
+  const word = flat ? '高さ' : '幅';
+  const changed = s.parts.filter(p => p !== part).map(p => {
+    const vs2 = p.pts.map(q => q[ax]), nw = Math.max(...vs2) - Math.min(...vs2), ow = before.get(p);
+    return Math.abs(nw - ow) * size >= 1 ? `${p.name}の${word} ${fmt(ow * size)}→${fmt(nw * size)}` : '';
+  }).filter(Boolean);
+  return `${part.name}の${word}を t${fmt(t)} にしました` + (changed.length ? `。全体の${flat ? '高さH' : '幅W'}は変えず、${changed.join('・')} に合わせました(戻すときは「1つ戻る」)` : '');
+}
 
-// 立体を (yaw, pitch) の向きから描く
-function paintSolid(g, width, height, s, yaw, pitch, withSizes) {
-  const R = Math.hypot(s.w, s.h, s.d) / 2, eye = R * 5;
+// 立体を (yaw, pitch) の向きから描く。sel は色を変えて見せる部品の番号
+function paintSolid(g, width, height, s, yaw, pitch, withSizes, sel = -1) {
+  const inner = innerOf(s);
+  const outer = s.parts.filter((p, i) => inner[i] < 0);
+  const zmin = Math.min(...outer.map(p => p.z0)), zmax = Math.max(...outer.map(p => p.z1));
+  const zc = (zmin + zmax) / 2, D = zmax - zmin || s.d;
+  const R = Math.hypot(s.w, s.h, D) / 2, eye = R * 5;
   const k = Math.min(width, height) / (R * 2.5);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const turn = ([x, y, z]) => {
@@ -3317,70 +3384,63 @@ function paintSolid(g, width, height, s, yaw, pitch, withSizes) {
     const n = turn(normal), p = turn(point);
     return n[0] * p[0] + n[1] * p[1] + n[2] * (p[2] + eye) < 0;
   };
-  const fill = (pts3, normal) => {
+  const path = (pts3, closed) => {
+    g.beginPath();
+    pts3.forEach((p, i) => { const q = screen(turn(p)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); });
+    if (closed) g.closePath();
+  };
+  const fill = (pts3, normal, hot) => {
     const n = turn(normal);
     // 左上手前からの光
     const light = Math.max(0, (-0.4 * n[0] + 0.6 * n[1] - 0.7 * n[2]) / 1.005);
     const v = Math.round(55 + light * 38);
-    g.beginPath();
-    pts3.forEach((p, i) => { const q = screen(turn(p)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); });
-    g.closePath();
-    g.fillStyle = `hsl(210, 45%, ${v}%)`; g.fill();
-    return v;
+    path(pts3, true);
+    g.fillStyle = hot ? `hsl(28, 90%, ${Math.min(92, v + 4)}%)` : `hsl(210, 45%, ${v}%)`; g.fill();
+    return g.fillStyle;
   };
-  const stroke3 = (pts3, closed) => {
-    g.beginPath();
-    pts3.forEach((p, i) => { const q = screen(turn(p)); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); });
-    if (closed) g.closePath();
-    g.stroke();
-  };
-  const to3 = (p, z) => [(p.x - 0.5) * s.w, (0.5 - p.y) * s.h, z];
-  // 別の形の中に描いた形は、正面の線として扱う
-  const inner = s.parts.map((a, i) => s.parts.some((b, j) => i !== j && a.every(p => insideShape(p, b))));
-  const front = -s.d / 2, back = s.d / 2;
-  const sides = [];
+  const to3 = (p, z) => [(p.x - 0.5) * s.w, (0.5 - p.y) * s.h, z - zc];
+  const depth = pts3 => pts3.reduce((a, p) => a + turn(p)[2], 0) / pts3.length;
+  const faces = [];
   s.parts.forEach((part, n) => {
-    if (inner[n]) return;
+    if (inner[n] >= 0) return;
+    const front = part.z0, back = part.z1;
     let area = 0;
-    const p3 = part.map(p => to3(p, 0));
-    p3.forEach((a, i) => { const b = p3[(i + 1) % p3.length]; area += a[0] * b[1] - b[0] * a[1]; });
-    const ring = area > 0 ? p3 : p3.slice().reverse();   // 反時計回りにそろえる
+    const p2 = part.pts.map(p => to3(p, 0));
+    p2.forEach((a, i) => { const b = p2[(i + 1) % p2.length]; area += a[0] * b[1] - b[0] * a[1]; });
+    const ring = area > 0 ? p2 : p2.slice().reverse();   // 反時計回りにそろえる
     const count = ring.length;
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % count], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-      const normal = [dy / l, -dx / l, 0], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0];
+      const normal = [dy / l, -dx / l, 0];
+      const quad = [[a[0], a[1], front - zc], [b[0], b[1], front - zc], [b[0], b[1], back - zc], [a[0], a[1], back - zc]];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (front + back) / 2 - zc];
       if (!facing(normal, mid)) return;
-      sides.push({ quad: [[a[0], a[1], front], [b[0], b[1], front], [b[0], b[1], back], [a[0], a[1], back]], normal, depth: turn(mid)[2], smooth: count > 12 });
+      faces.push({ pts: quad, normal, depth: depth(quad), smooth: count > 12, n });
     });
+    for (const [z, normal] of [[front, [0, 0, -1]], [back, [0, 0, 1]]]) {
+      if (!facing(normal, [0, 0, z - zc])) continue;
+      const pts = part.pts.map(p => to3(p, z));
+      // 正面・背面は側面より少し手前として並べる(同じ深さのときに側面に隠れないように)
+      faces.push({ pts, normal, depth: depth(pts) - R * 0.002, cap: true, n, lines: z === front ? s.parts.filter((q, i) => inner[i] === n).map(q => q.pts.map(p => to3(p, z))) : [] });
+    }
   });
-  sides.sort((a, b) => b.depth - a.depth);
+  faces.sort((a, b) => b.depth - a.depth);
   g.lineJoin = 'round';
-  sides.forEach(f => {
-    const v = fill(f.quad, f.normal);
-    g.strokeStyle = f.smooth ? `hsl(210, 45%, ${v}%)` : '#17365d';
+  faces.forEach(f => {
+    const col = fill(f.pts, f.normal, f.n === sel);
+    g.strokeStyle = f.smooth ? col : '#17365d';
     g.lineWidth = f.smooth ? 1 : 1.4;
-    stroke3(f.quad, true);
-    if (f.smooth) { g.strokeStyle = '#17365d'; g.lineWidth = 1.4; stroke3(f.quad.slice(0, 2), false); stroke3(f.quad.slice(2), false); }
+    path(f.pts, true); g.stroke();
+    if (f.smooth) { g.strokeStyle = '#17365d'; g.lineWidth = 1.4; path(f.pts.slice(0, 2)); g.stroke(); path(f.pts.slice(2)); g.stroke(); }
+    if (f.lines) f.lines.forEach(l => { g.strokeStyle = '#17365d'; g.lineWidth = 1.4; path(l, true); g.stroke(); });
   });
-  // 正面と背面は一番外側の平面なので、側面のあとに描く
-  for (const [z, normal] of [[front, [0, 0, -1]], [back, [0, 0, 1]]]) {
-    if (!facing(normal, [0, 0, z])) continue;
-    s.parts.forEach((part, n) => {
-      if (inner[n]) return;
-      const pts = part.map(p => to3(p, z));
-      fill(pts, normal);
-      g.strokeStyle = '#17365d'; g.lineWidth = 1.4; stroke3(pts, true);
-    });
-    if (z === front) s.parts.forEach((part, n) => {
-      if (inner[n]) { g.strokeStyle = '#17365d'; g.lineWidth = 1.4; stroke3(part.map(p => to3(p, z)), true); }
-    });
-  }
   if (!withSizes) return;
   const off = R * 0.16;
-  const size = (a, b, text) => {
+  const size = (a, b, text, color) => {
     const p = screen(turn(a)), q = screen(turn(b));
     const l = Math.hypot(q.x - p.x, q.y - p.y);
-    g.strokeStyle = '#e8590c'; g.lineWidth = 1.6;
+    if (l < 24) return;   // 真横・真上から見て線がつぶれる寸法は出さない
+    g.strokeStyle = color || '#e8590c'; g.lineWidth = 1.6;
     g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
     if (l > 1) {
       const nx = -(q.y - p.y) / l * 7, ny = (q.x - p.x) / l * 7;
@@ -3390,50 +3450,103 @@ function paintSolid(g, width, height, s, yaw, pitch, withSizes) {
     g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const tw = g.measureText(text).width + 10;
     g.fillStyle = '#fffd'; g.fillRect(x - tw / 2, y - 10, tw, 20);
-    g.fillStyle = '#b8430a'; g.fillText(text, x, y);
+    g.fillStyle = color ? '#8a3a00' : '#b8430a'; g.fillText(text, x, y);
   };
-  const hw = s.w / 2, hh = s.h / 2;
-  size([-hw, -hh - off, front], [hw, -hh - off, front], `横 ${fmt(s.w)}`);
-  size([-hw - off, -hh, front], [-hw - off, hh, front], `縦 ${fmt(s.h)}`);
-  size([hw + off, -hh, front], [hw + off, -hh, back], `奥行 ${fmt(s.d)}`);
+  const hw = s.w / 2, hh = s.h / 2, zf = zmin - zc, zb = zmax - zc;
+  size([-hw, -hh - off, zf], [hw, -hh - off, zf], `幅 ${fmt(s.w)}`);
+  size([-hw - off, -hh, zf], [-hw - off, hh, zf], `高さ ${fmt(s.h)}`);
+  size([hw + off, -hh, zf], [hw + off, -hh, zb], Math.round(D) === Math.round(s.d) ? `奥行 ${fmt(D)}` : `外形奥行 ${fmt(D)}`);
+  // 選んだ部品の奥行と厚み
+  const part = s.parts[sel];
+  if (part && inner[sel] < 0) {
+    // 部品の右側の高さの真ん中に出す(全体の奥行の寸法は下にあるので重ならない)
+    const ex = Math.max(...part.pts.map(p => p.x)), ey = (Math.max(...part.pts.map(p => p.y)) + Math.min(...part.pts.map(p => p.y))) / 2;
+    const a = to3({ x: ex, y: ey }, part.z0), b = to3({ x: ex, y: ey }, part.z1);
+    a[0] += off * 0.6; b[0] += off * 0.6;
+    size(a, b, `${part.name}${part.t ? ' t' + fmt(part.t) : ''} 奥行 ${fmt(part.z1 - part.z0)}`, '#ff6a00');
+  }
 }
 
 function openSolid() {
+  const book = solidBook();
   const box = document.createElement('div');
   box.className = 'solid';
   box.innerHTML = `<div class="top"><b></b>
-      <button id="s3redraw">描き直す</button><button id="s3spin">回転を止める</button>
-      <button id="s3page">ページに貼る</button><button id="s3close">閉じる</button></div>
+      <span class="grp3"><button id="s3undo" class="undo1">↶ 1つ戻る</button><button id="s3clear" class="clr">全消去</button><button id="s3redraw">描き直す</button></span>
+      <span class="grp3 v" id="s3views"><button data-v="front">正面</button><button data-v="side">側面</button><button data-v="top">上</button><button data-v="iso">斜め</button><button id="s3spin">回転を止める</button></span>
+      <span class="grp3"><button id="s3page">野帳に貼る</button><button id="s3close">閉じる</button></span></div>
     <canvas></canvas>
     <div class="bottom">
-      <label>横W <input id="s3w" type="number" inputmode="numeric" placeholder="mm"></label>
-      <label>縦H <input id="s3h" type="number" inputmode="numeric" placeholder="mm"></label>
-      <label>奥行D <input id="s3d" type="number" inputmode="numeric" placeholder="mm"></label>
-      <button class="main" id="s3make">3Dで見る</button>
+      <div class="row">
+        <label>立体 <select id="s3list"></select></label><button id="s3new">＋新しい立体</button>
+        <label>名前 <input id="s3name" placeholder="例 受付カウンター" style="width:150px"></label>
+        <label>幅W <input id="s3w" type="number" inputmode="numeric" placeholder="mm"></label>
+        <label>高さH <input id="s3h" type="number" inputmode="numeric" placeholder="mm"></label>
+        <label>奥行D <input id="s3d" type="number" inputmode="numeric" placeholder="mm"></label>
+        <button class="main" id="s3make">3Dで見る</button>
+      </div>
+      <div class="row" id="s3parts"><small>部品</small><span id="s3chips" class="row"></span>
+        <span id="s3edit" class="row">
+          <label>名前 <input id="s3pname" placeholder="天板" style="width:100px"></label>
+          <label>厚み t <input id="s3pt" type="number" inputmode="numeric" placeholder="mm"></label>
+          <label>奥行 <input id="s3pd" type="number" inputmode="numeric" placeholder="mm"></label>
+          <label>前後 <input id="s3pz" type="number" inputmode="numeric" placeholder="+前 −奥" title="正面からの出:+で前へ出る(天板の出)、−で奥へ下がる(蹴込)"></label>
+        </span>
+        <small id="s3note"></small>
+      </div>
     </div>`;
   document.body.appendChild(box);
   const q = s => box.querySelector(s);
   const view = q('canvas'), g = view.getContext('2d');
-  let strokes = [], line = null, showing = !!solid, spin = true;
-  let yaw = -0.6, pitch = 0.4, last = null, frame = null, before = 0;
-  if (solid) { q('#s3w').value = solid.w; q('#s3h').value = solid.h; q('#s3d').value = solid.d; }
+  let item = book.items[book.cur] || null;
+  let strokes = [], line = null, showing = !!item, spin = true, sel = -1, hist = [], note = '';
+  let yaw = -0.6, pitch = 0.4, last = null, frame = null, before = 0, viewName = 'iso';
 
+  const remember = () => { hist.push(JSON.stringify(solid)); if (hist.length > 40) hist.shift(); };
   const draw = () => {
     const r = view.getBoundingClientRect(), d = devicePixelRatio || 1;
     if (view.width !== Math.round(r.width * d) || view.height !== Math.round(r.height * d)) { view.width = r.width * d; view.height = r.height * d; }
     g.setTransform(d, 0, 0, d, 0, 0);
     g.fillStyle = '#fff'; g.fillRect(0, 0, r.width, r.height);
-    if (showing) return paintSolid(g, r.width, r.height, solid, yaw, pitch, true);
+    if (showing && item) return paintSolid(g, r.width, r.height, item, yaw, pitch, true, sel);
     g.strokeStyle = '#17365d'; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
     strokes.concat(line ? [line] : []).forEach(s => {
       g.beginPath(); s.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke();
     });
   };
+  // 下の欄を今の立体・部品に合わせる
+  const fillInputs = () => {
+    q('#s3list').innerHTML = solid.items.map((it, i) => `<option value="${i}"${it === item ? ' selected' : ''}>${esc3(it.name)}</option>`).join('') + (item ? '' : '<option selected>(新しい立体)</option>');
+    q('#s3name').value = item ? item.name : '';
+    for (const k of ['w', 'h', 'd']) q('#s3' + k).value = item ? item[k] : '';
+    const inner = item ? innerOf(item) : [];
+    q('#s3parts').hidden = !(showing && item);
+    q('#s3chips').innerHTML = '';
+    if (item) item.parts.forEach((p, i) => {
+      if (inner[i] >= 0) return;
+      const b = document.createElement('button');
+      b.className = 'chip' + (i === sel ? ' on' : '');
+      b.textContent = p.name + (p.t ? ` t${fmt(p.t)}` : '');
+      b.onclick = () => { sel = sel === i ? -1 : i; note = ''; fillInputs(); };
+      q('#s3chips').appendChild(b);
+    });
+    const part = item && item.parts[sel];
+    q('#s3note').textContent = note; q('#s3note').hidden = !note;
+    q('#s3edit').hidden = !part;
+    if (part) {
+      q('#s3pname').value = part.name; q('#s3pt').value = part.t || '';
+      q('#s3pd').value = Math.round(part.z1 - part.z0); q('#s3pz').value = -Math.round(part.z0);
+    }
+  };
   const labels = () => {
-    q('.top b').textContent = showing ? '指でなぞるとクルクル回ります' : '正面から見た形を描いてください(一筆で囲む。いくつ描いてもOK)';
-    q('#s3spin').hidden = q('#s3page').hidden = !showing;
-    q('#s3spin').textContent = spin ? '回転を止める' : '自動で回す';
-    q('#s3redraw').textContent = showing ? '描き直す' : '全部消す';
+    q('.top b').textContent = showing ? '指でなぞると回ります' : '正面から見た形を描いてください(一筆で囲む。いくつ描いてもOK)';
+    q('#s3views').hidden = q('#s3page').hidden = !showing;
+    q('#s3spin').textContent = spin ? '回転を止める' : '自動回転';
+    q('#s3redraw').textContent = showing ? '描き直す' : '3Dに戻る';
+    q('#s3redraw').hidden = !showing && !item;
+    if (!q('#s3clear')._arm) q('#s3clear').textContent = showing ? 'この立体を消す' : '全消去';
+    box.querySelectorAll('#s3views [data-v]').forEach(b => b.classList.toggle('on', !spin && b.dataset.v === viewName));
+    fillInputs();
   };
   const tick = now => {
     if (!box.isConnected) return;
@@ -3446,14 +3559,14 @@ function openSolid() {
   view.onpointerdown = e => {
     e.preventDefault();
     try { view.setPointerCapture(e.pointerId); } catch (_) {}
-    if (showing) { last = at(e); spin = false; labels(); }
+    if (showing) { last = at(e); spin = false; viewName = ''; labels(); }
     else line = [at(e)];
   };
   view.onpointermove = e => {
     const p = at(e);
     if (showing && last) {
       yaw -= (p.x - last.x) * 0.01;
-      pitch = Math.max(-1.55, Math.min(1.55, pitch + (p.y - last.y) * 0.01));
+      pitch = Math.max(-1.55, Math.min(1.5708, pitch + (p.y - last.y) * 0.01));
       last = p;
     } else if (line) line.push(p);
   };
@@ -3466,22 +3579,105 @@ function openSolid() {
   q('#s3make').onclick = () => {
     const w = +q('#s3w').value, h = +q('#s3h').value, d = +q('#s3d').value;
     if (!(w > 0 && h > 0 && d > 0)) return say('横・縦・奥行きの3つを入れてください');
-    // 寸法だけ直すときは、今の形を使う
-    const next = showing ? Object.assign({}, solid, { w, h, d }) : makeSolid(strokes, w, h, d);
-    if (!next) return say('先に形を描いてください(大きめに、ぐるっと囲むように)');
-    solid = next; showing = true; spin = true; save(); labels();
+    const name = q('#s3name').value.trim();
+    if (showing && item) {
+      // 寸法だけ直す。奥行いっぱいの部品は新しい奥行に合わせる
+      remember();
+      item.parts.forEach(p => { if (p.z0 === 0 && p.z1 === item.d) p.z1 = d; });
+      Object.assign(item, { w, h, d }, name ? { name } : {});
+    } else {
+      const parts = makeParts(strokes, w, h, d);
+      if (!parts) {
+        if (!item) return say('先に形を描いてください(大きめに、ぐるっと囲むように)');
+      } else {
+        remember();
+        if (item) Object.assign(item, { w, h, d, parts }, name ? { name } : {});
+        else { item = { name: name || '立体' + (solid.items.length + 1), w, h, d, parts }; solid.items.push(item); }
+      }
+      solid.cur = solid.items.indexOf(item);
+    }
+    strokes = []; sel = -1; showing = true; spin = true; viewName = 'iso'; save(); labels();
   };
-  q('#s3redraw').onclick = () => { showing = false; strokes = []; line = null; labels(); };
-  q('#s3spin').onclick = () => { spin = !spin; labels(); };
+  q('#s3redraw').onclick = () => {
+    if (showing) { showing = false; strokes = []; line = null; sel = -1; }
+    else if (item) showing = true;
+    labels();
+  };
+  q('#s3undo').onclick = () => {
+    if (!showing && strokes.length) strokes.pop();
+    else if (hist.length) {
+      solid = JSON.parse(hist.pop());
+      item = solid.items[solid.cur] || null;
+      showing = !!item; strokes = [];
+      if (!item || !item.parts[sel]) sel = -1;
+      save();
+    }
+    labels();
+  };
+  // 消すのは2回押し(間違えて押しても消えない)
+  const clr = q('#s3clear');
+  clr.onclick = () => {
+    if (!clr._arm) {
+      clr.classList.add('arm'); clr.textContent = 'もう一度押すと消去';
+      clr._arm = setTimeout(() => { clr._arm = null; clr.classList.remove('arm'); labels(); }, 4000);
+      return;
+    }
+    clearTimeout(clr._arm); clr._arm = null; clr.classList.remove('arm');
+    if (showing && item) {
+      remember();
+      solid.items.splice(solid.items.indexOf(item), 1);
+      solid.cur = Math.max(0, solid.cur - 1);
+      item = solid.items[solid.cur] || null;
+      showing = !!item; sel = -1; save();
+    } else { strokes = []; line = null; }
+    labels();
+  };
+  q('#s3new').onclick = () => { item = null; showing = false; strokes = []; line = null; sel = -1; labels(); };
+  q('#s3list').onchange = e => {
+    const it = solid.items[+e.target.value];
+    if (!it) return;
+    item = it; solid.cur = +e.target.value; showing = true; strokes = []; sel = -1; spin = true; viewName = 'iso'; save(); labels();
+  };
+  q('#s3name').onchange = () => {
+    const v = q('#s3name').value.trim();
+    if (!item || !v) return;
+    remember(); item.name = v; save(); fillInputs();
+  };
+  // 部品の名前・厚み・奥行・前後の位置
+  const editPart = fn => () => {
+    const part = item && item.parts[sel];
+    if (!part) return;
+    remember(); note = ''; fn(part); save(); fillInputs();
+  };
+  q('#s3pname').onchange = editPart(p => { const v = q('#s3pname').value.trim(); if (v) p.name = v; });
+  q('#s3pt').onchange = editPart(p => { const v = +q('#s3pt').value; if (v > 0) note = setThick(item, p, v); });
+  q('#s3pd').onchange = editPart(p => { const v = +q('#s3pd').value; if (v > 0) p.z1 = p.z0 + v; });
+  q('#s3pz').onchange = editPart(p => { const v = +q('#s3pz').value, len = p.z1 - p.z0; if (Number.isFinite(v)) { p.z0 = -v; p.z1 = -v + len; } });   // +は正面より前に出る(天板の出)、−は奥へ(蹴込)
+  const VIEWS = { front: [0, 0], side: [Math.PI / 2, 0], top: [0, 1.5708], iso: [-0.6, 0.4] };
+  box.querySelectorAll('#s3views [data-v]').forEach(b => {
+    b.onclick = () => { [yaw, pitch] = VIEWS[b.dataset.v]; spin = false; viewName = b.dataset.v; labels(); };
+  });
+  q('#s3spin').onclick = () => { spin = !spin; if (spin) viewName = ''; labels(); };
   q('#s3close').onclick = () => { cancelAnimationFrame(frame); box.remove(); };
   q('#s3page').onclick = async () => {
+    if (!item) return;
     const c = document.createElement('canvas');
     c.width = 1684; c.height = 1191;
     const cg = c.getContext('2d');
     cg.fillStyle = '#fff'; cg.fillRect(0, 0, c.width, c.height);
-    cg.save(); cg.scale(2, 2); paintSolid(cg, 842, 595, solid, yaw, pitch, true); cg.restore();
+    cg.save(); cg.scale(2, 2); paintSolid(cg, 842, 595, item, yaw, pitch, true); cg.restore();
     cg.fillStyle = '#17365d'; cg.font = 'bold 30px sans-serif'; cg.textAlign = 'left'; cg.textBaseline = 'alphabetic';
-    cg.fillText(`3Dスケッチ　横${fmt(solid.w)} × 縦${fmt(solid.h)} × 奥行${fmt(solid.d)} (mm)`, 40, 55);
+    // 奥行は図の寸法と同じ(天板の出なども含めた全体)
+    const inner = innerOf(item);
+    const outs = item.parts.filter((p, i) => inner[i] < 0);
+    const dAll = Math.max(...outs.map(p => p.z1)) - Math.min(...outs.map(p => p.z0));
+    cg.fillText(`3Dスケッチ　${item.name}　幅${fmt(item.w)} × 高さ${fmt(item.h)} × 奥行${fmt(item.d)}${Math.round(dAll) !== Math.round(item.d) ? '(外形' + fmt(dAll) + ')' : ''} (mm)`, 40, 55);
+    // 部品の一覧(名前・厚み・奥行・前後)
+    const list = item.parts.filter((p, i) => inner[i] < 0).slice(0, 10);
+    cg.font = '22px sans-serif';
+    list.forEach((p, i) => {
+      cg.fillText(`${p.name}${p.t ? '　t' + fmt(p.t) : ''}　奥行${fmt(p.z1 - p.z0)}${p.z0 < 0 ? '　前へ' + fmt(-p.z0) : p.z0 > 0 ? '　奥へ' + fmt(p.z0) : ''}`, 40, 1150 - (list.length - 1 - i) * 30);
+    });
     const page = await imagePage(c.toDataURL('image/jpeg', 0.92));
     cancelAnimationFrame(frame); box.remove();
     setMode('note'); addPages([page]);
