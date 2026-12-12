@@ -289,6 +289,12 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button id="layrot">張り方向 90°</button>
   <span class="nudge">目地調整 <button data-layshift="-50,0">←</button><button data-layshift="50,0">→</button><button data-layshift="0,-50">↑</button><button data-layshift="0,50">↓</button></span>
   <button id="layclear">割付解除</button>
+  <button id="lgsbtn">軽鉄下地</button>
+  <label>張り方法 <select id="lgsmethod"><option value="direct">直張り</option><option value="under">捨て張り+仕上げ</option></select></label>
+  <label>野縁間隔 <select id="lgspitch"><option value="0">自動</option><option value="227.5">@227</option><option value="303">@303</option><option value="364">@364</option><option value="455">@455</option></select></label>
+  <label>下地 <select id="lgstype"><option value="19">19形(屋内)</option><option value="25">25形</option></select></label>
+  <label>ふところ <input id="lgsdepth" type="number" inputmode="numeric" value="500" style="width:80px"></label>
+  <button id="lgsturn">下地の向き 90°</button>
   <button id="layfit">全体表示</button>
   <button id="laypage" class="main">野帳へ転記</button>
 </div>
@@ -3848,6 +3854,7 @@ function takeoffRows() {
     add('その他', '天井器具 ' + CEIL[type].name, '天伏図の配置', '配置数', n, CEIL[type].unit || '台', '仮', '参考');
   });
   dropTakeoff(add, o);
+  lgsTakeoff(add);
   // 工種の順にそろえる(同じ工種は続ける)
   const order = ['解体', '自動ドア', 'LGS・PB', 'パーテーション', 'クロス', '塗装', 'シート', '仕上げ床', '巾木', 'その他'];
   return rows.sort((a, b) => order.indexOf(a.trade) - order.indexOf(b.trade));
@@ -4689,6 +4696,7 @@ function computeLayout(surface) {
 }
 
 function paintLayout(g, px, surface, forPrint, bare) {   // bare: 寸法なし(天伏図に重ねるとき)
+  if (surface === 'ceil' && !bare && !forPrint && lgsOn()) return paintLgs(g, px);
   const r = computeLayout(surface);
   const b = bounds(), room = Geo.outline(model);
   const path = () => { g.beginPath(); room.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); };
@@ -4737,6 +4745,7 @@ function layText(surface) {
   return `${head}　全形 ${r.full}枚 + 切り物 ${r.cut}枚 = ${r.total}枚　予備5%込み ${Math.ceil(r.total * 1.05)}枚`;
 }
 function laySummary() {
+  if (laySurface === 'ceil' && lgsOn()) return lgsSummary();
   const r = computeLayout(laySurface);
   if (!r) return '材料を選んで、図面をタップしてください';
   if (r.mat.roll) return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　<b>${r.strips}列 約${r.meters.toFixed(1)}m</b>(切りしろ込み)`;
@@ -4763,9 +4772,10 @@ function applyLayout(screen) {
   // 同じ材料をもう一度タップしても、ずらした位置はそのまま
   if (!old || old.mat !== mat) {
     snapshot();
-    layouts = Object.assign({}, layouts, { [laySurface]: { mat, rot: false, from: $('#layfrom').value, dx: 0, dy: 0, brick: $('#laybond').value === 'brick' } });
+    layouts = Object.assign({}, layouts, { [laySurface]: { mat, rot: false, from: $('#layfrom').value, dx: 0, dy: 0, brick: $('#laybond').value === 'brick', lgs: old && old.lgs } });
     save();
   }
+  syncLgs();
   layAnim = { start: performance.now(), x: q.x, y: q.y };
   animateLayout();
 }
@@ -4785,6 +4795,7 @@ function syncLayBar() {
   select.value = layPick[laySurface];
   $('#layfrom').value = layouts[laySurface] ? layouts[laySurface].from : 'center';
   syncBond();
+  syncLgs();
 }
 function syncBond() {
   const lay = layouts[laySurface] || { mat: layPick[laySurface] };
@@ -4801,13 +4812,14 @@ function layoutSheet(surface) {
   g.save();
   g.translate((c.width - (b[0] + b[2]) * s) / 2, (c.height - (b[1] + b[3]) * s) / 2);
   g.scale(s, s);
-  paintLayout(g, 1.4 / s, surface, true);
+  const frame = surface === 'ceil' && lgsOn();
+  if (frame) paintLgs(g, 1.4 / s); else paintLayout(g, 1.4 / s, surface, true);
   g.restore();
   g.fillStyle = '#17365d'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.font = 'bold 30px sans-serif';
-  g.fillText(`${surface === 'floor' ? '床' : '天井'}割付図　${siteName}`, 40, 55);
+  g.fillText(`${frame ? '天井下地図' : (surface === 'floor' ? '床' : '天井') + '割付図'}　${siteName}`, 40, 55);
   g.font = '22px sans-serif';
-  g.fillText(layText(surface), 40, c.height - 35, 1600);
+  g.fillText(frame ? lgsSummary().replace(/<[^>]+>/g, '') : layText(surface), 40, c.height - 35, 1600);
   return c;
 }
 function initLayout() {
@@ -4816,6 +4828,7 @@ function initLayout() {
     layPick[laySurface] = e.target.value;
     if (layouts[laySurface]) changeLayout({ mat: e.target.value, rot: false, dx: 0, dy: 0, brick: undefined });
     syncBond();
+    syncLgs();
   };
   $('#layfrom').onchange = e => { if (layouts[laySurface]) changeLayout({ from: e.target.value, dx: 0, dy: 0 }); };
   $('#laybond').onchange = e => {
@@ -4833,7 +4846,215 @@ function initLayout() {
     const page = await imagePage(layoutSheet(laySurface).toDataURL('image/jpeg', 0.92));
     setMode('note'); addPages([page]);
   };
+  initLgs();
   syncLayBar();
+}
+
+</script>
+<script>
+// 天井の軽量鉄骨下地。割付図の「軽鉄下地」で、骨組みを描いて数量を拾う
+// 間隔の根拠: 公共建築工事標準仕様書 14.4(吊りボルト・野縁受900・端150以内、野縁は仕上げで変える)
+const LGS_TYPES = {
+  19: { uke: '38×12×1.2', single: '25×19×0.5', double: '50×19×0.5' },
+  25: { uke: '38×12×1.6', single: '25×25×0.5', double: '50×25×0.5' }
+};
+const LGS_STOCK = 4000;   // 定尺4m
+
+const lgsSet = () => Object.assign({ on: false, method: '', pitch: 0, type: 19, depth: 500, turn: false }, (layouts.ceil || {}).lgs);
+// システム天井はTバーで組むので、ここでは拾わない
+const lgsOn = () => !!layouts.ceil && lgsSet().on && layouts.ceil.mat !== 'rw600';
+
+// 多角形を1本の線で切ったときの、内側の区間。axis='x' は x=u の縦の線
+function lgsSpans(poly, axis, u) {
+  const other = axis === 'x' ? 'y' : 'x', hits = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    if ((a[axis] <= u) !== (b[axis] <= u)) hits.push(a[other] + (b[other] - a[other]) * (u - a[axis]) / (b[axis] - a[axis]));
+  });
+  hits.sort((p, q) => p - q);
+  const out = [];
+  for (let i = 0; i + 1 < hits.length; i += 2) if (hits[i + 1] - hits[i] > 20) out.push([hits[i], hits[i + 1]]);
+  return out;
+}
+const lgsTotal = spans => spans.reduce((s, [a, b]) => s + b - a, 0);
+// 壁の上に乗る位置は、少し内側の両どなりの長い方を使う
+function lgsLine(poly, axis, u) {
+  const a = lgsSpans(poly, axis, u - 12), b = lgsSpans(poly, axis, u + 12);
+  return lgsTotal(a) >= lgsTotal(b) ? a : b;
+}
+// 端から150以内、あとは900以内の等間隔
+function lgsDivide(a, b) {
+  if (b - a <= 300) return [(a + b) / 2];
+  const n = Math.max(2, Math.ceil((b - a - 300) / 900) + 1);
+  return Array.from({ length: n }, (_, i) => a + 150 + (b - a - 300) * i / (n - 1));
+}
+
+function computeLgs() {
+  if (!model || !lgsOn()) return null;
+  const set = lgsSet(), lay = layouts.ceil, mat = MATERIALS.ceil[lay.mat], r = computeLayout('ceil');
+  const room = Geo.outline(model), b = bounds();
+  const method = set.method || (lay.mat === 'rw3060' ? 'under' : 'direct');   // 岩綿吸音板は捨て張りが標準
+  const small = Math.min(mat.w, mat.h) <= 455;
+  const auto = method === 'under' ? 364 : small ? 227.5 : 303;
+  const pitch = set.pitch || auto;
+  // 野縁は、材料の長い向きと直角に流す
+  const longX = (lay.rot ? mat.h : mat.w) >= (lay.rot ? mat.w : mat.h);
+  const barAxis = longX !== set.turn ? 'x' : 'y';     // 野縁が x=一定の線(縦)なら 'x'
+  const ukeAxis = barAxis === 'x' ? 'y' : 'x';
+  const u0 = barAxis === 'x' ? b[0] : b[1], u1 = barAxis === 'x' ? b[2] : b[3];
+  // ダブル野縁: 壁ぎわと、ボードの継目
+  const walls = [...new Set(room.map(p => Math.round(p[barAxis])))].sort((p, q) => p - q);
+  let joints = [];
+  if (method === 'under') for (let u = u0 + 1820; u < u1; u += 1820) joints.push(u);
+  else r.cells.forEach(c => joints.push(c[barAxis], c[barAxis] + (barAxis === 'x' ? c.w : c.h)));
+  const doubles = walls.slice();
+  joints.sort((p, q) => p - q).forEach(u => { if (u > u0 && u < u1 && !doubles.some(d => Math.abs(d - u) < 100)) doubles.push(u); });
+  doubles.sort((p, q) => p - q);
+  // ダブル野縁どうしが空きすぎないように足す(捨て張り1,820、直張りは900程度、455の板は455)
+  const most = method === 'under' ? 1820 : small ? 455 : 910;
+  for (let i = doubles.length - 1; i > 0; i--) {
+    const a = doubles[i - 1], n = Math.ceil((doubles[i] - a - 5) / most);
+    for (let k = n - 1; k > 0; k--) doubles.splice(i, 0, a + (doubles[i] - a) * k / n);
+  }
+  const singles = [];
+  doubles.slice(1).forEach((end, i) => {
+    const start = doubles[i], n = Math.ceil((end - start - 1) / pitch);
+    for (let k = 1; k < n; k++) singles.push(start + (end - start) * k / n);
+  });
+  const toLine = (u, double) => {
+    const at = Math.abs(u - u0) < 1 ? u + 25 : Math.abs(u - u1) < 1 ? u - 25 : u;   // 壁ぎわは少し内側に描く
+    return { u: at, double, spans: lgsLine(room, barAxis, at) };
+  };
+  const bars = doubles.map(u => toLine(u, true)).concat(singles.map(u => toLine(u, false))).filter(l => l.spans.length);
+  // 野縁受と吊りボルト
+  const v0 = ukeAxis === 'x' ? b[0] : b[1], v1 = ukeAxis === 'x' ? b[2] : b[3];
+  const uke = lgsDivide(v0, v1).map(v => ({ v, spans: lgsLine(room, ukeAxis, v) })).filter(l => l.spans.length);
+  const bolts = [];
+  uke.forEach(l => l.spans.forEach(([a, c]) => lgsDivide(a, c).forEach(u => bolts.push(ukeAxis === 'x' ? { x: l.v, y: u } : { x: u, y: l.v }))));
+  // 本数・継ぎ・交点
+  const stock = lines => {
+    const spans = lines.flatMap(l => l.spans), mm = lgsTotal(spans);
+    return { m: mm / 1000, pieces: Math.ceil(mm / LGS_STOCK), joints: spans.reduce((s, [a, c]) => s + Math.ceil((c - a - 1) / LGS_STOCK) - 1, 0) };
+  };
+  const clips = double => bars.filter(l => l.double === double).reduce((s, l) => s + uke.filter(k => l.spans.some(([a, c]) => k.v >= a - 1 && k.v <= c + 1)).length, 0);
+  const perimeter = model.edges.reduce((s, _, i) => s + Geo.edgeInfo(model, i).length, 0) / 1000;
+  return {
+    set, method, pitch, auto, barAxis, ukeAxis, bars, uke, bolts, doubles,
+    ukeQty: stock(uke), singleQty: stock(bars.filter(l => !l.double)), doubleQty: stock(bars.filter(l => l.double)),
+    sc: clips(false), wc: clips(true), perimeter, area: r.area,
+    hatches: ceilItems.filter(it => it.type === 'hatch' || it.type === 'hatch6').length
+  };
+}
+
+// 数量の一覧。[短い名前, 項目, 仕様, 算出, 数量, 単位]
+function lgsList(g = computeLgs()) {
+  if (!g) return [];
+  const t = LGS_TYPES[g.set.type], len = v => Math.floor(v);
+  const bar = q => `4m定尺 ${q.pieces}本`;
+  return [
+    ['野縁受', '野縁受(Cチャンネル)', `${g.set.type}形 ${t.uke} @900`, bar(g.ukeQty), g.ukeQty.m, 'm'],
+    ['Mバー', 'シングル野縁(Mバー)', `${g.set.type}形 ${t.single} @${len(g.pitch)}`, bar(g.singleQty), g.singleQty.m, 'm'],
+    ['Wバー', 'ダブル野縁(Wバー)', `${g.set.type}形 ${t.double} 継目・壁ぎわ`, bar(g.doubleQty), g.doubleQty.m, 'm'],
+    ['吊ボルト', '吊りボルト', `W3/8 全ねじ @900・端150以内(ふところ${g.set.depth})`, `長さは約${g.set.depth}mm以内で切断`, g.bolts.length, '本'],
+    ['インサート', 'インサート・アンカー', 'W3/8用', '吊りボルトと同数', g.bolts.length, '個'],
+    ['ハンガー', 'ハンガー', '19形・25形兼用', '吊りボルトと同数', g.bolts.length, '個'],
+    ['ナット', 'ナット', 'W3/8', 'ハンガーに2個ずつ', g.bolts.length * 2, '個'],
+    ['WC', 'ダブルクリップ(WC)', `${g.set.type}形`, 'Wバーと野縁受の交点', g.wc, '個'],
+    ['SC', 'シングルクリップ(SC)', `${g.set.type}形`, 'Mバーと野縁受の交点', g.sc, '個'],
+    ['WJ', 'ダブル野縁ジョイント(WJ)', `${g.set.type}形`, '4mを超える継ぎ', g.doubleQty.joints, '個'],
+    ['SJ', 'シングル野縁ジョイント(SJ)', `${g.set.type}形`, '4mを超える継ぎ', g.singleQty.joints, '個'],
+    ['CJ', '野縁受ジョイント(CJ)', `${g.set.type}形`, '4mを超える継ぎ', g.ukeQty.joints, '個'],
+    ['回り縁', '回り縁', '図面に指定なし', '壁の周長', g.perimeter, 'm']
+  ];
+}
+
+function lgsTakeoff(add) {
+  const g = computeLgs();
+  if (!g) return;
+  lgsList(g).forEach(([, item, spec, calc, qty, unit]) => add('LGS・PB', `天井下地 ${item}`, spec, calc, qty, unit, '仮', item === '回り縁' ? '※要確認 品番・材質' : 'ロス別'));
+  if (g.method === 'under') add('LGS・PB', '天井下地ボード(捨て張り)', '吉野石膏 タイガーボード t9.5', '天井面積', g.area, '㎡', '仮', 'ロス別');
+  add('LGS・PB', '天井開口補強(点検口)', '野縁受と同材で四周を補強', '天伏図の点検口の数', g.hatches, 'か所', '仮', '');
+  if (g.set.depth >= 1500) add('LGS・PB', '天井ふところ補強(水平・斜め)', '標仕14.4.4: 水平1.8m・斜め3.6m程度', 'ふところ1.5m以上', g.area, '㎡', '要確認', '※要確認 補強の範囲');
+}
+
+function lgsSummary() {
+  const g = computeLgs();
+  if (!g) return '';
+  return `<b>軽鉄下地 ${g.set.type}形</b> ${g.method === 'under' ? '捨て張り' : '直張り'} 野縁@${Math.floor(g.pitch)}　` +
+    lgsList(g).map(([short, , , , qty, unit]) => `${short} <b>${unit === 'm' ? qty.toFixed(1) : qty}</b>${unit}`).join('　');
+}
+
+function paintLgs(c, px) {
+  const g = computeLgs();
+  if (!g) return;
+  const room = Geo.outline(model), b = bounds();
+  const at = (axis, u, v) => axis === 'x' ? [u, v] : [v, u];
+  const line = (axis, u, a, e) => { c.beginPath(); c.moveTo(...at(axis, u, a)); c.lineTo(...at(axis, u, e)); c.stroke(); };
+  c.save();
+  paintWalls(c, px);
+  c.beginPath(); room.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath();
+  c.fillStyle = '#fff'; c.fill();
+  // 野縁受(緑の一点鎖線)
+  c.strokeStyle = '#1b7f4b'; c.lineWidth = 2.2 * px; c.setLineDash([14 * px, 4 * px, 3 * px, 4 * px]);
+  g.uke.forEach(l => l.spans.forEach(([a, e]) => line(g.ukeAxis, l.v, a, e)));
+  c.setLineDash([]);
+  // 野縁(シングルは1本線、ダブルは幅50の帯)
+  g.bars.forEach(l => l.spans.forEach(([a, e]) => {
+    if (l.double) {
+      const [x0, y0] = at(g.barAxis, l.u - 25, a), [x1, y1] = at(g.barAxis, l.u + 25, e);
+      c.fillStyle = '#b9d3f0'; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+      c.strokeStyle = '#0d47a1'; c.lineWidth = 1.2 * px; c.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    } else { c.strokeStyle = '#2a6fc4'; c.lineWidth = 0.9 * px; line(g.barAxis, l.u, a, e); }
+  }));
+  // 吊りボルト
+  c.fillStyle = '#c62828';
+  g.bolts.forEach(p => { c.beginPath(); c.arc(p.x, p.y, Math.max(28, 3 * px), 0, Math.PI * 2); c.fill(); });
+  c.beginPath(); room.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath();
+  c.strokeStyle = '#111'; c.lineWidth = 1.8 * px * wallWeight; c.stroke();
+  c.restore();
+  // 寸法: 全体と、野縁受の割り、ダブル野縁の割り
+  const T = wallT(px), chain = (axis, list, offset, col) => list.slice(1).forEach((v, i) => {
+    const a = list[i], text = fmt(Math.round(v - a));
+    if (axis === 'x') dim(c, { x: a, y: b[1] }, { x: v, y: b[1] }, 0, -1, offset, text, px, col);
+    else dim(c, { x: b[0], y: a }, { x: b[0], y: v }, -1, 0, offset, text, px, col);
+  });
+  const ends = axis => axis === 'x' ? [b[0], b[2]] : [b[1], b[3]];
+  const [ua, ub] = ends(g.ukeAxis), [ba, bb] = ends(g.barAxis);
+  chain(g.ukeAxis, [ua, ...g.uke.map(l => l.v), ub], T + 18 * px, '#1b7f4b');
+  chain(g.barAxis, [ba, ...g.doubles.filter(u => u - ba > 1 && bb - u > 1), bb], T + 18 * px, '#0d47a1');
+  dim(c, { x: b[0], y: b[3] }, { x: b[2], y: b[3] }, 0, 1, T + 30 * px, fmt(b[2] - b[0]), px, '#17365d');
+  dim(c, { x: b[2], y: b[1] }, { x: b[2], y: b[3] }, 1, 0, T + 30 * px, fmt(b[3] - b[1]), px, '#17365d');
+}
+
+function syncLgs() {
+  const show = laySurface === 'ceil', set = lgsSet();
+  $('#lgsbtn').style.display = show ? '' : 'none';
+  $('#lgsbtn').classList.toggle('on', show && set.on);
+  $('#lgsbtn').textContent = set.on ? '軽鉄下地 ✕' : '軽鉄下地';
+  for (const id of ['#lgsmethod', '#lgspitch', '#lgstype', '#lgsdepth']) $(id).closest('label').style.display = show && set.on ? '' : 'none';
+  $('#lgsturn').style.display = show && set.on ? '' : 'none';
+  const lay = layouts.ceil;
+  $('#lgsmethod').value = set.method || (lay && lay.mat === 'rw3060' ? 'under' : 'direct');
+  $('#lgspitch').value = set.pitch;
+  $('#lgstype').value = set.type;
+  $('#lgsdepth').value = set.depth;
+}
+function initLgs() {
+  const change = c => { changeLayout({ lgs: Object.assign(lgsSet(), c) }); syncLgs(); };
+  $('#lgsbtn').onclick = () => {
+    if (!layouts.ceil) return say('先に天井の材料を選んで、図面をタップしてください');
+    if (layouts.ceil.mat === 'rw600') return say('システム天井はTバー下地のため、軽鉄下地は拾いません');
+    change({ on: !lgsSet().on });
+  };
+  $('#lgsmethod').onchange = e => change({ method: e.target.value, pitch: 0 });
+  $('#lgspitch').onchange = e => change({ pitch: +e.target.value });
+  $('#lgstype').onchange = e => change({ type: +e.target.value });
+  $('#lgsdepth').onchange = e => {
+    const v = +e.target.value;
+    if (!(v >= 100 && v <= 3000)) { say('ふところは100〜3000mmで入れてください'); return syncLgs(); }
+    change({ depth: v });
+  };
+  $('#lgsturn').onclick = () => change({ turn: !lgsSet().turn });
 }
 
 </script>
@@ -4885,6 +5106,7 @@ const TOOLBARS = {
     ['部位', [$('#bar-lay .seg')]],
     ['仕様', [labelOf('#laymat'), labelOf('#laybond')]],
     ['割付調整', [labelOf('#layfrom'), $('#layrot'), $('#bar-lay .nudge')]],
+    ['軽鉄下地(天井)', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
     ['図面', [$('#layfit'), $('#laypage'), $('#layclear')]]
   ]
 };
@@ -4926,6 +5148,7 @@ function sheetList() {
   const list = [{ key: 'plan', name: '平面図' }, { key: 'elev', name: '展開図' }, { key: 'ceil', name: '天井伏図' }];
   if (layouts.floor) list.push({ key: 'floorlay', name: '床割付図' });
   if (layouts.ceil) list.push({ key: 'ceillay', name: '天井割付図' });
+  if (lgsOn()) list.push({ key: 'ceillgs', name: '天井下地図' });
   // 現況写真があれば、後ろに写真一覧(1枚に4枚)
   const pages = Math.ceil(pins.length / 4);
   for (let p = 0; p < pages; p++) list.push({ key: 'photos', page: p, name: '写真一覧' + (pages > 1 ? ` (${p + 1}/${pages})` : '') });
@@ -4953,7 +5176,8 @@ function drawingOf(key) {
     plan: (g, px) => { paintPlan(g, px, true); paintDemos(g, px, true); paintMeasures(g, px, true); paintPins(g, px); paintMemos(g, px, 'plan', true); },
     ceil: (g, px) => paintCeil(g, px, true),
     floorlay: (g, px) => paintLayout(g, px, 'floor', true),
-    ceillay: (g, px) => paintLayout(g, px, 'ceil', true)
+    ceillay: (g, px) => paintLayout(g, px, 'ceil', true),
+    ceillgs: (g, px) => paintLgs(g, px)
   }[key];
   return { box: bounds(), margin: 26, paint };
 }
@@ -5215,6 +5439,12 @@ function paintSide(g, key) {
         y += 9;
       });
     }
+  } else if (key === 'ceillgs') {
+    const q = computeLgs();
+    paperTable(g, y, '下地数量(ロス別)', [['工法', `${q.set.type}形 ${q.method === 'under' ? '捨て張り' : '直張り'} @${Math.floor(q.pitch)}`]].concat(
+      lgsList(q).map(([short, , , , qty, unit]) => [short, `${unit === 'm' ? qty.toFixed(1) : qty} ${unit}`])));
+    paperText(g, '緑の鎖線=野縁受　青線=Mバー', 333, 247, 2.7, { max: 76 });
+    paperText(g, '青帯=Wバー　赤丸=吊りボルト', 333, 251.5, 2.7, { max: 76 });
   } else {
     const surface = key === 'floorlay' ? 'floor' : 'ceil';
     const r = computeLayout(surface);
