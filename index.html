@@ -2903,6 +2903,7 @@ async function openSaves() {
     <div class="row"><input id="sitename" type="text" placeholder="現場名(例: 〇〇ビル5階)"><button class="main" id="sdo">保存する</button></div>
     <div id="smsg" style="color:#2e7d32;font-weight:bold"></div>
     <div class="list" id="slist"></div>
+    <div id="dbx"></div>
     <button id="snew">新しい現場を始める</button>
   </div>`;
   document.body.appendChild(box);
@@ -2940,12 +2941,15 @@ async function openSaves() {
     if (!(await saveAs(name))) return say('保存できませんでした。端末の空き容量を確認してください');
     q('#smsg').textContent = `「${name}」を保存しました`;
     show();
+    // Dropboxに接続していれば、続けて送る
+    if (!window.claude && (await dbxLoad()).refresh) dbxSendSite(name, t => { q('#smsg').textContent = t; });
   };
   q('#snew').onclick = () => ask('新しい現場を始めますか? 今の画面で保存していない分は消えます', async () => {
     box.remove();
     await switchTo(blankState());
   }, '始める');
   show();
+  dbxPanel(box);
 }
 
 /* ---------- まとめてPDF ---------- */
@@ -4285,6 +4289,142 @@ function dropTakeoff(add, opt) {
 
 </script>
 <script>
+// 現場ごとにDropboxへ保存する(iPad版)。鍵と許可はこの端末の中だけに持つ
+let dbxAccess = null, dbxUntil = 0, dbxBusy = false;
+
+const dbxLoad = async () => (db && (await dbGet('dbx'))) || {};
+const dbxStore = v => dbWrite(store => store.put(v, 'dbx'));
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// ヘッダーには英数字しか入れられないので、日本語は\uXXXXにする
+const headerJson = v => JSON.stringify(v).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+const dbxName = s => (s || '現調ノート').replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/, '').slice(0, 80) || '現調ノート';
+
+async function dbxTokenRequest(params) {
+  const res = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams(params) });
+  if (!res.ok) throw new Error('token ' + res.status);
+  const data = await res.json();
+  dbxAccess = data.access_token; dbxUntil = Date.now() + (data.expires_in - 120) * 1000;
+  return data;
+}
+async function dbxToken() {
+  if (dbxAccess && Date.now() < dbxUntil) return dbxAccess;
+  const c = await dbxLoad();
+  if (!c.refresh) throw new Error('not connected');
+  await dbxTokenRequest({ grant_type: 'refresh_token', refresh_token: c.refresh, client_id: c.key });
+  return dbxAccess;
+}
+async function dbxCall(url, arg, body) {
+  const headers = { Authorization: 'Bearer ' + (await dbxToken()) };
+  if (url.includes('content.')) {
+    headers['Dropbox-API-Arg'] = headerJson(arg);
+    if (body) headers['Content-Type'] = 'application/octet-stream';
+  } else { headers['Content-Type'] = 'application/json'; body = JSON.stringify(arg); }
+  const res = await fetch(url, { method: 'POST', headers, body });
+  if (!res.ok) throw new Error('dropbox ' + res.status);
+  return res;
+}
+const dbxUpload = (path, blob) => dbxCall('https://content.dropboxapi.com/2/files/upload', { path, mode: 'overwrite', mute: true }, blob);
+
+// 現場1つ分を送る: 開き直すためのデータ、清書図面PDF、数量表
+async function dbxSendSite(name, note) {
+  if (dbxBusy) return false;
+  dbxBusy = true;
+  const folder = '/' + dbxName(name), d = today();
+  try {
+    note('Dropboxへ送っています… (データ)');
+    await dbxUpload(folder + '/現場データ.json', new Blob([JSON.stringify(stateData())]));
+    if (model) {
+      note('Dropboxへ送っています… (数量表)');
+      await dbxUpload(`${folder}/${dbxName(name)}_数量表_${d}.csv`, new Blob([takeoffCsv()]));
+      note('Dropboxへ送っています… (図面PDF。少しかかります)');
+      await new Promise(r => setTimeout(r, 60));
+      const file = buildPdf(sheetPages(), 420, '_図面');
+      if (file) await dbxUpload(folder + '/' + file.name, file);
+    }
+    note(`Dropboxの「${dbxName(name)}」に保存しました`);
+    return true;
+  } catch (e) {
+    note('Dropboxに送れませんでした。電波のある所で、もう一度押してください(この端末には保存されています)');
+    return false;
+  } finally { dbxBusy = false; }
+}
+
+async function dbxOpenList(box, list) {
+  list.textContent = '読み込み中…';
+  try {
+    let data = await (await dbxCall('https://api.dropboxapi.com/2/files/list_folder', { path: '' })).json();
+    let entries = data.entries;
+    while (data.has_more) {
+      data = await (await dbxCall('https://api.dropboxapi.com/2/files/list_folder/continue', { cursor: data.cursor })).json();
+      entries = entries.concat(data.entries);
+    }
+    const folders = entries.filter(e => e['.tag'] === 'folder');
+    list.textContent = folders.length ? '' : 'Dropboxには、まだ現場がありません';
+    folders.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = '<span></span><button class="open">開く</button>';
+      row.querySelector('span').textContent = f.name;
+      row.querySelector('.open').onclick = () => ask(`Dropboxの「${f.name}」を開きますか? 今の画面で保存していない分は消えます`, async () => {
+        try {
+          const res = await dbxCall('https://content.dropboxapi.com/2/files/download', { path: f.path_lower + '/現場データ.json' });
+          const state = JSON.parse(await res.text());
+          box.remove();
+          await switchTo(state);
+        } catch (e) { say('開けませんでした'); }
+      }, '開く');
+      list.appendChild(row);
+    });
+  } catch (e) { list.textContent = 'Dropboxにつながりませんでした。電波を確認してください'; }
+}
+
+// 「保存・現場一覧」の中のDropboxの欄
+async function dbxPanel(box) {
+  const area = box.querySelector('#dbx');
+  if (window.claude) { area.innerHTML = '<small>Dropboxへの自動保存は、ホーム画面の「現調」(iPad版)で使えます</small>'; return; }
+  const c = await dbxLoad();
+  if (c.refresh) {
+    area.innerHTML = `<div class="row"><b style="flex:1;white-space:nowrap">Dropbox 接続済み</b><button id="dsend">この現場を送る</button><button id="dlist">Dropboxから開く</button><button id="doff">接続を解除</button></div>
+      <div id="dnote" style="font-weight:bold;color:#1769c2"></div><div class="list" id="dfolders"></div>`;
+    const note = t => { area.querySelector('#dnote').textContent = t; };
+    area.querySelector('#dsend').onclick = () => {
+      const name = box.querySelector('#sitename').value.trim();
+      if (!name) return say('現場名を入れてください');
+      dbxSendSite(name, note);
+    };
+    area.querySelector('#dlist').onclick = () => dbxOpenList(box, area.querySelector('#dfolders'));
+    area.querySelector('#doff').onclick = () => ask('Dropboxとの接続を解除しますか? Dropboxのファイルは消えません', async () => {
+      dbxAccess = null; await dbxStore({}); dbxPanel(box);
+    }, '解除する');
+    return;
+  }
+  area.innerHTML = `<div class="row"><b style="flex:1">Dropbox 未接続</b><button id="dsetup">接続する</button></div><div id="dsteps" hidden>
+    <div class="row"><input id="dkey" type="text" placeholder="① アプリの鍵(App key)" autocapitalize="off" autocomplete="off"><button id="dauth">② 許可の画面を開く</button></div>
+    <div class="row"><input id="dcode" type="text" placeholder="③ 画面に出たコードを貼る" autocapitalize="off" autocomplete="off"><button class="main" id="ddone">④ 接続</button></div></div>`;
+  const q = s => area.querySelector(s);
+  q('#dsetup').onclick = () => { q('#dsteps').hidden = false; q('#dkey').value = c.key || ''; };
+  // 許可の画面は指で押した直後でないと開けないので、合言葉は先に作っておく
+  const verifier = c.verifier || b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  q('#dauth').onclick = () => {
+    const key = q('#dkey').value.trim();
+    if (!key) return say('アプリの鍵(App key)を入れてください');
+    dbxStore({ key, verifier });
+    window.open('https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id: key, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', token_access_type: 'offline' }), '_blank');
+  };
+  q('#ddone').onclick = async () => {
+    const key = q('#dkey').value.trim(), code = q('#dcode').value.trim();
+    if (!key || !code) return say('鍵とコードの両方を入れてください');
+    try {
+      const data = await dbxTokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, client_id: key });
+      await dbxStore({ key, refresh: data.refresh_token });
+      dbxPanel(box);
+    } catch (e) { say('接続できませんでした。「② 許可の画面を開く」からやり直してください'); }
+  };
+}
+
+</script>
+<script>
 // どの画面でも使える「戻る」「進む」。書き込みはページごと、図面はまとめて
 let future = [];
 
@@ -5420,7 +5560,7 @@ function addPages(list) {
   views.note = null;
   save(); render();
 }
-function exportPdf(list = pages, long = 297, suffix = '') {
+function buildPdf(list = pages, long = 297, suffix = '') {
   if (!window.jspdf) return say('書き出しの部品を読み込めていません。通信できる場所でもう一度開いてください。');
   let doc = null;
   for (const item of list) {
@@ -5439,7 +5579,12 @@ function exportPdf(list = pages, long = 297, suffix = '') {
   }
   const d = new Date();
   const name = `${(siteName || '現調ノート').replace(/[\\/:*?"<>|]/g, '_')}${suffix}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.pdf`;
-  const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
+  return new File([doc.output('blob')], name, { type: 'application/pdf' });
+}
+function exportPdf(list, long, suffix) {
+  const file = buildPdf(list, long, suffix);
+  if (!file) return;
+  const name = file.name;
   if (downloads) {
     downloads.save({ filename: name, data: file }).catch(e => {
       if (e.code !== 'declined') say('保存できませんでした(' + e.code + ')');
@@ -5448,7 +5593,7 @@ function exportPdf(list = pages, long = 297, suffix = '') {
   }
   // iPadは共有メニューから「Dropboxに保存」を選べる
   if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
-  else doc.save(name);
+  else saveFile(name, file);
 }
 
 /* ---------- 寸法線 ---------- */
