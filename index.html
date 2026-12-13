@@ -38,6 +38,10 @@ header{padding-top:calc(6px + env(safe-area-inset-top))}
 .dialog p{width:100%}
 .nudge{display:flex;gap:4px;align-items:center;white-space:nowrap}
 #hint{font-variant-numeric:tabular-nums}
+.scalebadge{padding:4px 10px;border-radius:14px;background:#e2e8f0;color:#14213d;font-weight:600}
+.scalebadge.auto{background:#0f766e;color:#fff}
+.scalebadge.none{background:#fde68a;color:#7f6000}
+#notice{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#0f766e;color:#fff;padding:10px 18px;border-radius:22px;font-size:15px;font-weight:600;box-shadow:0 4px 16px #0003;z-index:50;pointer-events:none;transition:opacity .4s;max-width:90%;text-align:center}
 [hidden]{display:none!important}
 .menu-open{border-color:#1769c2;color:#1769c2;font-weight:bold}
 .menu-open.on{color:#fff}
@@ -6487,7 +6491,7 @@ function openScalePreview() {
    ③ 数量表: 壁ごとの一覧と合計。積算CSVにも入る
    ページに持たせるもの: mmpp(図面1pxが実際の何mm)、paper(PDFの用紙1pxが何mm)、hw(拾った壁)、hwSeq(次の記号) */
 let hiroi = null;            // null | 'scale' | 'lgs'
-let hiroiSet = { H: 0, stud: 65, sides: 2, layers: 1, pitch: 0, bt: 12.5, bk: 'R', snap: true };
+let hiroiSet = { H: 0, stud: 65, sides: 2, layers: 1, pitch: 0, bt: 12.5, bk: 'R', snap: true, how: 'tap' };   // how: tap=始点と終点をタップ / trace=ペンでなぞる
 // ボードの種類(吉野石膏)
 const BOARDS = { R: { name: '普通', spec: 'タイガーボード(GB-R)' }, F: { name: '強化', spec: 'タイガーボード・タイプZ(GB-F)' }, S: { name: 'シージング', spec: 'タイガーボード シージング(GB-S)' } };
 const boardSpec = w => `吉野石膏 ${(BOARDS[w.bk] || BOARDS.R).spec} t${w.bt || 12.5}`;
@@ -6587,12 +6591,48 @@ function paintHiroi(g, p) {
   if (hwDraft && hwDraft.page === cur) {
     g.save();
     g.strokeStyle = '#ef6c00'; g.fillStyle = '#ef6c00'; g.lineWidth = 3 * k; g.setLineDash([10 * k, 6 * k]);
-    g.beginPath(); g.arc(hwDraft.a.x, hwDraft.a.y, 7 * k, 0, 7); g.fill();
+    { const s0 = 1 / views.note.s;
+      g.beginPath(); g.arc(hwDraft.a.x, hwDraft.a.y, 5 * s0, 0, 7); g.fill();
+      g.save(); g.setLineDash([]); g.lineWidth = 2 * s0; g.beginPath(); g.arc(hwDraft.a.x, hwDraft.a.y, 10 * s0, 0, 7); g.stroke(); g.restore(); }
     if (hwDraft.b) {
-      g.beginPath(); g.moveTo(hwDraft.a.x, hwDraft.a.y); g.lineTo(hwDraft.b.x, hwDraft.b.y); g.stroke();
-      const L = Math.round(Math.hypot(hwDraft.b.x - hwDraft.a.x, hwDraft.b.y - hwDraft.a.y) * (p.mmpp || 0) / 10) * 10;
-      g.setLineDash([]); g.font = `bold ${fs * 1.2}px sans-serif`; g.textAlign = 'left';
-      g.fillText(`${fmt(L)}`, hwDraft.b.x + 12 * k, hwDraft.b.y - 12 * k);
+      const a = hwDraft.a, b = hwDraft.b, px = Math.hypot(b.x - a.x, b.y - a.y);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      g.setLineDash([]);
+      const L = Math.round(px * (p.mmpp || 0) / 10) * 10, s = 1 / views.note.s;   // s: 画面の1px
+      const pitch = hiroiSet.pitch || (hiroiSet.layers >= 2 ? 455 : 303);
+      const n = L > 0 ? Math.ceil(L / pitch) + 1 : 1;
+      if (px > 0 && p.mmpp) {
+        const ux = (b.x - a.x) / px, uy = (b.y - a.y) / px, nx = -uy, ny = ux;
+        const gap = pitch / p.mmpp / s;                    // スタッドの間が画面で何px
+        const every = gap >= 26 ? 1 : gap >= 6 ? 5 : 10;   // 詰まるときは5本・10本ごとに番号
+        const sa = Math.max(4 * s, 45 / p.mmpp), sb = Math.max(9 * s, (hiroiSet.stud || 65) / p.mmpp);
+        g.font = `bold ${12 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (let i = 0; i < n; i++) {
+          const at = Math.min(i * pitch, L) / p.mmpp, x = a.x + ux * at, y = a.y + uy * at;
+          g.save(); g.translate(x, y); g.rotate(Math.atan2(uy, ux));
+          g.fillStyle = '#D95D00'; g.fillRect(-sa / 2, -sb / 2, sa, sb);
+          g.restore();
+          const last = i === n - 1;
+          const crowded = !last && n > 1 && (L - i * pitch) / p.mmpp / s < 26;   // 終わりの1本と近すぎる番号は出さない
+          if (((i + 1) % every === 0 || i === 0 || last) && !crowded) {
+            const tx = x + nx * 16 * s, ty = y + ny * 16 * s;
+            const nw = g.measureText(String(i + 1)).width + 6 * s;
+            g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(tx - nw / 2, ty - 8 * s, nw, 16 * s);
+            g.fillStyle = '#334155'; g.fillText(String(i + 1), tx, ty);
+          }
+        }
+      }
+      // ペン先の横に 長さ と スタッドの本数
+      const label = `L=${fmt(L)}  │  ${n}本`;
+      g.font = `bold ${17 * s}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const bw = g.measureText(label).width + 16 * s, bh = 28 * s;
+      const v = views.note, sx = b.x * v.s + v.tx, sy = b.y * v.s + v.ty;   // ペン先の画面の位置
+      let bx = b.x + 20 * s, by = b.y - 30 * s - bh;
+      if (sx + (20 + bw / s) > cv.clientWidth - 8) bx = b.x - 20 * s - bw;   // 右端なら左へ
+      if (sy - 30 - bh / s < 8) by = b.y + 30 * s;                             // 上端なら下へ
+      g.fillStyle = 'rgba(255,255,255,.97)'; g.fillRect(bx, by, bw, bh);
+      g.strokeStyle = '#D95D00'; g.lineWidth = 2 * s; g.strokeRect(bx, by, bw, bh);
+      g.fillStyle = '#14213d'; g.fillText(label, bx + 8 * s, by + bh / 2);
     }
     g.restore();
   }
@@ -6619,6 +6659,15 @@ function hwSnap(q, from) {
   }
   return q;
 }
+function hwTraceEnd(q, a) {
+  const end = hwSnap(q);                    // 前の壁の端に吸い付く
+  if (end !== q) return end;
+  if (hiroiSet.snap === false) return q;
+  const ang = Math.abs(Math.atan2(q.y - a.y, q.x - a.x) * 180 / Math.PI);
+  if (ang < 15 || ang > 165) return { x: q.x, y: a.y };
+  if (Math.abs(ang - 90) < 15) return { x: a.x, y: q.y };
+  return q;
+}
 function hwPick(q) {
   const p = pages[cur], tol = 18 / views.note.s;
   let hit = null, d = tol;
@@ -6643,9 +6692,10 @@ function hiroiDown(screen) {
 }
 function hiroiMove(screen) {
   const q = toWorld(screen, views.note);
-  if (hiroi === 'lgs' && Math.hypot(screen.x - gesture.screen.x, screen.y - gesture.screen.y) >= 8) {
+  // 2点タップのときは引っ張っても線を引かない(離したところを1点にする)
+  if (hiroi === 'lgs' && hiroiSet.how === 'trace' && Math.hypot(screen.x - gesture.screen.x, screen.y - gesture.screen.y) >= 8) {
     const a = hwSnap(gesture.start);
-    hwDraft = { page: cur, a, b: hwSnap(q, a), drag: true };
+    hwDraft = { page: cur, a, b: hwTraceEnd(q, a), drag: true };
   }
 }
 function hiroiUp(screen, tap) {
@@ -6655,6 +6705,14 @@ function hiroiUp(screen, tap) {
     if (!calib) calib = { step: 1, pts: [] };
     if (calib.pts.length >= 2) calib.pts = [];
     if (tap) calib.pts.push(q); else calib.pts = [g.start, q];
+    showHiroiPanel(); return render();
+  }
+  const tapMode = hiroiSet.how !== 'trace';
+  if (tapMode) tap = true;   // 2点タップ: ペンが少しずれても点として扱う
+  else if (tap) {            // なぞる: タップは壁を選ぶだけ
+    const k = hwPick(q);
+    hwSel = k; hwDraft = null;
+    if (k === null) notice('壁の始点にペンを当てて、終点まで引っ張ってください');
     showHiroiPanel(); return render();
   }
   if (tap && !(hwDraft && hwDraft.page === cur && !hwDraft.drag)) {
@@ -6668,7 +6726,7 @@ function hiroiUp(screen, tap) {
     return render();
   }
   const a = !tap ? hwSnap(g.start) : hwDraft.a;
-  const b = hwSnap(q, a);
+  const b = tapMode ? hwSnap(q, a) : hwTraceEnd(q, a);
   hwDraft = null;
   if (Math.hypot(b.x - a.x, b.y - a.y) * views.note.s < 12) return render();
   hwMark(p);
@@ -6697,6 +6755,7 @@ function readSelects() {
 function scaleText(p) {
   if (!p.mmpp) return '縮尺 未設定';
   const n = p.paper ? Math.round(p.mmpp / p.paper) : 0;
+  if (p.scaleBy && p.scaleN) return `縮尺 1/${+p.scaleN.toFixed(1)}(図面から読取)`;
   return `縮尺 設定済み${n ? `(約1/${n})` : ''}`;
 }
 function showHiroiPanel() {
@@ -6709,7 +6768,7 @@ function showHiroiPanel() {
       ? `<b>${check ? '確かめ' : '縮尺合わせ'}</b><span>${check ? '最初と直角の向きの寸法(横で合わせたら縦)の両端を' : '図面の中で長さが分かっている寸法(通り芯など)の両端を'}、順にタップするか引っ張ってください</span>${check ? '' : papers}${check ? '<button id="scskip">確かめない</button>' : ''}<button id="scclose">閉じる</button>`
       : `<b>${check ? '確かめ' : '縮尺合わせ'}</b><label>この2点の間は <input id="sclen" type="number" inputmode="numeric" placeholder="例 6000"> mm</label><button class="main" id="scok">決定</button><button id="scagain">やり直す</button>`;
     panel.classList.add('show');
-    panel.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { p.mmpp = p.paper * +b.dataset.sc; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); render(); });
+    panel.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { p.mmpp = p.paper * +b.dataset.sc; p.scaleBy = null; p.scaleN = +b.dataset.sc; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); render(); });
     if ($('#scskip')) $('#scskip').onclick = () => setHiroi('lgs');
     if ($('#scclose')) $('#scclose').onclick = () => setHiroi(null);
     if ($('#scagain')) $('#scagain').onclick = () => { calib.pts = []; showHiroiPanel(); render(); };
@@ -6717,7 +6776,7 @@ function showHiroiPanel() {
       const mm = +$('#sclen').value, px = Math.hypot(calib.pts[1].x - calib.pts[0].x, calib.pts[1].y - calib.pts[0].y);
       if (!(mm >= 10 && mm <= 500000) || px < 1) return say('長さ(mm)を入れてください');
       const k = mm / px;
-      if (!check) { p.mmpp = k; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); return render(); }
+      if (!check) { p.mmpp = k; p.scaleBy = null; p.scaleN = 0; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); return render(); }
       const diff = (p.mmpp - k) / k * 100;
       calib = null;
       if (Math.abs(diff) < 1) { say(`縮尺は合っています(ずれ ${Math.abs(diff).toFixed(1)}%)。壁をなぞってください`); return setHiroi('lgs'); }
@@ -6759,17 +6818,20 @@ function showHiroiPanel() {
     return resize();
   }
   const s = Object.assign({}, hiroiSet, { H: hiroiSet.H || ch });
-  panel.innerHTML = `<b>LGS・PB</b><span>${hwDraft && hwDraft.page === cur ? '終点をタップ' : '始点→終点をタップ、または引っ張る'}</span>
+  const how = hiroiSet.how === 'trace' ? 'trace' : 'tap';
+  panel.innerHTML = `<b>LGS・PB</b><span class="seg"><button data-how="tap"${how === 'tap' ? ' class="on"' : ''}>2点タップ</button><button data-how="trace"${how === 'trace' ? ' class="on"' : ''}>なぞる</button></span>
+    <span>${how === 'trace' ? '始点にペンを当てて引っ張る(スタッドが順に置かれます)' : hwDraft && hwDraft.page === cur ? '終点をタップ' : '始点をタップ→終点をタップ'}</span>
     ${hiroiSelects(s)}
     <label><input id="hwsnap" type="checkbox"${hiroiSet.snap === false ? '' : ' checked'}> 水平・垂直に補正</label>
-    <span>${scaleText(p)}</span><button id="hwscale">縮尺合わせ</button>
+    <span class="scalebadge${p.scaleBy ? ' auto' : p.mmpp ? '' : ' none'}">${scaleText(p)}</span><button id="hwscale">縮尺合わせ</button>
     <button id="hwcount">数量表</button><button class="main" id="hwend">完了</button>`;
   panel.classList.add('show');
   panel.querySelectorAll('select, input').forEach(el => el.onchange = () => {
     const v = readSelects();
     if (!(v.H >= 100 && v.H <= 20000)) return say('高さは100〜20000mmで入れてください');
-    hiroiSet = Object.assign(v, { snap: $('#hwsnap').checked }); save(); showHiroiPanel();
+    hiroiSet = Object.assign(v, { snap: $('#hwsnap').checked, how: hiroiSet.how }); save(); showHiroiPanel();
   });
+  panel.querySelectorAll('[data-how]').forEach(b => b.onclick = () => { hiroiSet.how = b.dataset.how; hwDraft = null; save(); showHiroiPanel(); render(); });
   $('#hwscale').onclick = () => setHiroi('scale');
   $('#hwcount').onclick = showHiroiCounts;
   $('#hwend').onclick = () => setHiroi(null);
@@ -6830,6 +6892,142 @@ function initHiroi() {
   $('#hscale').onclick = () => setHiroi(hiroi === 'scale' ? null : 'scale');
   $('#hlgs').onclick = () => setHiroi(hiroi === 'lgs' ? null : 'lgs');
   $('#hcount').onclick = showHiroiCounts;
+}
+
+</script>
+<script>
+/* 図面PDFの縮尺を自動で読み取る(読込のときに黙って行う)
+   ① 寸法の数字と、その寸法線(両端の印・補助線のあいだ)の長さを比べ、よく使う縮尺ごとに票を数える
+   ② 図面枠の「1:50 (A3)」「S=1/100」などの表記
+   表記と寸法が合えばその縮尺。寸法だけで3か所以上そろえば寸法の縮尺。表記だけならその縮尺。どちらも無ければ null */
+const PDF_SCALES = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 1000, 1200, 1500, 2000, 2500, 3000, 5000];
+const PDF_PAPERS = { A4: 297, A3: 420, A2: 594, A1: 841, A0: 1189 };
+function pdfScaleText(text, paper) {
+  text = text.replace(/[：]/g, ':').replace(/[／]/g, '/').replace(/[＝]/g, '=').replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const byPaper = {}, found = [];
+  for (const m of text.matchAll(/A\s*([0-4])\s*(?:判|サイズ)?\s*[:=]?\s*(?:S\s*=?\s*)?1\s*[\/:]\s*(\d{1,4})(?!\d)/gi)) byPaper['A' + m[1]] = +m[2];
+  for (const m of text.matchAll(/(?<![\d.\/:])1\s*[\/:]\s*(\d{1,4})\s*\(?\s*A\s*([0-4])/gi)) byPaper['A' + m[2]] = +m[1];
+  for (const m of text.matchAll(/(?:S|SCALE|縮尺)\s*[=:]?\s*1\s*[\/:]\s*(\d{1,4})(?!\d)/gi)) found.push(+m[1]);
+  for (const m of text.matchAll(/(?<![\d.\/:,])1\s*[\/:]\s*(\d{2,4})(?![\d\/:,])/g)) found.push(+m[1]);
+  if (byPaper[paper]) return byPaper[paper];
+  // 「1:50 (A3)」の図面がA4などに縮めて保存されているときは、縮めた分を掛ける
+  const sizes = Object.keys(byPaper);
+  if (sizes.length === 1) return paper ? byPaper[sizes[0]] * PDF_PAPERS[sizes[0]] / PDF_PAPERS[paper] : byPaper[sizes[0]];
+  const uniq = [...new Set(found.filter(n => PDF_SCALES.includes(n)))];
+  return uniq.length === 1 ? uniq[0] : 0;
+}
+async function pdfScale(page) {
+  const vp = page.getViewport({ scale: 1 });
+  const longMm = Math.max(vp.width, vp.height) * 25.4 / 72;
+  const paper = Object.keys(PDF_PAPERS).find(k => Math.abs(PDF_PAPERS[k] - longMm) / PDF_PAPERS[k] < 0.04) || '';
+  let items = [];
+  try { items = (await page.getTextContent()).items.filter(t => t.str && t.str.trim()); } catch (e) {}
+  const title = pdfScaleText(items.map(t => t.str).join(' '), paper);
+  const votes = {};
+  let nums = [];
+  try {
+    nums = items.map(t => {
+      const s = t.str.trim().replace(/[０-９，]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));   // 全角の数字も
+      if (!/^(\d{1,3}(,\d{3})+|\d{3,6})$/.test(s)) return null;
+      const v = +s.replace(/,/g, '');
+      if (v < 100 || v > 300000) return null;
+      const [a, b, c, d, e, f] = t.transform, h = Math.hypot(c, d) || 1, ang = Math.atan2(b, a);
+      const ca = Math.cos(ang), sa = Math.sin(ang), w = t.width || h * s.length * 0.55;
+      return { v, ang, h, x: e + ca * w / 2 - sa * h * 0.35, y: f + sa * w / 2 + ca * h * 0.35 };
+    }).filter(Boolean).slice(0, 400);
+    if (nums.length) {
+      const O = pdfjsLib.OPS, list = await page.getOperatorList();
+      const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+      const ap = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+      let ctm = [1, 0, 0, 1, 0, 0]; const stack = [], segs = [];
+      const add = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 0.8 && segs.length < 150000) segs.push({ x1: p[0], y1: p[1], x2: q[0], y2: q[1], L }); };
+      for (let i = 0; i < list.fnArray.length; i++) {
+        const fn = list.fnArray[i], args = list.argsArray[i];
+        if (fn === O.save) stack.push(ctm);
+        else if (fn === O.restore) ctm = stack.pop() || ctm;
+        else if (fn === O.transform) ctm = mul(ctm, args);
+        else if (fn === O.paintFormXObjectBegin) { stack.push(ctm); if (args[0]) ctm = mul(ctm, args[0]); }
+        else if (fn === O.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+        else if (fn === O.constructPath) {
+          const ops = args[0], co = args[1]; let j = 0, cur = null, start = null;
+          for (const op of ops) {
+            if (op === O.moveTo) { cur = ap(ctm, co[j], co[j + 1]); start = cur; j += 2; }
+            else if (op === O.lineTo) { const q = ap(ctm, co[j], co[j + 1]); if (cur) add(cur, q); cur = q; j += 2; }
+            else if (op === O.curveTo) { const q = ap(ctm, co[j + 4], co[j + 5]); if (cur) add(cur, q); cur = q; j += 6; }   // まっすぐな線を曲線で書く図面もある
+            else if (op === O.curveTo2 || op === O.curveTo3) { const q = ap(ctm, co[j + 2], co[j + 3]); if (cur) add(cur, q); cur = q; j += 4; }
+            else if (op === O.rectangle) {
+              const [x, y, w, h] = [co[j], co[j + 1], co[j + 2], co[j + 3]]; j += 4;
+              const p1 = ap(ctm, x, y), p2 = ap(ctm, x + w, y), p3 = ap(ctm, x + w, y + h), p4 = ap(ctm, x, y + h);
+              add(p1, p2); add(p2, p3); add(p3, p4); add(p4, p1); cur = start = p1;
+            } else if (op === O.closePath) { if (cur && start) add(cur, start); cur = start; }
+          }
+        }
+      }
+      // 線を升目に分けて、数字の近くだけ調べる
+      const G = 40, grid = new Map();
+      segs.forEach(s => {
+        const x0 = Math.floor(Math.min(s.x1, s.x2) / G), x1 = Math.floor(Math.max(s.x1, s.x2) / G);
+        const y0 = Math.floor(Math.min(s.y1, s.y2) / G), y1 = Math.floor(Math.max(s.y1, s.y2) / G);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return;
+        for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx + ',' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(s); }
+      });
+      const near = (x, y, r) => {
+        const out = new Set();
+        for (let gx = Math.floor((x - r) / G); gx <= Math.floor((x + r) / G); gx++) for (let gy = Math.floor((y - r) / G); gy <= Math.floor((y + r) / G); gy++) (grid.get(gx + ',' + gy) || []).forEach(s => out.add(s));
+        return out;
+      };
+      const mmOf = pt => pt * 25.4 / 72;
+      for (const n of nums) {
+        const ux = Math.cos(n.ang), uy = Math.sin(n.ang);
+        // 数字のすぐ横を通る、数字と平行な線(寸法線)
+        let line = null, bd = 1e9;
+        for (const s of near(n.x, n.y, n.h * 3)) {
+          const sx = (s.x2 - s.x1) / s.L, sy = (s.y2 - s.y1) / s.L;
+          if (Math.abs(sx * uy - sy * ux) > 0.03) continue;
+          const px = n.x - s.x1, py = n.y - s.y1, t = (px * sx + py * sy) / s.L;
+          if (t < -0.05 || t > 1.05) continue;
+          const dist = Math.abs(px * sy - py * sx);
+          if (dist > n.h * 2.5 || dist < n.h * 0.1) continue;
+          if (dist < bd) { bd = dist; line = s; }
+        }
+        if (!line) continue;
+        // 寸法線の上の「区切り」= 同じ線上の線の端 と、寸法線を横切る線(端の印・補助線)
+        const sx = (line.x2 - line.x1) / line.L, sy = (line.y2 - line.y1) / line.L;
+        const ox = line.x1, oy = line.y1, along = (x, y) => (x - ox) * sx + (y - oy) * sy, off = (x, y) => (x - ox) * sy - (y - oy) * sx;
+        const c0 = along(n.x, n.y), reach = Math.max(line.L * 1.2, n.h * 20);
+        const marks = [];
+        for (const s of near(ox + sx * c0, oy + sy * c0, reach)) {
+          const a1 = along(s.x1, s.y1), a2 = along(s.x2, s.y2), o1 = off(s.x1, s.y1), o2 = off(s.x2, s.y2);
+          if (Math.abs(o1) < 0.6 && Math.abs(o2) < 0.6) { marks.push(a1, a2); continue; }   // 同じ線の上
+          if (o1 * o2 <= 0 || Math.min(Math.abs(o1), Math.abs(o2)) < 0.6) {                    // 横切る
+            const t = Math.abs(o1 - o2) < 1e-6 ? a1 : a1 + (a2 - a1) * (o1 / (o1 - o2));
+            if (Math.abs(a2 - a1) < s.L * 0.9) marks.push(t);   // 平行に近い線は除く
+          }
+        }
+        const left = Math.max(...marks.filter(a => a < c0 - n.h * 0.3), -1e9), right = Math.min(...marks.filter(a => a > c0 + n.h * 0.3), 1e9);
+        const cands = [];
+        if (left > -1e9 && right < 1e9) cands.push(n.v / mmOf(right - left));
+        cands.push(n.v / mmOf(line.L));
+        PDF_SCALES.forEach(S => { if (cands.some(r => Math.abs(r - S) / S < 0.02)) votes[S] = (votes[S] || 0) + 1; });
+      }
+    }
+  } catch (e) {}
+  let best = 0, bv = 0;
+  Object.keys(votes).forEach(S => { if (votes[S] > bv || (votes[S] === bv && +S === title)) { bv = votes[S]; best = +S; } });
+  const tv = votes[title] || 0;
+  if (title && tv >= 2) return { scale: title, by: 'both', votes: tv, nums: nums.length, paper };
+  if (bv >= 3 && bv >= nums.length * 0.25) return { scale: best, by: 'dims', votes: bv, nums: nums.length, title, paper };
+  if (title) return { scale: title, by: 'title', votes: tv, nums: nums.length, paper };
+  return null;
+}
+
+/* 押さなくても消えるお知らせ(4秒) */
+function notice(message) {
+  let el = document.getElementById('notice');
+  if (!el) { el = document.createElement('div'); el.id = 'notice'; document.body.appendChild(el); }
+  el.textContent = message; el.style.opacity = '1';
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => { el.style.opacity = '0'; }, 4000);
 }
 
 </script>
@@ -6898,7 +7096,7 @@ function openDb() {
   });
 }
 function stateData() {
-  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, hw: p.hw, hwSeq: p.hwSeq })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet };
+  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet };
 }
 function save() {
   clearTimeout(saveTimer);
@@ -6923,7 +7121,7 @@ async function restore() {
 async function applyState(data) {
   pages = data.pages;
   siteName = data.siteName || '';
-  hiroiSet = Object.assign({ H: 0, stud: 65, sides: 2, layers: 1, pitch: 0, bt: 12.5, bk: 'R', snap: true }, data.hiroiSet); hiroi = null; hwSel = null; hwDraft = null;
+  hiroiSet = Object.assign({ H: 0, stud: 65, sides: 2, layers: 1, pitch: 0, bt: 12.5, bk: 'R', snap: true, how: 'tap' }, data.hiroiSet); hiroi = null; hwSel = null; hwDraft = null;
   measures = data.measures || []; solid = data.solid || null;
   demos = data.demos || []; checks = data.checks || {};
   memos = data.memos || []; drops = data.drops || [];
@@ -7034,6 +7232,9 @@ async function openFile(file) {
         await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         const pg = await imagePage(c.toDataURL('image/jpeg', 0.9));
         pg.paper = one.width * 25.4 / 72 / pg.w;   // 用紙の1pxが何mmか
+        // 図面の縮尺を黙って読み取る(寸法の数字と寸法線、図面枠の「1:50」)。読めなければ拾うときに縮尺合わせ
+        const sc = await pdfScale(page).catch(() => null);
+        if (sc) { pg.mmpp = pg.paper * sc.scale; pg.scaleBy = sc.by; pg.scaleN = sc.scale; }
         added.push(pg);
       }
     } else {
@@ -7047,6 +7248,8 @@ async function openFile(file) {
       added.push(await imagePage(c.toDataURL('image/jpeg', 0.9)));
     }
     addPages(added);
+    const got = added.filter(p => p.scaleN), ns = [...new Set(got.map(p => p.scaleN))];
+    if (got.length) notice(`縮尺 ${ns.map(n => '1/' + +n.toFixed(1)).join('・')} を図面から読み取りました${got.length < added.length ? `(${added.length - got.length}ページは読めず、拾うときに縮尺合わせ)` : ''}`);
   } catch (e) {
     say('ファイルを開けませんでした。' + e.message);
     render();
