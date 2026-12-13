@@ -5432,7 +5432,7 @@ function layoutSheet(surface) {
   g.font = 'bold 30px sans-serif';
   g.fillText(`${frame ? '天井下地図' : (surface === 'floor' ? '床' : '天井') + '割付図'}　${siteName}`, 40, 55);
   g.font = '22px sans-serif';
-  g.fillText(frame ? lgsSummary().replace(/<[^>]+>/g, '') : layText(surface), 40, c.height - 35, 1600);
+  g.fillText(frame ? lgsSummary().replace(/<br>/g, '　／　').replace(/<[^>]+>/g, '') : layText(surface), 40, c.height - 35, 1600);
   return c;
 }
 function initLayout() {
@@ -5569,10 +5569,89 @@ function computeLgs() {
     hatches: ceilItems.filter(it => it.type === 'hatch' || it.type === 'hatch6').length
   };
 }
+function computeLgsAll() {
+  const g = computeLgs();
+  if (!g) return null;
+  g.openings = lgsOpenings(g);
+  const o = g.openings, sum = k => o.reduce((s, x) => s + x[k], 0);
+  const pieces = key => lgsPieces(o.flatMap(x => key === 'uke' ? [[0, (x.r1 - x.r0)], [0, (x.r1 - x.r0)]] : key === 'bar' ? [[0, x.barM * 500], [0, x.barM * 500]] : x.fixM ? [[0, x.fixM * 500], [0, x.fixM * 500]] : []));
+  g.open = { count: o.length, hatch: o.filter(x => x.hatch).length, adds: o.filter(x => x.add).length, ukeM: sum('ukeM'), barM: sum('barM'), fixM: sum('fixM'), clips: sum('clips'), nclips: sum('nclips'), bolts: sum('bolts'),
+    ukePcs: pieces('uke'), barPcs: pieces('bar'), fixPcs: pieces('fix') };
+  return g;
+}
+
+/* 天井の開口補強
+   根拠: 公共建築工事標準仕様書 14.4.4(5)
+     (ｱ) 照明器具・吹出口などの開口で野縁(野縁受)を切るときは同材で補強
+     (ｲ) 人が出入りする点検口は、野縁受と同材(C-38)の取付け用補強材で補強
+   形: 建築工事標準詳細図「天井開口補強」(八潮建材 天井下地カタログ p.14)
+     ・開口の両側に補強野縁受(C-38)を野縁と直角(クロス)に流す。開口から35mm離す
+     ・開口の野縁方向の両側に補強野縁(野縁と同材)。開口から28mm離す
+     ・点検口(吊り点検口)と600角以上の器具は、取付け用補強材=追加野縁受C-38を野縁と平行に開口の両側へ。
+       前後の野縁受に直角に渡し、能重製作所「新クロス金具」品番13000(C-38×C-38、ツマミボルトM5×15)で固定
+     ・補強野縁受・補強野縁と野縁の交点は野縁クリップ(SC/WC)
+     ・増し吊り: 点検口(人が乗る)は補強野縁受の両端。ほかは補強野縁受が900mmを超えるとき@900程度(詳細図「つりボルト位置@900程度」)
+     ・天カセ・換気扇などの機器本体は設備側で別に吊る(ここでは拾わない)
+     ・150mm以下の小さい器具(感知器・SP・ダウンライト等)は野縁をよけて付ける前提で補強しない */
+const CEIL_SELF_HUNG = ['ac4', 'ac2', 'fan'];
+function lgsOpenings(g) {
+  const b = bounds(), out = [];
+  const ac = g.barAxis, al = g.ukeAxis;                    // ac: 野縁を横切る向きの座標、al: 野縁に沿う向き
+  const singles = g.bars.filter(l => !l.double).map(l => l.u), all = g.bars.map(l => l.u);
+  ceilItems.forEach((it, i) => {
+    const t = CEIL[it.type];
+    if (!t) return;
+    const sx = it.turn ? t.h : t.w, sy = it.turn ? t.w : t.h;
+    const c = { x: b[0] + it.x, y: b[1] + it.y };
+    const half = { x: sx / 2, y: sy / 2 };
+    const a0 = c[ac] - half[ac], a1 = c[ac] + half[ac], l0 = c[al] - half[al], l1 = c[al] + half[al];
+    // 開口が切る野縁(開口の中を通り、その位置で天井がある)
+    const cut = g.bars.filter(l => l.u > a0 + 1 && l.u < a1 - 1 && l.spans.some(([p, q]) => p < l1 && q > l0));
+    const hatch = it.type === 'hatch' || it.type === 'hatch6';
+    if (!hatch && Math.max(sx, sy) <= 150) return;   // 小さい器具は野縁をよける
+    if (!cut.length && !hatch) return;
+    // 補強野縁受は、切らない両どなりの野縁まで届かせる
+    const left = Math.max(-Infinity, ...all.filter(u => u <= a0 - 28));
+    const right = Math.min(Infinity, ...all.filter(u => u >= a1 + 28));
+    const r0 = isFinite(left) ? left - 50 : a0 - 100, r1 = isFinite(right) ? right + 50 : a1 + 100;
+    const ukeAt = [l0 - 35, l1 + 35];                                     // 補強野縁受(C-38)の位置
+    const barAt = [a0 - 28, a1 + 28];                                     // 補強野縁の位置
+    const ukeLen = r1 - r0, barLen = (l1 + 35 + 60) - (l0 - 35 - 60);
+    const crossed = all.filter(u => u > r0 && u < r1).length;            // 補強野縁受が渡る野縁の本数(切った野縁も留める)
+    // 追加野縁受(取付け用補強材): 前後の野縁受をまたぐC-38
+    const add = hatch || Math.min(sx, sy) >= 600;
+    const ukeV = g.uke.map(l => l.v);
+    const before = Math.max(-Infinity, ...ukeV.filter(v => v < l0 - 35)), after = Math.min(Infinity, ...ukeV.filter(v => v > l1 + 35));
+    const s0 = isFinite(before) ? before - 100 : l0 - 35 - 150, s1 = isFinite(after) ? after + 100 : l1 + 35 + 150;
+    const addAt = [a0 - 60, a1 + 60];
+    const addCross = ukeV.filter(v => v > s0 && v < s1).length + 2;        // 野縁受+補強野縁受との交点(1本あたり)
+    const perLine = hatch ? 2 : ukeLen > 900 ? Math.ceil(ukeLen / 900) + 1 : 0;   // 補強野縁受1本あたりの増し吊り
+    // すぐそば(150mm以内)を吊ってある野縁受が通っていれば、その側は増し吊りしない(点検口は除く)
+    const hungNear = v => g.uke.some(l => Math.abs(l.v - v) < 150 && l.spans.some(([p, q]) => p <= r0 + 1 && q >= r1 - 1));
+    const lineBolts = ukeAt.map(v => hatch || !hungNear(v) ? perLine : 0);
+    const heavy = lineBolts.some(n => n > 0);
+    out.push({
+      i, type: it.type, name: t.name, c, a0, a1, l0, l1, r0, r1, ukeAt, barAt, cut: cut.length, hatch, heavy,
+      ukeM: ukeLen * 2 / 1000, barM: barLen * 2 / 1000, fixM: add ? (s1 - s0) * 2 / 1000 : 0, add, addAt, s0, s1,
+      clips: add ? addCross * 2 : 0, nclips: crossed * 2 + 4, bolts: lineBolts[0] + lineBolts[1], perLine, lineBolts, selfHung: CEIL_SELF_HUNG.includes(it.type)
+    });
+  });
+  return out;
+}
 
 // 数量の一覧。[短い名前, 項目, 仕様, 算出, 数量, 単位]
-function lgsList(g = computeLgs()) {
+function lgsList(g = computeLgsAll()) {
   if (!g) return [];
+  const o = g.open || { count: 0 };
+  const open = !o.count ? [] : [
+    ['開口補強', '天井開口補強', '標仕14.4.4(5) 野縁を切る器具・点検口', `器具${o.count}か所(うち点検口${o.hatch})`, o.count, 'か所'],
+    ['補強C38', '補強野縁受(C-38)', `${g.set.type}形 ${LGS_TYPES[g.set.type].uke} 野縁と直角に開口の両側`, `4m定尺 ${o.ukePcs}本`, o.ukeM, 'm'],
+    ['補強野縁', '補強野縁', `${g.set.type}形 ${LGS_TYPES[g.set.type].single} 開口の両側`, `4m定尺 ${o.barPcs}本`, o.barM, 'm'],
+    ...(o.fixM ? [['取付補強', '取付け用補強材(追加野縁受C-38)', `${LGS_TYPES[g.set.type].uke} 野縁受に直角に渡す`, `点検口・600角以上 ${o.adds}か所×2本・4m定尺 ${o.fixPcs}本`, o.fixM, 'm']] : []),
+    ...(o.clips ? [['クロス金具', '新クロス金具', '能重製作所 新クロス金具 品番13000(C-38×C-38) ツマミボルトM5×15 250個入', '追加C-38と野縁受・補強野縁受の交点', o.clips, '個']] : []),
+    ['野縁クリップ', '野縁クリップ(開口補強)', `${g.set.type}形 SC・WC`, '補強野縁受・補強野縁と野縁の交点', o.nclips, '個'],
+    ...(o.bolts ? [['増し吊り', '増し吊り(吊りボルト・ハンガー・インサート)', 'W3/8 補強野縁受に@900程度', '点検口は両端・900超の補強野縁受', o.bolts, '本']] : [])
+  ];
   const t = LGS_TYPES[g.set.type], len = v => Math.floor(v);
   const bar = q => `4m定尺 ${q.pieces}本`;
   return [
@@ -5588,37 +5667,43 @@ function lgsList(g = computeLgs()) {
     ['WJ', 'ダブル野縁ジョイント(WJ)', `${g.set.type}形`, '4mを超える継ぎ', g.doubleQty.joints, '個'],
     ['SJ', 'シングル野縁ジョイント(SJ)', `${g.set.type}形`, '4mを超える継ぎ', g.singleQty.joints, '個'],
     ['CJ', '野縁受ジョイント(CJ)', `${g.set.type}形`, '4mを超える継ぎ', g.ukeQty.joints, '個'],
-    ['回り縁', '回り縁', '図面に指定なし', '壁の周長', g.perimeter, 'm']
+    ['回り縁', '回り縁', '図面に指定なし', '壁の周長', g.perimeter, 'm'],
+    ...open
   ];
 }
 
 function lgsTakeoff(add) {
-  const g = computeLgs();
+  const g = computeLgsAll();
   if (!g) return;
-  lgsList(g).forEach(([, item, spec, calc, qty, unit]) => add('LGS・PB', `天井下地 ${item}`, spec, calc, qty, unit, '仮', item === '回り縁' ? '※要確認 品番・材質' : 'ロス別'));
+  lgsList(g).forEach(([key, item, spec, calc, qty, unit]) => add('LGS・PB', key === '開口補強' ? item : `天井下地 ${item}`, spec, calc, qty, unit, '仮',
+    item === '回り縁' ? '※要確認 品番・材質' : key === '開口補強' ? '器具の大きさは設備図で確認。天カセ等の機器本体の吊りは設備工事(別途)。150mm以下の器具は野縁をよけて補強なし' : key === 'クロス金具' ? '能重製作所の使用条件(落下防止)を確認・ロス別' : 'ロス別'));
   if (g.method === 'under') add('LGS・PB', '天井下地ボード(捨て張り)', '吉野石膏 タイガーボード t9.5', '天井面積', g.area, '㎡', '仮', 'ロス別');
-  add('LGS・PB', '天井開口補強(点検口)', '野縁受と同材で四周を補強', '天伏図の点検口の数', g.hatches, 'か所', '仮', '');
   if (g.set.depth >= 1500) add('LGS・PB', '天井ふところ補強(水平・斜め)', '標仕14.4.4: 水平1.8m・斜め3.6m程度', 'ふところ1.5m以上', g.area, '㎡', '要確認', '※要確認 補強の範囲');
 }
 
 // 画面に出す数。バーは4mの本数
-function lgsCounts(g = computeLgs()) {
-  const bars = { '野縁受': g.ukeQty, 'Mバー': g.singleQty, 'Wバー': g.doubleQty };
+function lgsCounts(g = computeLgsAll()) {
+  const o = g.open || {};
+  const bars = { '野縁受': g.ukeQty, 'Mバー': g.singleQty, 'Wバー': g.doubleQty,
+    '補強C38': { pieces: o.ukePcs, m: o.ukeM || 0 }, '補強野縁': { pieces: o.barPcs, m: o.barM || 0 }, '取付補強': { pieces: o.fixPcs, m: o.fixM || 0 } };
   return lgsList(g).map(([key, item, , , qty, unit]) => bars[key]
     ? { key, name: item, qty: bars[key].pieces, unit: '本', sub: `4m定尺・延べ${bars[key].m.toFixed(1)}m` }
     : key === '回り縁' ? { key, name: item, qty: lgsPieces(zSides(), MIKIRI_STOCK), unit: '本', sub: `定尺${MIKIRI_STOCK / 1000}m(仮)・${qty.toFixed(1)}m` }
     : { key, name: item, qty: unit === 'm' ? qty.toFixed(1) : qty, unit, sub: key === '吊ボルト' ? `ふところ${g.set.depth}` : '' });
 }
 
+const OPEN_KEYS = ['開口補強', '補強C38', '補強野縁', '取付補強', 'クロス金具', '野縁クリップ', '増し吊り'];
 function lgsSummary() {
-  const g = computeLgs();
+  const g = computeLgsAll();
   if (!g) return '';
   return `<b>軽鉄下地 ${g.set.type}形</b> ${g.method === 'under' ? '捨て張り' : '直張り'} 野縁@${Math.floor(g.pitch)}　` +
-    lgsCounts(g).map(c => `${c.key} <b>${c.qty}</b>${c.unit}`).join('　');
+    lgsCounts(g).filter(c => !OPEN_KEYS.includes(c.key)).map(c => `${c.key} <b>${c.qty}</b>${c.unit}`).join('　') + '<br>' +
+    (g.open.count ? '<b>開口補強</b>　' + lgsCounts(g).filter(c => OPEN_KEYS.includes(c.key)).map(c => `${c.key} <b>${c.qty}</b>${c.unit}`).join('　')
+      : '開口補強: なし(天伏の器具が野縁に当たると出ます。150mm以下の器具は野縁をよける前提)');
 }
 
 function paintLgs(c, px) {
-  const g = computeLgs();
+  const g = computeLgsAll();
   if (!g) return;
   const room = Geo.outline(model), b = bounds();
   const at = (axis, u, v) => axis === 'x' ? [u, v] : [v, u];
@@ -5639,6 +5724,36 @@ function paintLgs(c, px) {
       c.strokeStyle = '#0d47a1'; c.lineWidth = 1.2 * px; c.strokeRect(x0, y0, x1 - x0, y1 - y0);
     } else { c.strokeStyle = '#2a6fc4'; c.lineWidth = 0.9 * px; line(g.barAxis, l.u, a, e); }
   }));
+  // 天井開口補強: 開口(器具)を白抜き→補強野縁(青の太線)・補強野縁受C-38(オレンジの太線)・取付け用補強材・増し吊り
+  const P = (u, v) => g.barAxis === 'x' ? { x: u, y: v } : { x: v, y: u };   // u: 野縁を横切る向き、v: 野縁に沿う向き
+  const seg = (p, q) => { c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke(); };
+  g.openings.forEach(o => {
+    const p0 = P(o.a0, o.l0), p1 = P(o.a1, o.l1);
+    const x0 = Math.min(p0.x, p1.x), y0 = Math.min(p0.y, p1.y), w = Math.abs(p1.x - p0.x), h = Math.abs(p1.y - p0.y);
+    c.fillStyle = '#fff'; c.fillRect(x0, y0, w, h);
+    c.save(); c.strokeStyle = '#b0b0b0'; c.lineWidth = 0.7 * px; c.strokeRect(x0, y0, w, h);
+    seg({ x: x0, y: y0 }, { x: x0 + w, y: y0 + h }); seg({ x: x0 + w, y: y0 }, { x: x0, y: y0 + h }); c.restore();
+    c.save(); c.lineCap = 'butt';
+    c.strokeStyle = '#0d47a1'; c.lineWidth = Math.max(19, 2 * px);
+    o.barAt.forEach(u => seg(P(u, o.ukeAt[0] - 60), P(u, o.ukeAt[1] + 60)));
+    c.strokeStyle = '#e67e22'; c.lineWidth = Math.max(25, 2.5 * px);
+    o.ukeAt.forEach(v => seg(P(o.r0, v), P(o.r1, v)));
+    if (o.add) {
+      c.strokeStyle = '#b4540a'; c.lineWidth = Math.max(25, 2.5 * px); c.setLineDash([10 * px, 4 * px]);
+      o.addAt.forEach(u => seg(P(u, o.s0), P(u, o.s1))); c.setLineDash([]);
+      c.fillStyle = '#b4540a';
+      const vs = g.uke.map(l => l.v).filter(v => v > o.s0 && v < o.s1).concat(o.ukeAt), r = Math.max(30, 3 * px);
+      o.addAt.forEach(u => vs.forEach(v => { const q = P(u, v); c.fillRect(q.x - r, q.y - r, 2 * r, 2 * r); }));
+    }
+    // 増し吊りは二重丸(既存の吊りボルトは赤の点)
+    o.ukeAt.forEach((v, j) => Array.from({ length: o.lineBolts[j] }, (_, k) => o.r0 + 60 + (o.r1 - o.r0 - 120) * k / (o.lineBolts[j] - 1)).forEach(u => {
+      const q = P(u, v), r = Math.max(45, 4.5 * px);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y, r, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#e67e22'; c.lineWidth = Math.max(12, 1.4 * px); c.stroke();
+      c.fillStyle = '#e67e22'; c.beginPath(); c.arc(q.x, q.y, r * 0.45, 0, Math.PI * 2); c.fill();
+    }));
+    c.restore();
+  });
   // 吊りボルト
   c.fillStyle = '#c62828';
   g.bolts.forEach(p => { c.beginPath(); c.arc(p.x, p.y, Math.max(28, 3 * px), 0, Math.PI * 2); c.fill(); });
@@ -5822,7 +5937,7 @@ function zCeiling() {
   out.push(zCard('回り縁・見切り', lgsPieces(sides, MIKIRI_STOCK), '本', `定尺${MIKIRI_STOCK / 1000}m(仮)・${perimeter.toFixed(1)}m`));
   out.push(zCard('角の数', corner.inner + corner.outer, 'か所', `入隅${corner.inner}・出隅${corner.outer}`));
   const hatch = ceilItems.filter(it => it.type === 'hatch' || it.type === 'hatch6').length;
-  if (hatch) out.push(zCard('点検口', hatch, 'か所', '開口補強も同じ数'));
+  if (hatch) out.push(zCard('点検口', hatch, 'か所', frame ? '開口補強は「下地」に入っています' : '開口補強も同じ数'));
   return out;
 }
 
