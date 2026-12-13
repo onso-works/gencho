@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>現調ノート</title>
 <meta name="claude:search" content="現地調査で使う手書きノートの試作です。手描きの部屋の形を清書して寸法を入れ、展開図と面積を出し、PDFや写真にペンで書き込めます。">
 <style>
@@ -215,6 +217,44 @@ header button:disabled{opacity:.38;border-style:dashed}
 #countpop h4{margin:12px 0 6px;font-size:14px;text-align:left;border-left:4px solid #0f766e;padding-left:8px}
 #countpop .tabs{display:flex;gap:6px;justify-content:center}
 #countpop .tabs button.on{background:#0f766e;border-color:#0f766e;color:#fff}
+/* 2026-12-14 全画面・帯は1段(ChatGPT・Geminiの共通意見) */
+html,body{height:100dvh}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+header{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+header::-webkit-scrollbar,.bar::-webkit-scrollbar{display:none}
+header>*{flex:none}
+.bar.show{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:stretch}
+.bar>.grp{flex:none}
+.bar.show{padding-right:24px}
+.bar.show::after{content:'\203A';position:sticky;right:-24px;flex:none;width:30px;margin-left:-30px;margin-right:-24px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:26px;font-weight:bold;color:#17365d99;background:linear-gradient(90deg,#f4f7fa00,#f4f7fa 60%);pointer-events:none}
+.bar.show.fits::after{display:none}
+.grp>div{flex-wrap:nowrap}
+.bar>:not(.grp):not([hidden]){align-self:center}
+@media (max-width:1240px){header{gap:4px;padding-left:8px;padding-right:8px}header button[data-mode]{padding:7px 9px}.headright button{padding:7px 9px}header .lbl{display:none}}
+@media (max-width:1000px){header b{font-size:0}header b::before{margin-right:0}header button[data-mode]{padding:6px 7px;font-size:13px}.headright{gap:4px}.headright button{padding:6px 8px;font-size:12px}}
+#focusbtn{font-weight:bold}
+body.focus header,body.focus .bar{display:none!important}
+#focuspill{display:none;position:fixed;z-index:40;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));gap:6px;padding:5px;border-radius:24px;background:#17365de6;box-shadow:0 4px 14px #0003}
+body.focus #focuspill{display:flex}
+body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
+#focuspill button{border-radius:18px;border-color:#ffffffa6;background:#ffffff26;color:#fff;font-weight:bold;font-size:13px;padding:7px 14px}
+#fitfab{position:absolute;right:14px;bottom:14px;z-index:4;width:56px;height:56px;border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:20px;color:#17365d;background:#fffffff2;border-color:#c5ced9;box-shadow:0 3px 10px #17365d33}
+#fitfab small{font-size:10px;font-weight:bold;margin-top:2px}
+#penstyle{display:flex;align-items:center;gap:6px}
+#penstyle i{display:inline-block;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 3px #c5ced9}
+#penpop,#pdfpop{position:fixed;z-index:45;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #c5ced9;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px #0003}
+#penpop .color{width:34px;height:34px}
+#pdfpop{flex-direction:column;align-items:stretch;gap:6px}
+#pdfpop button{text-align:left;padding:10px 14px}
+#penpop[hidden],#pdfpop[hidden],#fitfab[hidden],.popmenu[hidden]{display:none!important}
+.popmenu{position:fixed;z-index:45;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #c5ced9;border-radius:12px;padding:10px;box-shadow:0 8px 24px #0003;min-width:220px}
+.popmenu>*{text-align:left;padding:11px 14px;font-size:14px}
+.popbtn{font-weight:bold;color:#17365d}
+#focussave{background:#fff!important;color:#17365d!important;border-color:#fff!important}
+#focussave .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px;vertical-align:middle;background:#9aa5b1}
+#focussave .dot.ok{background:#22a85a}#focussave .dot.err{background:#e53935}#focussave .dot.wait{background:#ff9800}#focussave .dot.send{background:#2f86d6}
+#focuspill button:disabled{opacity:.45}
+#backbtn,#nextbtn{min-width:40px;font-size:15px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -238,7 +278,7 @@ header button:disabled{opacity:.38;border-style:dashed}
   <button data-mode="ceil">天井伏図</button>
   <button data-mode="lay">割付図</button>
   <button data-mode="sheet">清書図面</button>
-  <span class="headright"><button id="backbtn">↶ 戻る</button><button id="nextbtn">進む ↷</button><button id="checkbtn">調査項目</button><button id="qtybtn">積算</button><button id="savebtn">保存</button><button id="pdfall" class="main">PDF出力</button></span>
+  <span class="headright"><button id="backbtn">↶<span class="lbl"> 戻る</span></button><button id="nextbtn"><span class="lbl">進む </span>↷</button><button id="checkbtn">調査項目</button><button id="qtybtn">積算</button><button id="savebtn">保存</button><button id="pdfall" class="main">PDF出力</button></span>
 </header>
 
 <div class="bar show" id="bar-note">
@@ -6019,58 +6059,61 @@ const zairyoList = tab => tab === '天井' ? zCeiling() : tab === '壁' ? zWall(
 </script>
 <script>
 // 上のボタンを、用途ごとのまとまりに並べる
+// 2026-12-14 本人「フルスクリーンに・配列と使いやすさをチャピジェミに確認」→ 2人の共通意見で並べ替え:
+//  ・帯は1段(折り返さず横にずらす)  ・よく使うものを左  ・「全消去」など消す系は右端にそろえる
+//  ・「1つ戻る」は上の紺の帯の「戻る」と同じなので帯から外す  ・「全体表示」は図面の右下の丸ボタンに1つ
+//  ・PDFは右上の「PDF出力」1つ(全部/図面だけ/野帳だけを選ぶ)  ・ペンの色と太さは1つのボタンにまとめる
 const menuButton = attr => MENUS.find(m => m.attr === attr).open;
 const labelOf = id => $(id).closest('label');
-// 「1つ戻る」は画面ごとに1つずつ(元のボタンを写して使う)
-const undoButton = () => { const src = $('[data-undo1]'); const b = src.isConnected && !src.dataset.used ? src : src.cloneNode(true); b.dataset.used = '1'; return b; };
 
 const TOOLBARS = {
   '#bar-note': () => [
-    ['読込', [$('#open').closest('label'), $('#dbxopen'), $('#blank'), $('#sk3d')]],
-    ['筆記具', [...$$('[data-tool]'), ...$$('.color'), $('#width')]],
-    ['ページ', [$('#prev'), $('#pageno'), $('#next'), $('#delpage')]],
+    ['筆記具', [...$$('[data-tool]'), penStyleButton()]],
+    ['ページ', [$('#prev'), $('#pageno'), $('#next'), $('#blank')]],
+    ['読込', [popMenu('開く', [$('#open').closest('label'), $('#dbxopen'), $('#sk3d')])]],
     ['拾い出し', [$('#hscale'), $('#hlgs'), $('#hcount')]],
-    ['操作', [undoButton(), $('#noteclear')]],
-    ['出力', [$('#export')]]
+    ['操作', [$('#delpage'), $('#noteclear')]]
   ],
   '#bar-plan': () => [
-    ['現況調査', [menuButton('fp'), $('#oabtn'), $('#measurebtn'), $('#pinbtn'), $('#memoplan')]],
-    ['天井高', [labelOf('#chplan')]],
+    ['現況調査', [$('#measurebtn'), menuButton('fp'), popMenu('その他', [$('#oabtn'), $('#pinbtn'), $('#memoplan')])]],
     ['撤去', [menuButton('wd'), $('#ranbox-wd')]],
     ['新設', [menuButton('wn'), labelOf('#partthick'), $('#ranbox-wn')]],
     ['部材配置', [menuButton('fit'), $('#pillarbtn'), menuButton('furn')]],
-    ['操作', [undoButton(), $('#redraw')]],
-    ['図面', [$('#fit'), $('#planpage')]]
+    ['天井高', [labelOf('#chplan')]],
+    ['図面', [$('#planpage')]],
+    ['操作', [$('#redraw')]]
   ],
   '#bar-elev': () => [
     ['作図方法', [$('#bar-elev .seg')]],
-    ['現況調査', [menuButton('fe'), $('#basebtn'), $('#memoelev')]],
     ['部材配置', [menuButton('dev'), labelOf('#ch')]],
-    ['操作', [undoButton(), $('#elevclear')]],
-    ['図面', [$('#elevfit'), $('#elevpage')]]
+    ['現況調査', [menuButton('fe'), $('#basebtn'), $('#memoelev')]],
+    ['図面', [$('#elevpage')]],
+    ['操作', [$('#elevclear')]]
   ],
   '#bar-ceil': () => [
-    ['現況調査', [menuButton('fc'), $('#memoceil')]],
-    ['梁・段差', [$('#beambtn'), $('#lowbtn'), $('#smokebtn')]],
-    ['天井高', [labelOf('#chceil')]],
     ['部材配置', [menuButton('ceil'), labelOf('#ceilgrid')]],
-    ['図面', [$('#ceilfit'), $('#ceilpage')]]
+    ['梁・段差', [$('#beambtn'), $('#lowbtn'), $('#smokebtn')]],
+    ['現況調査', [menuButton('fc'), $('#memoceil')]],
+    ['天井高', [labelOf('#chceil')]],
+    ['図面', [$('#ceilpage')]]
   ],
   '#bar-sheet': () => [
     ['図面選択', [$('#sheetprev'), $('#sheetpick'), $('#sheetnext')]],
     ['縮尺', [labelOf('#sheetscale'), $('#scaleprev')]],
     ['表題欄', [labelOf('#sheettitle')]],
-    ['出力', [$('#sheetpdf'), $('#sheetnote'), $('#sheetfit')]]
+    ['図面', [$('#sheetnote')]]
   ],
   '#bar-lay': () => [
     ['部位', [$('#bar-lay .seg')]],
-    ['仕様', [labelOf('#laymat'), labelOf('#laybond')]],
-    ['割付調整', [labelOf('#layfrom'), $('#layrot'), $('#bar-lay .nudge')]],
-    ['軽鉄下地(天井)', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
     ['数量', [$('#laycount')]],
-    ['図面', [$('#layfit'), $('#laypage'), $('#layclear')]]
+    ['仕様', [labelOf('#laymat'), labelOf('#laybond')]],
+    ['割付調整', [popMenu('基準・向き', [labelOf('#layfrom'), $('#layrot')]), $('#bar-lay .nudge')]],
+    ['軽鉄下地(天井)', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
+    ['図面', [$('#laypage'), $('#layclear')]]
   ]
 };
+// 帯から外したボタン(機能は残す。ほかの場所から押す)
+const BAR_HIDDEN = ['#fit', '#elevfit', '#ceilfit', '#layfit', '#sheetfit', '#sheetpdf', '#export'];
 
 function arrangeBars() {
   for (const [bar, groups] of Object.entries(TOOLBARS)) {
@@ -6087,6 +6130,128 @@ function arrangeBars() {
     $$(`${bar} > .sep`).forEach(s => s.remove());
     $(bar).prepend(...list);
   }
+  const relabel = (id, text) => { const l = labelOf(id); if (!l) return; [...l.childNodes].forEach(n => { if (n.nodeType === 3) n.textContent = ''; }); if (text) l.prepend(text); };
+  ['#chplan', '#chceil', '#ch'].forEach(id => relabel(id, 'CH'));
+  ['#laymat', '#laybond'].forEach(id => relabel(id, ''));
+  // 「1つ戻る」(上の「戻る」と同じ)と、外したボタンは帯から隠す
+  $$('.bar [data-undo1]').forEach(b => { if (!b.closest('.grp')) b.hidden = true; });
+  BAR_HIDDEN.forEach(id => { const b = $(id); if (b) b.hidden = true; });
+  // 帯が画面に収まらないときだけ、右端に「›」(横にずらせる印)
+  const fits = () => $$('.bar.show').forEach(b => {
+    b.querySelectorAll(':scope>.grp').forEach(g => { g.hidden = ![...g.lastChild.children].some(c => !c.hidden && getComputedStyle(c).display !== 'none'); });
+    b.classList.toggle('fits', b.scrollWidth <= b.clientWidth + 2 || b.scrollLeft + b.clientWidth >= b.scrollWidth - 4);
+  });
+  $$('.bar').forEach(b => b.addEventListener('scroll', fits, { passive: true }));
+  window.addEventListener('resize', fits); setInterval(fits, 700); fits();
+  setupFocus();
+  setupFitFab();
+  setupPdfChoice();
+}
+
+/* ---------- いくつかのボタンを1つにまとめる(押すと下に並ぶ) ---------- */
+function popMenu(title, items) {
+  const btn = document.createElement('button');
+  btn.className = 'popbtn'; btn.textContent = title + ' ▾';
+  const pop = document.createElement('div');
+  pop.className = 'popmenu'; pop.hidden = true;
+  pop.append(...items.filter(Boolean));
+  document.body.append(pop);
+  btn.onclick = e => {
+    e.stopPropagation();
+    pop.hidden = !pop.hidden;
+    const r = btn.getBoundingClientRect();
+    pop.style.left = Math.min(r.left, innerWidth - 240) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
+  };
+  pop.addEventListener('click', e => { if (e.target.closest('button,label.file')) setTimeout(() => { pop.hidden = true; }, 0); });
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) pop.hidden = true; });
+  return btn;
+}
+
+/* ---------- ペンの色と太さを1つのボタンに ---------- */
+function penStyleButton() {
+  const btn = document.createElement('button');
+  btn.id = 'penstyle';
+  const pop = document.createElement('div');
+  pop.id = 'penpop'; pop.hidden = true;
+  pop.append(...$$('#bar-note .color'), $('#width'));
+  document.body.append(pop);
+  const show = () => {
+    const c = $('#bar-note .color.on') || $('#bar-note .color') || $('#penpop .color.on');
+    const w = $('#width');
+    btn.innerHTML = `<i style="background:${(c && c.dataset.color) || '#111'}"></i>${w.options[w.selectedIndex].text}`;
+  };
+  btn.onclick = e => {
+    e.stopPropagation();
+    pop.hidden = !pop.hidden;
+    const r = btn.getBoundingClientRect();
+    pop.style.left = Math.min(r.left, innerWidth - 260) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
+  };
+  pop.addEventListener('click', e => { if (e.target.classList.contains('color')) setTimeout(() => { show(); pop.hidden = true; }, 0); });
+  $('#width').addEventListener('change', () => { show(); pop.hidden = true; });
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) pop.hidden = true; });
+  setTimeout(show, 0);
+  return btn;
+}
+
+/* ---------- 全画面(帯をたたむ) ---------- */
+function setupFocus() {
+  const hb = document.createElement('button');
+  hb.id = 'focusbtn'; hb.innerHTML = '⛶<span class="lbl"> 全画面</span>'; hb.title = '上の帯をたたんで図面を広く';
+  $('.headright').append(hb);
+  const pill = document.createElement('div');
+  pill.id = 'focuspill';
+  pill.innerHTML = '<button id="focusback">↶ 元に戻す</button><button id="focussave">保存<i class="dot"></i></button><button id="focusout">全画面を解除</button>';
+  document.body.append(pill);
+  const set = on => {
+    document.body.classList.toggle('focus', on);
+    try { localStorage.setItem('gencho-focus', on ? '1' : ''); } catch {}
+    // ブラウザで開いているときは画面いっぱい(ホーム画面のアプリは元から全画面)
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    try { if (on && !fs && req && !navigator.standalone) req.call(document.documentElement).catch?.(() => {}); if (!on && fs && exit) exit.call(document).catch?.(() => {}); } catch {}
+    resize(); requestAnimationFrame(resize); setTimeout(resize, 400);
+  };
+  hb.onclick = () => set(true);
+  $('#focusout').onclick = () => set(false);
+  $('#focusback').onclick = () => $('#backbtn').click();
+  $('#focussave').onclick = () => $('#savebtn').click();
+  setInterval(() => { const d = $('#bkdot'), f = $('#focussave .dot'); if (d && f) f.className = 'dot ' + d.className; $('#focusback').disabled = $('#backbtn').disabled; }, 700);
+  let on = false; try { on = localStorage.getItem('gencho-focus') === '1'; } catch {}
+  if (on) set(true);
+}
+
+/* ---------- 全体表示は図面の右下の丸ボタン1つ ---------- */
+function setupFitFab() {
+  const fab = document.createElement('button');
+  fab.id = 'fitfab'; fab.innerHTML = '⤢<small>全体</small>'; fab.title = '全体表示';
+  $('#stage').append(fab);
+  const MAP = { plan: '#fit', elev: '#elevfit', ceil: '#ceilfit', lay: '#layfit', sheet: '#sheetfit' };
+  fab.onclick = () => { const id = MAP[mode]; if (id) $(id).click(); };
+  const sync = () => { fab.hidden = !MAP[mode]; };
+  document.addEventListener('click', e => { if (e.target.closest('header [data-mode]')) setTimeout(sync, 0); });
+  setInterval(sync, 800); sync();
+}
+
+/* ---------- PDFは右上の1つで、中身を選ぶ ---------- */
+function setupPdfChoice() {
+  const main = $('#pdfall'), all = main.onclick;
+  const pop = document.createElement('div');
+  pop.id = 'pdfpop'; pop.hidden = true;
+  pop.innerHTML = '<button data-pdf="all" class="main">全部(図面A3+数量+調査項目+野帳)</button><button data-pdf="sheet">清書図面だけ(A3)</button><button data-pdf="note">野帳のページだけ</button>';
+  document.body.append(pop);
+  main.onclick = e => {
+    e.stopPropagation();
+    pop.hidden = !pop.hidden;
+    const r = main.getBoundingClientRect();
+    pop.style.right = Math.max(8, innerWidth - r.right) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
+  };
+  pop.onclick = e => {
+    const k = e.target.dataset.pdf; if (!k) return;
+    pop.hidden = true;
+    if (k === 'all') all(); else if (k === 'sheet') $('#sheetpdf').click(); else $('#export').click();
+  };
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== main) pop.hidden = true; });
 }
 
 </script>
@@ -8584,6 +8749,7 @@ window.addEventListener('keydown', e => {
 });
 initMenus();
 arrangeBars();
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($('#stage'));
 
 restore().catch(() => {}).then(resize).then(initBackup);
 
