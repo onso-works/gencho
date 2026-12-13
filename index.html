@@ -41,6 +41,7 @@ header{padding-top:calc(6px + env(safe-area-inset-top))}
 .scalebadge{padding:4px 10px;border-radius:14px;background:#e2e8f0;color:#14213d;font-weight:600}
 .scalebadge.auto{background:#0f766e;color:#fff}
 .scalebadge.none{background:#fde68a;color:#7f6000}
+.hwtot{flex-basis:100%;background:#eef4ff;border-radius:8px;padding:6px 10px}
 #notice{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#0f766e;color:#fff;padding:10px 18px;border-radius:22px;font-size:15px;font-weight:600;box-shadow:0 4px 16px #0003;z-index:50;pointer-events:none;transition:opacity .4s;max-width:90%;text-align:center}
 [hidden]{display:none!important}
 .menu-open{border-color:#1769c2;color:#1769c2;font-weight:bold}
@@ -6623,16 +6624,18 @@ function paintHiroi(g, p) {
         }
       }
       // ペン先の横に 長さ と スタッドの本数
-      const label = `L=${fmt(L)}  │  ${n}本`;
+      const face = L * (hiroiSet.H || ch) / 1e6 * (hiroiSet.sides || 2) * (hiroiSet.layers || 1);   // ボードの面積
+      const lines = [`L=${fmt(L)}`, `スタッド${n}本 │ PB約${Math.ceil(face / BOARD_M2 - 1e-9)}枚`];
       g.font = `bold ${17 * s}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
-      const bw = g.measureText(label).width + 16 * s, bh = 28 * s;
-      const v = views.note, sx = b.x * v.s + v.tx, sy = b.y * v.s + v.ty;   // ペン先の画面の位置
+      const bw = Math.max(...lines.map(x => g.measureText(x).width)) + 16 * s, bh = 48 * s;
       let bx = b.x + 20 * s, by = b.y - 30 * s - bh;
-      if (sx + (20 + bw / s) > cv.clientWidth - 8) bx = b.x - 20 * s - bw;   // 右端なら左へ
-      if (sy - 30 - bh / s < 8) by = b.y + 30 * s;                             // 上端なら下へ
+      const v = views.note;
+      if (bx + bw > p.w || bx * v.s + v.tx + bw * v.s > cv.clientWidth - 8) bx = b.x - 20 * s - bw;   // 右端なら左へ
+      bx = Math.max(0, Math.min(bx, p.w - bw));
+      if (by < 0 || by * v.s + v.ty < 8) by = b.y + 30 * s;                                           // 上端なら下へ
       g.fillStyle = 'rgba(255,255,255,.97)'; g.fillRect(bx, by, bw, bh);
       g.strokeStyle = '#D95D00'; g.lineWidth = 2 * s; g.strokeRect(bx, by, bw, bh);
-      g.fillStyle = '#14213d'; g.fillText(label, bx + 8 * s, by + bh / 2);
+      g.fillStyle = '#14213d'; lines.forEach((x, i) => g.fillText(x, bx + 8 * s, by + 13 * s + i * 22 * s));
     }
     g.restore();
   }
@@ -6758,6 +6761,13 @@ function scaleText(p) {
   if (p.scaleBy && p.scaleN) return `縮尺 1/${+p.scaleN.toFixed(1)}(図面から読取)`;
   return `縮尺 設定済み${n ? `(約1/${n})` : ''}`;
 }
+function hwTotal(p) {
+  const list = p.hw || [];
+  if (!list.length) return '';
+  const t = { studs: 0, runner: 0, pb: 0 };
+  list.forEach(w => { const c = hwCount(p, w); t.studs += c.studs; t.runner += c.runner; t.pb += c.pb; });
+  return `<span class="hwres hwtot">このページの合計(壁${list.length}本): スタッド <b>${t.studs}</b>本・ランナー <b>${t.runner.toFixed(1)}</b>m・PB <b>${t.pb.toFixed(1)}</b>㎡(3×6で約<b>${Math.ceil(t.pb / BOARD_M2 - 1e-9)}</b>枚)</span>`;
+}
 function showHiroiPanel() {
   const panel = $('#panel'), p = pages[cur];
   if (!hiroi) { panel.classList.remove('show'); return resize(); }
@@ -6800,7 +6810,7 @@ function showHiroiPanel() {
       <label>H <input id="hwdh" type="number" inputmode="numeric" value="${w.dh}" style="width:70px"></label>
       <button class="main" id="hwok">決定</button>
       <span class="hwres">スタッド <b>${c.studs}</b>本・ランナー <b>${c.runner.toFixed(1)}</b>m・PB <b>${c.pb.toFixed(1)}</b>㎡(約${c.sheets}枚)${c.doors ? `・開口補強 <b>${c.doors}</b>か所` : ''}</span>
-      <button id="hwdel">削除</button><button id="hwclose">閉じる</button>`;
+      <button id="hwdel">削除</button><button id="hwclose">閉じる</button>${hwTotal(p)}`;
     panel.classList.add('show');
     $('#hwok').onclick = () => {
       const s = readSelects(), len = +$('#hwlen').value, doors = Math.max(0, Math.round(+$('#hwdoors').value || 0));
@@ -6824,7 +6834,7 @@ function showHiroiPanel() {
     ${hiroiSelects(s)}
     <label><input id="hwsnap" type="checkbox"${hiroiSet.snap === false ? '' : ' checked'}> 水平・垂直に補正</label>
     <span class="scalebadge${p.scaleBy ? ' auto' : p.mmpp ? '' : ' none'}">${scaleText(p)}</span><button id="hwscale">縮尺合わせ</button>
-    <button id="hwcount">数量表</button><button class="main" id="hwend">完了</button>`;
+    <button id="hwcount">数量表</button><button class="main" id="hwend">完了</button>${hwTotal(p)}`;
   panel.classList.add('show');
   panel.querySelectorAll('select, input').forEach(el => el.onchange = () => {
     const v = readSelects();
