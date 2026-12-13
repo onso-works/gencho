@@ -251,6 +251,27 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #penpop .color{width:34px;height:34px}
 #pdfpop{flex-direction:column;align-items:stretch;gap:6px}
 #pdfpop button{text-align:left;padding:10px 14px}
+.toolbtn small{font-size:9px;margin-left:1px;opacity:.7}
+#bar-note .toolbtn{padding-left:9px;padding-right:7px}
+.toolpop{position:fixed;z-index:46;background:#fff;border:1px solid #c5ced9;border-radius:14px;padding:10px 12px 12px;box-shadow:0 10px 28px #0003;max-height:70vh;overflow-y:auto}
+.toolpop[hidden]{display:none!important}
+.tsec{font-size:11px;font-weight:bold;color:#5a6b80;margin:6px 2px 6px;letter-spacing:.05em}
+.tgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tgrid.two{grid-template-columns:1fr 1fr}.tgrid.three{grid-template-columns:repeat(3,1fr)}
+.stamppop .tgrid{grid-template-columns:repeat(6,1fr)}
+.stamppop .tchoice{padding:5px 2px}
+.tchoice{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;font-size:11.5px;line-height:1.2;border-radius:10px;min-height:44px;justify-content:center}
+.tchoice.on{background:#e6f0fb!important;color:#17365d!important;border-color:#1769c2;box-shadow:0 0 0 2px #1769c2}
+.tcheck{display:flex;align-items:center;gap:6px;font-size:13px;margin:10px 2px 0}
+.tcheck input{width:20px;height:20px}
+.ttip{font-size:11.5px;color:#5a6b80;margin:10px 2px 0;line-height:1.5}
+#dashsel{min-width:70px}
+.toolbtn{display:inline-flex;align-items:center;gap:4px}
+#dimpanel{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:47;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #c5ced9;border-radius:14px;padding:12px 16px;box-shadow:0 10px 28px #0003;font-size:14px}
+#dimpanel[hidden]{display:none!important}
+#dimpanel label{display:flex;align-items:center;gap:6px}
+#dimpanel input{width:96px;font-size:17px;padding:6px 8px}
+#dimdel{color:#c62828}
 #penpop[hidden],#pdfpop[hidden],#fitfab[hidden],.popmenu[hidden]{display:none!important}
 .popmenu{position:fixed;z-index:45;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #c5ced9;border-radius:12px;padding:10px;box-shadow:0 8px 24px #0003;min-width:220px}
 .popmenu>*{text-align:left;padding:11px 14px;font-size:14px}
@@ -289,7 +310,7 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 <div class="bar show" id="bar-note">
   <label class="file">図面・写真を読込<input type="file" id="open" accept="application/pdf,image/*" hidden></label>
   <button id="dbxopen">Dropboxから開く</button>
-  <button id="blank">方眼紙を追加</button>
+  <button id="blank" title="方眼紙のページを追加">＋方眼紙</button>
   <button id="sk3d">3Dスケッチ</button>
   <span class="sep"></span>
   <button data-tool="pen" class="on">ペン</button>
@@ -306,7 +327,7 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
   <button id="prev">◀</button><span id="pageno">1 / 1</span><button id="next">▶</button>
   <button id="delpage">ページ削除</button>
   <button id="export" class="main">PDF出力</button>
-  <button id="hscale">縮尺合わせ</button><button id="hlgs">LGS・PB</button><button id="hcount">数量表</button>
+  <button id="hscale" title="縮尺合わせ">縮尺</button><button id="hlgs">LGS・PB</button><button id="hcount">数量表</button>
 </div>
 
 <div class="bar" id="bar-plan">
@@ -6063,6 +6084,699 @@ const zairyoList = tab => tab === '天井' ? zCeiling() : tab === '壁' ? zWall(
 
 </script>
 <script>
+// 野帳の筆記具(2026-12-14 本人「ペンにカーソル(▾)を付けて蛍光ペン・点線、直線・曲線、円・三角を選べる、
+//  線の接合・長押しでくっついたまま引っ張れる、消しゴムのストローク、スタンプ(⚠・補修など建築系)、図面の90°回転」)
+//  GoodNotes の図形のように「選んで画面をなぞると引っ張って出る」、広げる間は寸法(縮尺合わせ済みのページはmm)が出る
+let penDash = 'solid';          // 線の種類: solid 実線 / dash 破線 / dot 点線
+let shapeKind = 'rect';         // 図形の種類
+let keepDim = true;             // 寸法を図に残す
+let eraseMode = 'stroke';       // stroke 1本まるごと / part なぞった所だけ
+let eraseSize = 16;             // 消しゴムの大きさ(画面のpx)
+let stampId = 'warn';
+let hoverAt = null, eraseAt2 = null, snapMark = null;
+let grabTimer = null, grabArmed = null;
+
+const SHAPES = [
+  ['line', '直線'], ['arrow', '矢印'], ['curve', '曲線'], ['carrow', '曲線矢印'], ['dim', '寸法線'],
+  ['rect', '四角'], ['round', '角丸'], ['ellipse', '円'], ['tri', '三角'], ['diamond', 'ひし形']
+];
+const LINE_LIKE = { line: 1, arrow: 1, curve: 1, carrow: 1, dim: 1 };
+const shapeName = k => (SHAPES.find(s => s[0] === k) || [0, '図形'])[1];
+
+/* ---------- スタンプ ---------- */
+const STAMP_CATS = [
+  ['注意', [['warn', '注意', 'tri', '!', '#f9c000'], ['danger', '危険', 'tri', '!', '#d32f2f'], ['elec', '感電注意', 'tri', '⚡', '#f9c000'],
+    ['head', '頭上注意', 'tri', '!', '#f9c000'], ['foot', '足元注意', 'tri', '!', '#f9c000'], ['nogo', '立入禁止', 'ban', '', '#d32f2f']]],
+  ['工事', [['demo', '撤去', 'tag', '', '#d32f2f'], ['new', '新設', 'tag', '', '#1565c0'], ['repair', '補修', 'tag', '', '#ef6c00'],
+    ['swap', '交換', 'tag', '', '#7b1fa2'], ['move', '移設', 'tag', '', '#00838f'], ['paint', '塗装', 'tag', '', '#2e7d32'],
+    ['cure', '養生', 'tag', '', '#546e7a'], ['clean', '清掃', 'tag', '', '#0277bd'], ['restore', '復旧', 'tag', '', '#6d4c41'],
+    ['keep', '既存のまま', 'tag', '', '#546e7a'], ['other', '別途', 'tag', '', '#455a64'], ['owner', '支給品', 'tag', '', '#455a64']]],
+  ['確認', [['ask', '要確認', 'box', '', '#d32f2f'], ['checked', '確認済', 'box', '', '#2e7d32'], ['measured', '採寸済', 'box', '', '#2e7d32'],
+    ['photo', '写真', 'cam', '', '#1565c0'], ['ok', 'OK', 'ring', '○', '#2e7d32'], ['ng', 'NG', 'ring', '×', '#d32f2f'],
+    ['q', '不明', 'ring', '?', '#1565c0'], ['done', '済', 'seal', '済', '#d32f2f']]],
+  ['劣化・損傷', [['crack', 'ひび割れ', 'dmg', '', '#ef6c00'], ['leak', '漏水', 'dmg', '', '#0277bd'], ['stain', '汚れ', 'dmg', '', '#6d4c41'],
+    ['scratch', '傷', 'dmg', '', '#ef6c00'], ['dent', '凹み', 'dmg', '', '#ef6c00'], ['peel', '剥がれ', 'dmg', '', '#ef6c00'],
+    ['rust', '錆', 'dmg', '', '#8d4004'], ['mold', 'カビ', 'dmg', '', '#2e7d32']]],
+  ['設備・記号', [['north', '方位', 'sym', 'north', '#111'], ['hatch', '点検口', 'sym', 'hatch', '#111'], ['light', '照明', 'sym', 'light', '#111'],
+    ['dl', 'ダウンライト', 'sym', 'dl', '#111'], ['outlet', 'コンセント', 'sym', 'outlet', '#111'], ['switch', 'スイッチ', 'sym', 'switch', '#111'],
+    ['smoke', '煙感知器', 'sym', 'smoke', '#d32f2f'], ['heat', '熱感知器', 'sym', 'heat', '#d32f2f'], ['sp', 'スプリンクラー', 'sym', 'sp', '#d32f2f'],
+    ['emg', '非常照明', 'sym', 'emg', '#111'], ['exit', '誘導灯', 'sym', 'exit', '#2e7d32'], ['fan', '換気扇', 'sym', 'fan', '#111'],
+    ['ext', '消火器', 'sym', 'ext', '#d32f2f'], ['col', '柱', 'sym', 'col', '#111'], ['step', '段差', 'sym', 'step', '#111']]]
+];
+const STAMPS = {};
+STAMP_CATS.forEach(([cat, list]) => list.forEach(([id, name, kind, glyph, color]) => { STAMPS[id] = { id, name, kind, glyph, color, cat }; }));
+
+// 大きさ S(高さ)のときの幅
+function stampW(st, S) {
+  if (st.kind === 'tag' || st.kind === 'box' || st.kind === 'dmg') return S * (0.5 + st.name.length * 0.42);
+  if (st.kind === 'tri') return S * Math.max(1.1, st.name.length * 0.36);
+  return S;
+}
+function drawStampAt(g, st, x, y, S) {
+  g.save(); g.translate(x, y);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const font = (h, b = true) => `${b ? 'bold ' : ''}${h}px "Hiragino Sans","Meiryo",sans-serif`;
+  const rr = (w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -h / 2, w, h, r) : g.rect(-w / 2, -h / 2, w, h); };
+  const c = st.color, W = stampW(st, S);
+  if (st.kind === 'tag') {
+    rr(W, S * 0.62, S * 0.14); g.fillStyle = c; g.fill();
+    g.fillStyle = '#fff'; g.font = font(S * 0.36); g.fillText(st.name, 0, S * 0.02);
+  } else if (st.kind === 'box' || st.kind === 'dmg') {
+    rr(W, S * 0.62, st.kind === 'dmg' ? S * 0.31 : S * 0.08); g.fillStyle = '#fff'; g.fill();
+    g.lineWidth = S * 0.07; g.strokeStyle = c; g.stroke();
+    g.fillStyle = c; g.font = font(S * 0.34); g.fillText(st.name, 0, S * 0.02);
+  } else if (st.kind === 'tri') {
+    const h = S * 0.54, w = h * 1.15, top = -S * 0.5;
+    g.beginPath(); g.moveTo(0, top); g.lineTo(w / 2, top + h); g.lineTo(-w / 2, top + h); g.closePath();
+    g.fillStyle = c; g.fill(); g.lineJoin = 'round'; g.lineWidth = S * 0.05; g.strokeStyle = '#111'; g.stroke();
+    g.fillStyle = '#111'; g.font = font(S * 0.36); g.fillText(st.glyph, 0, top + h * 0.62);
+    g.font = font(S * 0.26); g.fillStyle = c === '#f9c000' ? '#111' : c; g.fillText(st.name, 0, top + h + S * 0.25);
+  } else if (st.kind === 'ban') {
+    const r = S * 0.3;
+    g.lineWidth = S * 0.08; g.strokeStyle = c; g.fillStyle = '#fff';
+    g.beginPath(); g.arc(0, -S * 0.15, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-r * 0.7, -S * 0.15 - r * 0.7); g.lineTo(r * 0.7, -S * 0.15 + r * 0.7); g.stroke();
+    g.fillStyle = c; g.font = font(S * 0.24); g.fillText(st.name, 0, S * 0.36);
+  } else if (st.kind === 'ring' || st.kind === 'seal') {
+    g.beginPath(); g.arc(0, 0, S * 0.42, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+    g.lineWidth = S * 0.07; g.strokeStyle = c; g.stroke();
+    if (st.kind === 'seal') { g.beginPath(); g.arc(0, 0, S * 0.33, 0, Math.PI * 2); g.lineWidth = S * 0.03; g.stroke(); }
+    g.fillStyle = c; g.font = font(S * (st.glyph.length > 1 ? 0.3 : 0.5)); g.fillText(st.glyph, 0, S * 0.03);
+  } else if (st.kind === 'cam') {
+    rr(S * 0.8, S * 0.56, S * 0.1); g.fillStyle = c; g.fill();
+    g.fillRect(-S * 0.16, -S * 0.36, S * 0.32, S * 0.1);
+    g.beginPath(); g.arc(0, S * 0.02, S * 0.17, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+    g.beginPath(); g.arc(0, S * 0.02, S * 0.1, 0, Math.PI * 2); g.fillStyle = c; g.fill();
+  } else drawSymbol(g, st, S);
+  g.restore();
+}
+// 設備・記号(図面の記号に寄せる)
+function drawSymbol(g, st, S) {
+  const c = st.color, r = S * 0.38;
+  g.strokeStyle = c; g.fillStyle = c; g.lineWidth = Math.max(1, S * 0.06);
+  const circle = (rad = r, fill = false) => { g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); if (fill) g.fill(); else { g.fillStyle = '#fff'; g.fill(); g.fillStyle = c; g.stroke(); } };
+  const text = (t, h) => { g.font = `bold ${h}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, S * 0.02); };
+  switch (st.glyph) {
+    case 'north':
+      circle();
+      g.beginPath(); g.moveTo(0, -r * 0.9); g.lineTo(r * 0.45, r * 0.6); g.lineTo(0, r * 0.3); g.lineTo(-r * 0.45, r * 0.6); g.closePath(); g.fill();
+      g.font = `bold ${S * 0.26}px sans-serif`; g.textAlign = 'center'; g.fillText('N', 0, -r - S * 0.12); break;
+    case 'hatch':
+      g.fillStyle = '#fff'; g.fillRect(-r, -r, 2 * r, 2 * r); g.strokeRect(-r, -r, 2 * r, 2 * r);
+      g.strokeRect(-r * 0.6, -r * 0.6, 1.2 * r, 1.2 * r); g.fillStyle = c; break;
+    case 'light': circle(); g.beginPath(); g.moveTo(-r * 0.7, -r * 0.7); g.lineTo(r * 0.7, r * 0.7); g.moveTo(r * 0.7, -r * 0.7); g.lineTo(-r * 0.7, r * 0.7); g.stroke(); break;
+    case 'dl': circle(); text('DL', S * 0.28); break;
+    case 'outlet': circle(r * 0.75); g.beginPath(); g.moveTo(-r * 0.25, -r * 0.4); g.lineTo(-r * 0.25, r * 0.4); g.moveTo(r * 0.25, -r * 0.4); g.lineTo(r * 0.25, r * 0.4); g.stroke(); break;
+    case 'switch': circle(r * 0.4, true); break;
+    case 'smoke': circle(); text('S', S * 0.4); break;
+    case 'heat': circle(); g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.stroke(); g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.fill(); break;
+    case 'sp': circle(); g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.moveTo(0, 0); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); circle(r * 0.18, true); break;
+    case 'emg': g.fillStyle = '#fff'; g.fillRect(-r, -r, 2 * r, 2 * r); g.strokeRect(-r, -r, 2 * r, 2 * r); g.fillStyle = c; circle(r * 0.5, true); break;
+    case 'exit':
+      g.fillStyle = '#fff'; g.fillRect(-r * 1.3, -r * 0.6, 2.6 * r, 1.2 * r); g.strokeRect(-r * 1.3, -r * 0.6, 2.6 * r, 1.2 * r); g.fillStyle = c;
+      g.beginPath(); g.moveTo(-r * 0.9, 0); g.lineTo(r * 0.5, 0); g.stroke();
+      g.beginPath(); g.moveTo(r * 0.95, 0); g.lineTo(r * 0.4, -r * 0.35); g.lineTo(r * 0.4, r * 0.35); g.closePath(); g.fill(); break;
+    case 'fan': circle(); g.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; g.moveTo(0, 0); g.quadraticCurveTo(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + 0.9) * r * 0.8, Math.sin(a + 0.9) * r * 0.8); } g.stroke(); break;
+    case 'ext': g.fillStyle = '#fff'; g.fillRect(-r * 0.7, -r, 1.4 * r, 2 * r); g.strokeRect(-r * 0.7, -r, 1.4 * r, 2 * r); g.fillStyle = c; text('消', S * 0.34); break;
+    case 'col':
+      g.fillStyle = '#fff'; g.fillRect(-r, -r, 2 * r, 2 * r); g.strokeRect(-r, -r, 2 * r, 2 * r);
+      g.save(); g.beginPath(); g.rect(-r, -r, 2 * r, 2 * r); g.clip(); g.lineWidth = Math.max(1, S * 0.03); g.beginPath();
+      for (let d = -2 * r; d < 2 * r; d += r * 0.35) { g.moveTo(-r + d, r); g.lineTo(r + d, -r); } g.stroke(); g.restore(); break;
+    case 'step':
+      g.beginPath(); g.moveTo(-r * 0.7, -r * 0.5); g.lineTo(r * 0.7, -r * 0.5); g.lineTo(0, r * 0.5); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.stroke();
+      g.fillStyle = c; g.font = `bold ${S * 0.2}px sans-serif`; g.textAlign = 'center'; g.fillText('段差', 0, r + S * 0.12); break;
+  }
+}
+
+/* ---------- 図形の形 ---------- */
+function box(s) { return { x0: Math.min(s.a.x, s.b.x), y0: Math.min(s.a.y, s.b.y), x1: Math.max(s.a.x, s.b.x), y1: Math.max(s.a.y, s.b.y) }; }
+function quadAt(a, c, b, t) { const u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }; }
+// 当たり判定・部分消しに使う折れ線
+function shapePts(s) {
+  if (s.tool === 'stamp') {
+    const st = STAMPS[s.id] || STAMPS.warn, w = stampW(st, s.size) / 2, h = s.size / 2;
+    return [{ x: s.x - w, y: s.y - h }, { x: s.x + w, y: s.y - h }, { x: s.x + w, y: s.y + h }, { x: s.x - w, y: s.y + h }, { x: s.x - w, y: s.y - h }];
+  }
+  const { x0, y0, x1, y1 } = box(s), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  switch (s.kind) {
+    case 'curve': case 'carrow': return Array.from({ length: 25 }, (_, i) => quadAt(s.a, s.c || s.a, s.b, i / 24));
+    case 'rect': case 'round': return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0, y: y0 }];
+    case 'ellipse': return Array.from({ length: 49 }, (_, i) => ({ x: cx + (x1 - x0) / 2 * Math.cos(i / 48 * Math.PI * 2), y: cy + (y1 - y0) / 2 * Math.sin(i / 48 * Math.PI * 2) }));
+    case 'tri': return [{ x: cx, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: cx, y: y0 }];
+    case 'diamond': return [{ x: cx, y: y0 }, { x: x1, y: cy }, { x: cx, y: y1 }, { x: x0, y: cy }, { x: cx, y: y0 }];
+    default: return [s.a, s.b];
+  }
+}
+const fmtMm = v => Math.round(v).toLocaleString('ja-JP');
+function dimText(s, p) {
+  if (s.mm) {
+    if (s.mm.L) return fmtMm(s.mm.L);
+    if (s.mm.D) return 'φ' + fmtMm(s.mm.D);
+    if (s.mm.W || s.mm.H) return `W${s.mm.W ? fmtMm(s.mm.W) : '—'}×H${s.mm.H ? fmtMm(s.mm.H) : '—'}`;
+  }
+  if (!p || !p.mmpp) return '';
+  const m = p.mmpp;
+  if (LINE_LIKE[s.kind]) {
+    if (s.kind === 'curve' || s.kind === 'carrow') { let L = 0; const q = shapePts(s); for (let i = 1; i < q.length; i++) L += Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y); return '約' + fmtMm(L * m); }
+    return fmtMm(Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) * m);
+  }
+  const { x0, y0, x1, y1 } = box(s), W = (x1 - x0) * m, H = (y1 - y0) * m;
+  if (s.kind === 'ellipse' && Math.abs(W - H) < Math.max(W, H) * 0.02) return 'φ' + fmtMm(W);
+  return `W${fmtMm(W)}×H${fmtMm(H)}`;
+}
+function setDash(g, dash, w) {
+  g.setLineDash(dash === 'dash' ? [w * 4, w * 2.5] : dash === 'dot' ? [0.1, w * 2.2] : []);
+}
+function arrowHead(g, tip, from, w) {
+  const L = w * 4 + 8, a = Math.atan2(tip.y - from.y, tip.x - from.x);
+  g.save(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(tip.x, tip.y);
+  g.lineTo(tip.x - L * Math.cos(a - 0.45), tip.y - L * Math.sin(a - 0.45));
+  g.lineTo(tip.x - L * Math.cos(a + 0.45), tip.y - L * Math.sin(a + 0.45)); g.closePath();
+  g.fillStyle = g.strokeStyle; g.fill(); g.restore();
+}
+function paintNoteObj(g, s, p) {
+  if (s.tool === 'stamp') { drawStampAt(g, STAMPS[s.id] || STAMPS.warn, s.x, s.y, s.size); return; }
+  const k = p ? Math.max(p.w, p.h) / 2000 : 1;
+  g.save();
+  g.strokeStyle = s.color; g.lineWidth = s.width; g.lineCap = 'round'; g.lineJoin = 'round';
+  setDash(g, s.dash, s.width);
+  const { x0, y0, x1, y1 } = box(s);
+  g.beginPath();
+  if (s.kind === 'curve' || s.kind === 'carrow') { g.moveTo(s.a.x, s.a.y); g.quadraticCurveTo((s.c || s.a).x, (s.c || s.a).y, s.b.x, s.b.y); }
+  else if (s.kind === 'round' && g.roundRect) g.roundRect(x0, y0, x1 - x0, y1 - y0, Math.min(x1 - x0, y1 - y0) * 0.18);
+  else if (s.kind === 'ellipse') g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 || 0.1, (y1 - y0) / 2 || 0.1, 0, 0, Math.PI * 2);
+  else shapePts(s).forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y));
+  g.stroke();
+  if (s.kind === 'arrow') arrowHead(g, s.b, s.a, s.width);
+  if (s.kind === 'carrow') arrowHead(g, s.b, quadAt(s.a, s.c || s.a, s.b, 0.9), s.width);
+  if (s.kind === 'dim') {   // 寸法線: 両端に斜めの印と補助の短い線
+    g.setLineDash([]);
+    const a = Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x), t = 7 * k + s.width * 2;
+    [s.a, s.b].forEach(q => {
+      g.beginPath(); g.moveTo(q.x - t * Math.cos(a + Math.PI / 4), q.y - t * Math.sin(a + Math.PI / 4)); g.lineTo(q.x + t * Math.cos(a + Math.PI / 4), q.y + t * Math.sin(a + Math.PI / 4));
+      g.moveTo(q.x - t * 1.4 * Math.sin(a), q.y + t * 1.4 * Math.cos(a)); g.lineTo(q.x + t * 1.4 * Math.sin(a), q.y - t * 1.4 * Math.cos(a)); g.stroke();
+    });
+  }
+  // 寸法の文字(縮尺合わせ済みのページだけ)
+  const txt = (s.dim || s.kind === 'dim') ? dimText(s, p) : '';
+  if (txt) {
+    const fs = 13 * k + s.width;
+    g.setLineDash([]);
+    g.font = `bold ${fs}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    let x, y, ang = 0;
+    if (LINE_LIKE[s.kind]) {
+      const m = (s.kind === 'curve' || s.kind === 'carrow') ? quadAt(s.a, s.c || s.a, s.b, 0.5) : { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+      ang = Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x);
+      if (ang > Math.PI / 2 + 0.01) ang -= Math.PI; if (ang < -Math.PI / 2 - 0.01) ang += Math.PI;
+      x = m.x + Math.sin(ang) * (s.width + 3 * k); y = m.y - Math.cos(ang) * (s.width + 3 * k);
+    } else { x = (x0 + x1) / 2; y = y0 - s.width - 3 * k; }
+    g.translate(x, y); g.rotate(ang);
+    g.lineWidth = 4 * k; g.strokeStyle = '#fff'; g.strokeText(txt, 0, 0);
+    g.fillStyle = s.color; g.fillText(txt, 0, 0);
+  }
+  g.restore();
+}
+
+/* ---------- 吸い付き(線の端どうしをつなぐ) ---------- */
+function snapTargets(page, skip) {
+  const out = [];
+  page.strokes.forEach(s => {
+    if (s === skip) return;
+    if (s.tool === 'shape') {
+      if (LINE_LIKE[s.kind]) out.push(s.a, s.b);
+      else shapePts(s).slice(0, -1).forEach(q => out.push(q));
+    } else if (s.tool !== 'stamp' && s.pts && s.pts.length > 1) out.push(s.pts[0], s.pts[s.pts.length - 1]);
+  });
+  return out;
+}
+function snapPt(q, skip, from) {
+  const page = pages[cur], r = 14 / views.note.s;
+  let best = null, bd = r;
+  snapTargets(page, skip).forEach(t => { const d = Math.hypot(t.x - q.x, t.y - q.y); if (d < bd) { bd = d; best = t; } });
+  snapMark = best;
+  if (best) return { x: best.x, y: best.y };
+  if (from) {   // 水平・垂直に近ければそろえる
+    const ang = Math.abs(Math.atan2(q.y - from.y, q.x - from.x) * 180 / Math.PI);
+    if (ang < 4 || ang > 176) return { x: q.x, y: from.y };
+    if (Math.abs(ang - 90) < 4) return { x: from.x, y: q.y };
+    if (Math.abs(ang - 45) < 3 || Math.abs(ang - 135) < 3) {
+      const dx = q.x - from.x, dy = q.y - from.y, m = (Math.abs(dx) + Math.abs(dy)) / 2;
+      return { x: from.x + Math.sign(dx) * m, y: from.y + Math.sign(dy) * m };
+    }
+  }
+  return { x: q.x, y: q.y };
+}
+
+/* ---------- 長押しでつかむ(端・角・スタンプ) ---------- */
+function handlesOf(s) {
+  if (s.tool === 'stamp') { const st = STAMPS[s.id] || STAMPS.warn; return [{ k: 'move', x: s.x, y: s.y }, { k: 'size', x: s.x + stampW(st, s.size) / 2, y: s.y + s.size / 2 }]; }
+  if (s.tool !== 'shape') return [];
+  if (LINE_LIKE[s.kind]) {
+    const m = (s.kind === 'curve' || s.kind === 'carrow') ? quadAt(s.a, s.c || s.a, s.b, 0.5) : { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+    return [{ k: 'a', ...s.a }, { k: 'b', ...s.b }, { k: s.kind === 'curve' || s.kind === 'carrow' ? 'bend' : 'move', ...m }];
+  }
+  const { x0, y0, x1, y1 } = box(s);
+  return [{ k: 'tl', x: x0, y: y0 }, { k: 'tr', x: x1, y: y0 }, { k: 'bl', x: x0, y: y1 }, { k: 'br', x: x1, y: y1 }, { k: 'move', x: (x0 + x1) / 2, y: (y0 + y1) / 2 }];
+}
+function pickHandle(q) {
+  const page = pages[cur], r = 18 / views.note.s;
+  let best = null, bd = r;
+  page.strokes.forEach((s, i) => handlesOf(s).forEach(h => {
+    const d = Math.hypot(h.x - q.x, h.y - q.y) * (h.k === 'move' || h.k === 'bend' ? 1.3 : 1);
+    if (d < bd) { bd = d; best = { i, k: h.k, x: h.x, y: h.y }; }
+  }));
+  return best;
+}
+function grabArm(h, p) {
+  clearTimeout(grabTimer);
+  grabArmed = { h, p };
+  grabTimer = setTimeout(() => {
+    if (!grabArmed || pointers.size !== 1) return;
+    const page = pages[cur];
+    drawing = null; clearTimeout(holdTimer);
+    const before = page.strokes;
+    page.strokes = JSON.parse(JSON.stringify(page.strokes));
+    const h0 = grabArmed.h, s0 = page.strokes[h0.i];
+    // 同じ点にくっついている他の線の端も一緒に動かす
+    const linked = [];
+    if (h0.k !== 'move' && h0.k !== 'bend' && h0.k !== 'size') page.strokes.forEach((s, i) => {
+      if (i === h0.i || s.tool !== 'shape' || !LINE_LIKE[s.kind]) return;
+      ['a', 'b'].forEach(k => { if (Math.hypot(s[k].x - h0.x, s[k].y - h0.y) < 1.5 / views.note.s + 0.5) linked.push({ i, k }); });
+    });
+    gesture = { grab: true, h: h0, linked, before, start: { x: h0.x, y: h0.y }, orig: JSON.parse(JSON.stringify(s0)) };
+    grabArmed = null;
+    $('#hint').textContent = linked.length ? `つかみました(つながった線 ${linked.length}本も一緒に動きます)` : 'つかみました。そのまま動かしてください';
+    render();
+  }, 600);
+}
+function grabCancel() { clearTimeout(grabTimer); grabArmed = null; }
+function grabMoveCheck(p) { if (grabArmed && Math.hypot(p.x - grabArmed.p.x, p.y - grabArmed.p.y) > 6) grabCancel(); }
+function grabMove(q) {
+  const page = pages[cur], G = gesture, s = page.strokes[G.h.i], o = G.orig;
+  const dx = q.x - G.start.x, dy = q.y - G.start.y;
+  const sh = (pt) => ({ x: pt.x + dx, y: pt.y + dy });
+  if (s.tool === 'stamp') {
+    if (G.h.k === 'move') { s.x = o.x + dx; s.y = o.y + dy; }
+    else { const st = STAMPS[s.id] || STAMPS.warn; s.size = Math.max(12 / views.note.s, o.size + (dx / (stampW(st, 1) / 2) + dy * 2) / 2); }
+  } else if (LINE_LIKE[s.kind]) {
+    if (G.h.k === 'move') { s.a = sh(o.a); s.b = sh(o.b); }
+    else if (G.h.k === 'bend') { s.c = { x: o.c.x + dx * 2, y: o.c.y + dy * 2 }; }
+    else {
+      const other = G.h.k === 'a' ? s.b : s.a;
+      const np = snapPt({ x: o[G.h.k].x + dx, y: o[G.h.k].y + dy }, s, other);
+      const d2 = { x: np.x - o[G.h.k].x, y: np.y - o[G.h.k].y };
+      if (o.c) s.c = { x: o.c.x + d2.x / 2, y: o.c.y + d2.y / 2 };
+      s[G.h.k] = np;
+      G.linked.forEach(l => { page.strokes[l.i][l.k] = { x: np.x, y: np.y }; });
+    }
+  } else {
+    const b = box(o);
+    if (G.h.k === 'move') { s.a = sh(o.a); s.b = sh(o.b); }
+    else {
+      const nx = G.h.k[1] === 'l' ? { x0: b.x0 + dx, x1: b.x1 } : { x0: b.x0, x1: b.x1 + dx };
+      const ny = G.h.k[0] === 't' ? { y0: b.y0 + dy, y1: b.y1 } : { y0: b.y0, y1: b.y1 + dy };
+      s.a = { x: nx.x0, y: ny.y0 }; s.b = { x: nx.x1, y: ny.y1 };
+    }
+  }
+  if (s.tool === 'shape' || s.tool === 'stamp') s.pts = shapePts(s);
+  G.linked.forEach(l => { const t = page.strokes[l.i]; t.pts = shapePts(t); });
+  G.moved = true;
+}
+function grabEnd() {
+  const page = pages[cur], G = gesture;
+  gesture = null; snapMark = null;
+  if (G.moved) { noteMark(page, G.before); save(); } else page.strokes = G.before;
+  $('#hint').textContent = '';
+  const s = page.strokes[G.h.i];
+  if (s && s.tool === 'shape') showDimPanel(G.h.i);
+  render();
+}
+// つかんだ図形の寸法を、測った値で入れる
+function showDimPanel(i) {
+  let el = $('#dimpanel');
+  if (!el) { el = document.createElement('div'); el.id = 'dimpanel'; document.body.append(el); document.addEventListener('pointerdown', e => { if (!el.hidden && !el.contains(e.target)) el.hidden = true; }); }
+  const page = pages[cur], s = page.strokes[i];
+  const line = LINE_LIKE[s.kind], circle = s.kind === 'ellipse' && (() => { const b = box(s); return Math.abs((b.x1 - b.x0) - (b.y1 - b.y0)) < 1; })();
+  const m = page.mmpp, b = box(s);
+  const cur0 = line ? { L: s.mm && s.mm.L || (m ? Math.round(Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) * m) : '') }
+    : circle ? { D: s.mm && s.mm.D || (m ? Math.round((b.x1 - b.x0) * m) : '') }
+    : { W: s.mm && s.mm.W || (m ? Math.round((b.x1 - b.x0) * m) : ''), H: s.mm && s.mm.H || (m ? Math.round((b.y1 - b.y0) * m) : '') };
+  const fields = Object.keys(cur0).map(k => `<label>${{ L: '長さ', D: '直径', W: '幅 W', H: '高さ H' }[k]}<input type="number" inputmode="numeric" data-k="${k}" value="${cur0[k]}">mm</label>`).join('');
+  el.innerHTML = `<b>${shapeName(s.kind)}の寸法(実測)</b>${fields}<button id="dimok" class="main">入れる</button><button id="dimdel">この図形を消す</button>`;
+  el.hidden = false;
+  el.querySelector('input').focus();
+  $('#dimok').onclick = () => {
+    const v = {}; el.querySelectorAll('input').forEach(x => { if (+x.value > 0) v[x.dataset.k] = +x.value; });
+    noteMark(page);
+    page.strokes = page.strokes.map((t, j) => j === i ? JSON.parse(JSON.stringify(t)) : t);
+    const t = page.strokes[i];
+    t.mm = v; t.dim = true;
+    if (m) {   // 縮尺が分かっていれば、形も測った寸法に合わせる
+      if (line && v.L) { const L = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) || 1, k = v.L / m / L; const nb = { x: t.a.x + (t.b.x - t.a.x) * k, y: t.a.y + (t.b.y - t.a.y) * k }; if (t.c) t.c = { x: t.a.x + (t.c.x - t.a.x) * k, y: t.a.y + (t.c.y - t.a.y) * k }; t.b = nb; }
+      else if (!line) {
+        const W = (v.D || v.W) ? (v.D || v.W) / m : null, H = (v.D || v.H) ? (v.D || v.H) / m : null;
+        if (W) t.b.x = t.a.x + Math.sign(t.b.x - t.a.x || 1) * W;
+        if (H) t.b.y = t.a.y + Math.sign(t.b.y - t.a.y || 1) * H;
+      }
+    }
+    t.pts = shapePts(t);
+    el.hidden = true; save(); render();
+  };
+  $('#dimdel').onclick = () => { noteMark(page); page.strokes = page.strokes.filter((_, j) => j !== i); el.hidden = true; save(); render(); };
+}
+
+/* ---------- 押した時・動かした時・離した時(app.js から呼ぶ) ---------- */
+function noteToolDown(p, q) {
+  grabCancel(); snapMark = null;
+  if (tool !== 'erase') { const h = pickHandle(q); if (h) grabArm(h, p); }
+  if (tool === 'erase') {
+    drawing = null; eraseAt2 = q;
+    gesture = { erase: true, before: pages[cur].strokes };
+    noteErase(q);
+    return true;
+  }
+  if (tool === 'stamp') { gesture = { stampTap: p, q }; return true; }
+  if (tool === 'shape') {
+    const a = LINE_LIKE[shapeKind] ? snapPt(q) : { x: q.x, y: q.y };
+    drawing = { tool: 'shape', kind: shapeKind, color, width: +$('#width').value / Math.min(1, views.note.s), dash: penDash, dim: keepDim, a, b: { ...a }, trail: [q] };
+    return true;
+  }
+  return false;
+}
+function shapeMove(d, q) {
+  if (LINE_LIKE[d.kind]) {
+    d.b = (d.kind === 'curve' || d.kind === 'carrow') ? snapPt(q) : snapPt(q, null, d.a);
+    d.trail.push(q);
+    if (d.kind === 'curve' || d.kind === 'carrow') d.c = curveCtrl(d);
+  } else d.b = { x: q.x, y: q.y };
+  hoverAt = null;
+}
+// なぞった跡のまん中を通る曲線にする
+function curveCtrl(d) {
+  const t = d.trail; if (t.length < 3) return { x: (d.a.x + d.b.x) / 2, y: (d.a.y + d.b.y) / 2 };
+  let L = 0; const acc = [0];
+  for (let i = 1; i < t.length; i++) { L += Math.hypot(t[i].x - t[i - 1].x, t[i].y - t[i - 1].y); acc.push(L); }
+  const i = acc.findIndex(v => v >= L / 2), m = t[Math.max(0, i)];
+  return { x: 2 * m.x - (d.a.x + d.b.x) / 2, y: 2 * m.y - (d.a.y + d.b.y) / 2 };
+}
+// 離した時: 小さすぎる図形は捨てる。円は正円に近ければ正円に
+function shapeFinish(d) {
+  delete d.trail; snapMark = null;
+  const { x0, y0, x1, y1 } = box(d), s = views.note.s;
+  if (Math.max(x1 - x0, y1 - y0) * s < 8) return false;
+  if (d.kind === 'ellipse') {
+    const w = x1 - x0, h = y1 - y0;
+    if (Math.abs(w - h) < Math.max(w, h) * 0.12) { const m = Math.max(w, h); d.b = { x: d.a.x + Math.sign(d.b.x - d.a.x || 1) * m, y: d.a.y + Math.sign(d.b.y - d.a.y || 1) * m }; }
+  }
+  if (d.kind === 'curve' || d.kind === 'carrow') d.c = d.c || { x: (d.a.x + d.b.x) / 2, y: (d.a.y + d.b.y) / 2 };
+  d.pts = shapePts(d);
+  return true;
+}
+function stampTapEnd(G, p) {
+  if (Math.hypot(p.x - G.stampTap.x, p.y - G.stampTap.y) > 10) return render();
+  const page = pages[cur];
+  noteMark(page);
+  const s = { tool: 'stamp', id: stampId, x: G.q.x, y: G.q.y, size: 46 / views.note.s };
+  const rec = JSON.parse(localStorage.getItem('gencho-stamps') || '[]').filter(x => x !== stampId);
+  localStorage.setItem('gencho-stamps', JSON.stringify([stampId, ...rec].slice(0, 6)));
+  s.pts = shapePts(s);
+  page.strokes = [...page.strokes, s];
+  save(); render();
+}
+
+/* ---------- 消しゴム ---------- */
+function densify(pts, step) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1];
+    out.push(a);
+    if (!b) break;
+    const n = Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / step);
+    for (let j = 1; j < n; j++) out.push({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n });
+  }
+  return out;
+}
+function strokeHit(s, q, r) {
+  const pts = s.pts || shapePts(s);
+  if (s.tool === 'stamp') { const [a, , c] = pts; return q.x > a.x - r && q.x < c.x + r && q.y > a.y - r && q.y < c.y + r; }
+  return pts.some((a, i) => {
+    const b = pts[i + 1] || a, dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l)) : 0;
+    return Math.hypot(a.x + dx * t - q.x, a.y + dy * t - q.y) < r + (s.width || 0) / 2;
+  });
+}
+function noteErase(q) {
+  const page = pages[cur], r = eraseSize / views.note.s;
+  eraseAt2 = q;
+  const out = [];
+  let changed = false;
+  page.strokes.forEach(s => {
+    if (!strokeHit(s, q, r)) { out.push(s); return; }
+    changed = true;
+    if (eraseMode === 'stroke' || s.tool === 'stamp') return;
+    // なぞった所だけ消す: 円の外の部分を新しい線として残す
+    const dense = densify(s.pts || shapePts(s), Math.max(0.5, r / 3));
+    let run = [];
+    const flush = () => { if (run.length > 1) out.push({ tool: s.tool === 'marker' ? 'marker' : 'pen', color: s.color, width: s.width, dash: s.dash, pts: run }); run = []; };
+    dense.forEach(pt => { if (Math.hypot(pt.x - q.x, pt.y - q.y) < r) flush(); else run.push(pt); });
+    flush();
+  });
+  if (changed) { page.strokes = out; gesture.changed = true; }
+}
+
+/* ---------- 画面に重ねる印(消しゴムの円・ペン先・吸い付き・つかみ) ---------- */
+function paintNoteOverlay(g) {
+  const s = views.note.s, px = 1 / s;
+  g.save();
+  const at = (gesture && gesture.erase) ? eraseAt2 : hoverAt;
+  if (at && tool === 'erase') {
+    g.beginPath(); g.arc(at.x, at.y, eraseSize * px, 0, Math.PI * 2);
+    g.fillStyle = '#ffffff88'; g.fill(); g.lineWidth = 1.5 * px; g.strokeStyle = '#17365d'; g.stroke();
+  } else if (hoverAt && tool === 'stamp') {
+    g.globalAlpha = 0.5; drawStampAt(g, STAMPS[stampId], hoverAt.x, hoverAt.y, 46 * px); g.globalAlpha = 1;
+  } else if (hoverAt && !drawing) {
+    g.beginPath(); g.arc(hoverAt.x, hoverAt.y, Math.max(3 * px, +$('#width').value / 2), 0, Math.PI * 2);
+    g.fillStyle = color; g.globalAlpha = tool === 'marker' ? 0.4 : 0.8; g.fill(); g.globalAlpha = 1;
+    g.lineWidth = px; g.strokeStyle = '#fff'; g.stroke();
+  }
+  if (snapMark) { g.beginPath(); g.arc(snapMark.x, snapMark.y, 9 * px, 0, Math.PI * 2); g.lineWidth = 2.5 * px; g.strokeStyle = '#13a07c'; g.stroke(); }
+  if (gesture && gesture.grab) {
+    const st = pages[cur].strokes[gesture.h.i];
+    handlesOf(st).forEach(h => { g.beginPath(); g.arc(h.x, h.y, (h.k === gesture.h.k ? 11 : 6) * px, 0, Math.PI * 2); g.fillStyle = h.k === gesture.h.k ? '#13a07ccc' : '#ffffffcc'; g.fill(); g.lineWidth = 2 * px; g.strokeStyle = '#13a07c'; g.stroke(); });
+  }
+  // 図形を広げている間は、指の近くに寸法を大きく出す
+  if (drawing && drawing.tool === 'shape') {
+    const t = dimText(drawing, pages[cur]) || '縮尺合わせをすると寸法が出ます';
+    const q = drawing.b;
+    g.font = `bold ${15 * px}px sans-serif`;
+    const w = g.measureText(t).width + 16 * px;
+    const cw = cv.getBoundingClientRect().width, sx = q.x * s + views.note.tx;
+    const bx = sx + 14 + w * s > cw - 8 ? q.x - 14 * px - w : q.x + 14 * px;
+    const by = (q.y * s + views.note.ty) < 50 ? q.y + 16 * px : q.y - 40 * px;
+    g.fillStyle = '#17365de6';
+    g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, 26 * px, 13 * px) : g.rect(bx, by, w, 26 * px); g.fill();
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, bx + 8 * px, by + 13 * px);
+  }
+  g.restore();
+}
+
+/* ---------- 90°回転(右回り) ---------- */
+async function rotatePage() {
+  const p = pages[cur], H = p.h;
+  const T = q => ({ x: H - q.y, y: q.x });
+  if (p.img) {
+    const c = document.createElement('canvas');
+    c.width = p.h; c.height = p.w;
+    const g = c.getContext('2d');
+    g.translate(p.h, 0); g.rotate(Math.PI / 2); g.drawImage(p.img, 0, 0, p.w, p.h);
+    p.src = c.toDataURL('image/jpeg', 0.9);
+    p.img = await loadImage(p.src);
+  }
+  p.strokes = p.strokes.map(s => {
+    const n = { ...s };
+    if (s.pts) n.pts = s.pts.map(T);
+    ['a', 'b', 'c'].forEach(k => { if (s[k]) n[k] = T(s[k]); });
+    if (s.tool === 'stamp') { const q = T(s); n.x = q.x; n.y = q.y; n.pts = shapePts(n); }
+    else if (s.tool === 'shape') n.pts = shapePts(n);
+    return n;
+  });
+  (p.hw || []).forEach(w => { w.a = T(w.a); w.b = T(w.b); });
+  [p.w, p.h] = [p.h, p.w];
+  p.past = []; p.future = []; p.hwPast = [];
+  views.note = null;
+  save(); render();
+}
+
+/* ---------- 帯のボタン ---------- */
+function toolPop(btn, build, width = 300) {
+  const pop = document.createElement('div');
+  pop.className = 'toolpop'; pop.hidden = true;
+  document.body.append(pop);
+  const open = () => {
+    pop.innerHTML = ''; build(pop);
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    pop.style.left = Math.max(6, Math.min(r.left, innerWidth - width - 12)) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
+    pop.style.width = width + 'px';
+  };
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) pop.hidden = true; });
+  return { pop, open, close: () => { pop.hidden = true; } };
+}
+function iconCanvas(draw, w = 44, h = 30) {
+  const c = document.createElement('canvas'), d = devicePixelRatio || 1;
+  c.width = w * d; c.height = h * d; c.style.width = w + 'px'; c.style.height = h + 'px';
+  const g = c.getContext('2d'); g.scale(d, d); draw(g, w, h);
+  return c;
+}
+function choice(label, on, onClick, icon) {
+  const b = document.createElement('button');
+  b.className = 'tchoice' + (on ? ' on' : '');
+  if (icon) b.append(icon);
+  const t = document.createElement('span'); t.textContent = label; b.append(t);
+  b.onclick = onClick;
+  return b;
+}
+function sectionTitle(t) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = t; return h; }
+
+const NOTE_TOOL_BTNS = {};
+function setNoteTool(t) {
+  tool = t;
+  $$('[data-tool]').forEach(x => x.classList.toggle('on', x.dataset.tool === t));
+  Object.entries(NOTE_TOOL_BTNS).forEach(([k, b]) => b.classList.toggle('on', k === (t === 'marker' ? 'pen' : t)));
+  updateToolLabels();
+  hoverAt = null; render();
+}
+function updateToolLabels() {
+  const set = (k, name, icon) => { const b = NOTE_TOOL_BTNS[k]; if (!b) return; [...b.childNodes].find(n => n.__label).textContent = name + ' '; const old = b.querySelector('canvas'); if (old) old.remove(); if (icon) { icon.style.width = '24px'; icon.style.height = '16px'; b.prepend(icon); } };
+  set('pen', tool === 'marker' ? '蛍光' : penDash === 'dot' ? '点線' : penDash === 'dash' ? '破線' : 'ペン', null);
+  set('shape', '図形', shapeIcon(shapeKind, tool === 'shape' ? '#fff' : '#17365d'));
+  set('erase', '消しゴム', null);
+  set('stamp', 'スタンプ', null);
+}
+function makeToolBtn(key, menu) {
+  const b = document.createElement('button');
+  b.className = 'toolbtn';
+  b.append(document.createTextNode(''), Object.assign(document.createElement('small'), { textContent: '▾' }));
+  b.firstChild.__label = true;
+  NOTE_TOOL_BTNS[key] = b;
+  // 1回目は持ち替え、選んでいる時にもう一度押すと種類のメニュー
+  b.onclick = e => {
+    e.stopPropagation();
+    const active = b.classList.contains('on');
+    if (!active) { setNoteTool(key === 'pen' ? (penKindMarker ? 'marker' : 'pen') : key); return; }
+    if (menu.pop.hidden) menu.open(); else menu.close();
+  };
+  return b;
+}
+let penKindMarker = false;
+function dashSample(dash, color = '#17365d', w = 3) {
+  return iconCanvas(g => { g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; setDash(g, dash, w); g.beginPath(); g.moveTo(6, 20); g.bezierCurveTo(16, 4, 28, 28, 38, 10); g.stroke(); });
+}
+function shapeIcon(kind, col = "#17365d") {
+  return iconCanvas((g, w, h) => {
+    const s = { tool: 'shape', kind, color: col, width: 2, a: { x: 8, y: 6 }, b: { x: 36, y: 24 } };
+    if (kind === 'curve' || kind === 'carrow') { s.a = { x: 6, y: 24 }; s.b = { x: 38, y: 22 }; s.c = { x: 22, y: -8 }; }
+    if (LINE_LIKE[kind] && !s.c) { s.a = { x: 6, y: 22 }; s.b = { x: 38, y: 8 }; if (kind === 'dim') { s.a = { x: 6, y: 18 }; s.b = { x: 38, y: 18 }; } }
+    paintNoteObj(g, s, null);
+  });
+}
+function noteToolButtons() {
+  // 古い4つのボタンは使わない(帯から外す)
+  $$('[data-tool]').forEach(b => { b.hidden = true; });
+  const penMenu = {};
+  const pens = [['ペン', 'pen', 'solid'], ['蛍光ペン', 'marker', 'solid'], ['点線', 'pen', 'dot'], ['破線', 'pen', 'dash']];
+  const pen = makeToolBtn('pen', penMenu);
+  Object.assign(penMenu, toolPop(pen, pop => {
+    pop.append(sectionTitle('ペンの種類'));
+    const row = document.createElement('div'); row.className = 'tgrid';
+    pens.forEach(([name, t, d]) => row.append(choice(name, (tool === t) && (t === 'marker' || penDash === d), () => {
+      penKindMarker = t === 'marker'; if (t === 'pen') { penDash = d; syncDashSelect(); }
+      setNoteTool(t); penMenu.close();
+    }, t === 'marker' ? dashSample('solid', '#f9c00099', 9) : dashSample(d))));
+    pop.append(row);
+    const tip = document.createElement('p'); tip.className = 'ttip';
+    tip.textContent = '線を引いて止めるとまっすぐになります。線の端・図形の角を少し長押しすると、つかんで動かせます(つながった線も一緒)';
+    pop.append(tip);
+  }, 300));
+  const shapeMenu = {};
+  const shape = makeToolBtn('shape', shapeMenu);
+  Object.assign(shapeMenu, toolPop(shape, pop => {
+    pop.append(sectionTitle('線'));
+    const r1 = document.createElement('div'); r1.className = 'tgrid';
+    const r2 = document.createElement('div'); r2.className = 'tgrid';
+    SHAPES.forEach(([k, name]) => (LINE_LIKE[k] ? r1 : r2).append(choice(name, tool === 'shape' && shapeKind === k, () => { shapeKind = k; setNoteTool('shape'); shapeMenu.close(); }, shapeIcon(k))));
+    pop.append(r1, sectionTitle('図形'), r2);
+    const lab = document.createElement('label'); lab.className = 'tcheck';
+    const cb = Object.assign(document.createElement('input'), { type: 'checkbox', checked: keepDim });
+    cb.onchange = () => { keepDim = cb.checked; };
+    lab.append(cb, ' 寸法を図に残す(縮尺合わせ済みのページ)');
+    pop.append(lab);
+    const tip = document.createElement('p'); tip.className = 'ttip';
+    tip.textContent = '選んで画面をなぞると、引っ張って出ます。広げている間は寸法が出ます。線の端は近くの線に吸い付いてつながります';
+    pop.append(tip);
+  }, 330));
+  const eraseMenu = {};
+  const erase = makeToolBtn('erase', eraseMenu);
+  Object.assign(eraseMenu, toolPop(erase, pop => {
+    pop.append(sectionTitle('消し方'));
+    const r1 = document.createElement('div'); r1.className = 'tgrid two';
+    [['1本まるごと', 'stroke'], ['なぞった所だけ', 'part']].forEach(([n, m]) => r1.append(choice(n, eraseMode === m, () => { eraseMode = m; setNoteTool('erase'); eraseMenu.close(); })));
+    pop.append(r1, sectionTitle('大きさ'));
+    const r2 = document.createElement('div'); r2.className = 'tgrid three';
+    [['小', 8], ['中', 16], ['大', 32]].forEach(([n, v]) => r2.append(choice(n, eraseSize === v, () => { eraseSize = v; setNoteTool('erase'); eraseMenu.close(); },
+      iconCanvas(g => { g.beginPath(); g.arc(22, 15, v / 2.6, 0, Math.PI * 2); g.strokeStyle = '#17365d'; g.lineWidth = 1.5; g.stroke(); }))));
+    pop.append(r2);
+  }, 280));
+  const stampMenu = {};
+  const stamp = makeToolBtn('stamp', stampMenu);
+  Object.assign(stampMenu, toolPop(stamp, pop => {
+    const recent = JSON.parse(localStorage.getItem('gencho-stamps') || '[]').filter(id => STAMPS[id]);
+    const cats = recent.length ? [['最近使ったもの', recent.map(id => [id, STAMPS[id].name])], ...STAMP_CATS] : STAMP_CATS;
+    cats.forEach(([cat, list]) => {
+      pop.append(sectionTitle(cat));
+      const row = document.createElement('div'); row.className = 'tgrid stamps';
+      list.forEach(([id, name]) => row.append(choice(name, tool === 'stamp' && stampId === id, () => { stampId = id; setNoteTool('stamp'); stampMenu.close(); },
+        iconCanvas(g => drawStampAt(g, STAMPS[id], 37, 25, Math.min(40, 68 / stampW(STAMPS[id], 1))), 74, 50))));
+      pop.append(row);
+    });
+    const tip = document.createElement('p'); tip.className = 'ttip';
+    tip.textContent = '選んで図面をタップすると押せます。押したスタンプを長押しで移動、右下の角で大きさを変えられます';
+    pop.append(tip);
+  }, 560));
+  stampMenu.pop.classList.add('stamppop');
+  setTimeout(() => setNoteTool(tool), 0);
+  return [pen, shape, erase, stamp];
+}
+// 線の種類は「● 中」のメニューにも出す(図形にも効く)
+document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('color')) setTimeout(updateToolLabels, 0); });
+function syncDashSelect() { const s = $('#dashsel'); if (s) s.value = penDash; updateToolLabels(); }
+function dashSelect() {
+  const s = document.createElement('select');
+  s.id = 'dashsel';
+  s.innerHTML = '<option value="solid">実線</option><option value="dash">破線</option><option value="dot">点線</option>';
+  s.onchange = () => { penDash = s.value; updateToolLabels(); };
+  return s;
+}
+function rotateButton() {
+  const b = document.createElement('button');
+  b.id = 'rotpage'; b.textContent = '↻90°'; b.title = 'このページを右に90°回す';
+  b.onclick = () => rotatePage();
+  return b;
+}
+// ペン先の位置(Apple Pencil を画面に近づけた時)
+function setupHover() {
+  let raf = 0;
+  cv.addEventListener('pointermove', e => {
+    if (mode !== 'note' || e.pointerType !== 'pen' || e.buttons) return;
+    hoverAt = toWorld(pos(e), views.note);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); });
+  });
+  cv.addEventListener('pointerleave', () => { if (hoverAt) { hoverAt = null; render(); } });
+}
+
+</script>
+<script>
 // 上のボタンを、用途ごとのまとまりに並べる
 // 2026-12-14 本人「フルスクリーンに・配列と使いやすさをチャピジェミに確認」→ 2人の共通意見で並べ替え:
 //  ・帯は1段(折り返さず横にずらす)  ・よく使うものを左  ・「全消去」など消す系は右端にそろえる
@@ -6073,8 +6787,8 @@ const labelOf = id => $(id).closest('label');
 
 const TOOLBARS = {
   '#bar-note': () => [
-    ['筆記具', [...$$('[data-tool]'), penStyleButton()]],
-    ['ページ', [$('#prev'), $('#pageno'), $('#next'), $('#blank')]],
+    ['筆記具', [...noteToolButtons(), penStyleButton()]],
+    ['ページ', [$('#prev'), $('#pageno'), $('#next'), $('#blank'), rotateButton()]],
     ['読込', [popMenu('開く', [$('#open').closest('label'), $('#dbxopen'), $('#sk3d')])]],
     ['拾い出し', [$('#hscale'), $('#hlgs'), $('#hcount')]],
     ['操作', [$('#delpage'), $('#noteclear')]]
@@ -6149,6 +6863,7 @@ function arrangeBars() {
   $$('.bar').forEach(b => b.addEventListener('scroll', fits, { passive: true }));
   window.addEventListener('resize', fits); setInterval(fits, 700); fits();
   setupFocus();
+  setupHover();
   setupFitFab();
   setupPdfChoice();
 }
@@ -6178,7 +6893,7 @@ function penStyleButton() {
   btn.id = 'penstyle';
   const pop = document.createElement('div');
   pop.id = 'penpop'; pop.hidden = true;
-  pop.append(...$$('#bar-note .color'), $('#width'));
+  pop.append(...$$('#bar-note .color'), $('#width'), dashSelect());
   document.body.append(pop);
   const show = () => {
     const c = $('#bar-note .color.on') || $('#bar-note .color') || $('#penpop .color.on');
@@ -7491,11 +8206,13 @@ function paintPage(g, p) {
     for (let y = 40; y < p.h; y += 40) { g.moveTo(0, y); g.lineTo(p.w, y); }
     g.stroke();
   }
-  p.strokes.forEach(s => paintStroke(g, s));
+  p.strokes.forEach(s => paintStroke(g, s, p));
   paintHiroi(g, p);
 }
-function paintStroke(g, s) {
+function paintStroke(g, s, page) {
+  if (s.tool === 'shape' || s.tool === 'stamp') return paintNoteObj(g, s, page);
   g.save();
+  if (s.dash && s.dash !== 'solid') setDash(g, s.dash, s.width);
   g.strokeStyle = s.color; g.lineCap = 'round'; g.lineJoin = 'round';
   if (s.tool === 'marker') { g.globalAlpha = 0.35; g.lineWidth = s.width * 6; }
   else g.lineWidth = s.width;
@@ -7513,8 +8230,9 @@ function renderNote() {
   ctx.shadowColor = '#0003'; ctx.shadowBlur = 8; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, p.w, p.h); ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); ctx.clip();
   paintPage(ctx, p);
-  if (drawing) paintStroke(ctx, drawing);
+  if (drawing) paintStroke(ctx, drawing, p);
   ctx.restore();
+  ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s); paintNoteOverlay(ctx); ctx.restore();
   $('#pageno').textContent = `${cur + 1} / ${pages.length}`;
 }
 function eraseAt(q) {
@@ -8466,7 +9184,7 @@ cv.addEventListener('pointerdown', e => {
   pointers.set(e.pointerId, pos(e));
   if (pointers.size === 2) {           // 2本指は拡大と移動
     cancelPress();
-    drawing = null; sketch = null; exDraft = null; tapStart = null; cancelPartition(); measureDraft = null; traceBox = null; clearTimeout(holdTimer); lastTap.time = 0;
+    drawing = null; sketch = null; exDraft = null; tapStart = null; cancelPartition(); measureDraft = null; traceBox = null; clearTimeout(holdTimer); grabCancel(); lastTap.time = 0;
     gesture = twoFinger();
     return;
   }
@@ -8506,8 +9224,8 @@ cv.addEventListener('pointerdown', e => {
   if (mode === 'note' && hiroi) { hiroiDown(p); render(); return; }
   if (mode === 'note') {
     const q = toWorld(p, views.note);
-    if (tool === 'erase') { drawing = null; gesture = { erase: true, before: pages[cur].strokes }; eraseAt(q); }
-    else { drawing = { tool, color, width: +$('#width').value / Math.min(1, views.note.s), pts: [q] }; holdAt = null; watchHold(p); }
+    if (noteToolDown(p, q)) { /* 消しゴム・図形・スタンプ */ }
+    else { drawing = { tool, color, width: +$('#width').value / Math.min(1, views.note.s), dash: penDash, pts: [q] }; holdAt = null; watchHold(p); }
   } else if (mode === 'plan' && !model) sketch = [p];
   else gesture = { pan: p };
   render();
@@ -8521,6 +9239,7 @@ cv.addEventListener('pointermove', e => {
   const p = pos(e), v = views[mode];
   pointers.set(e.pointerId, p);
   if (tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) >= 8) cancelPress();
+  if (mode === 'note') grabMoveCheck(p);
   if (gesture && gesture.two) {
     if (pointers.size < 2 || !v) return;
     const n = twoFinger(), k = n.d / (gesture.d || 1);
@@ -8539,7 +9258,9 @@ cv.addEventListener('pointermove', e => {
   else if (gesture && gesture.pan) {
     // 指1本では図面を動かさない
     gesture.pan = p;
-  } else if (gesture && gesture.erase) eraseAt(toWorld(p, v));
+  } else if (gesture && gesture.grab) grabMove(toWorld(p, v));
+  else if (gesture && gesture.erase) noteErase(toWorld(p, v));
+  else if (drawing && drawing.tool === 'shape') shapeMove(drawing, toWorld(p, v));
   else if (drawing) {
     const q = toWorld(p, v);
     if (drawing.tool === 'line') drawing.pts = [drawing.pts[0], q];
@@ -8557,7 +9278,9 @@ function end(e) {
   pointers.delete(e.pointerId);
   if (gesture && gesture.two) { if (!pointers.size) gesture = null; return; }
   if (gesture && gesture.flick && checkFlick(gesture.flick, p, e.timeStamp)) { gesture = null; tapStart = null; return; }
-  clearTimeout(holdTimer);
+  clearTimeout(holdTimer); grabCancel();
+  if (gesture && gesture.grab) return grabEnd();
+  if (gesture && gesture.stampTap) { const G = gesture; gesture = null; return stampTapEnd(G, p); }
   if (gesture && gesture.drag) return endDrag();
   if (gesture && gesture.ex) return exEnd(p);
   if (gesture && gesture.hw) return hiroiUp(p, tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) < 8);
@@ -8590,10 +9313,12 @@ function end(e) {
     return tap ? removeMeasure(k) : render();
   }
   if (gesture && gesture.trace) return endTrace();
+  if (drawing && drawing.tool === 'shape' && !shapeFinish(drawing)) { drawing = null; render(); }
   if (drawing) { noteMark(pages[cur]); pages[cur].strokes.push(drawing); drawing = null; save(); }
   else if (gesture && gesture.erase) {
-    if (pages[cur].strokes.length !== gesture.before.length) noteMark(pages[cur], gesture.before);
-    save();
+    if (gesture.changed || pages[cur].strokes.length !== gesture.before.length) noteMark(pages[cur], gesture.before);
+    eraseAt2 = null; gesture = null;
+    save(); render();
   }
   else if (sketch) {
     const m = Geo.recognize(sketch);
