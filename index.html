@@ -7446,15 +7446,19 @@ function fitBox(x0, y0, x1, y1, pad = 20) {
   const s = Math.min((r.width - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0));
   return { s, tx: (r.width - (x0 + x1) * s) / 2, ty: (r.height - (y0 + y1) * s) / 2, s0: s, box: [x0, y0, x1, y1] };
 }
-// 全体表示の0.7倍より小さくしない・12倍より大きくしない。図は画面の外へ行き切らない(最低120px残す)
+// 本人指定: 図面は動かさない。指で広げる(最大12倍)・戻すだけ。全体表示より小さくしない。
+// 広げた時だけ2本指で見たい所へずらせて、図面の端より外へは行かない。戻し切ると全体表示の位置に戻る
 function keepView(v) {
   if (!v || !v.box) return;
   const r = cv.getBoundingClientRect(), [x0, y0, x1, y1] = v.box;
-  const s = Math.min(v.s0 * 12, Math.max(v.s0 * 0.7, v.s));
+  const s = Math.min(v.s0 * 12, Math.max(v.s0, v.s));
   if (s !== v.s) { const cx = r.width / 2, cy = r.height / 2; v.tx = cx - (cx - v.tx) * s / v.s; v.ty = cy - (cy - v.ty) * s / v.s; v.s = s; }
-  const mx = Math.min(120, (x1 - x0) * s), my = Math.min(120, (y1 - y0) * s);
-  v.tx = Math.min(r.width - mx - x0 * s, Math.max(mx - x1 * s, v.tx));
-  v.ty = Math.min(r.height - my - y0 * s, Math.max(my - y1 * s, v.ty));
+  const axis = (t, size, a0, a1) => {
+    const margin = (size - (a1 - a0) * v.s0) / 2, lo = size - margin - a1 * s, hi = margin - a0 * s;
+    return lo <= hi ? Math.min(hi, Math.max(lo, t)) : (size - (a0 + a1) * s) / 2;
+  };
+  v.tx = axis(v.tx, r.width, x0, x1);
+  v.ty = axis(v.ty, r.height, y0, y1);
 }
 const toWorld = (p, v) => ({ x: (p.x - v.tx) / v.s, y: (p.y - v.ty) / v.s });
 function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
@@ -8533,7 +8537,7 @@ cv.addEventListener('pointermove', e => {
   else if (gesture && gesture.trace) moveTrace(p);
   else if (gesture && gesture.hw) hiroiMove(p);
   else if (gesture && gesture.pan) {
-    if (v) { v.tx += p.x - gesture.pan.x; v.ty += p.y - gesture.pan.y; keepView(v); }
+    // 指1本では図面を動かさない
     gesture.pan = p;
   } else if (gesture && gesture.erase) eraseAt(toWorld(p, v));
   else if (drawing) {
