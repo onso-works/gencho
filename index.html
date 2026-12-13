@@ -233,6 +233,11 @@ header>*{flex:none}
 @media (max-width:1240px){header{gap:4px;padding-left:8px;padding-right:8px}header button[data-mode]{padding:7px 9px}.headright button{padding:7px 9px}header .lbl{display:none}}
 @media (max-width:1000px){header b{font-size:0}header b::before{margin-right:0}header button[data-mode]{padding:6px 7px;font-size:13px}.headright{gap:4px}.headright button{padding:6px 8px;font-size:12px}}
 #focusbtn{font-weight:bold}
+@media (display-mode:standalone),(display-mode:fullscreen){
+ header{padding-top:calc(env(safe-area-inset-top) + 26px)}
+ #focuspill{top:calc(env(safe-area-inset-top) + 30px)}
+ body.focus #hint{top:calc(env(safe-area-inset-top) + 84px)}
+}
 body.focus header,body.focus .bar{display:none!important}
 #focuspill{display:none;position:fixed;z-index:40;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));gap:6px;padding:5px;border-radius:24px;background:#17365de6;box-shadow:0 4px 14px #0003}
 body.focus #focuspill{display:flex}
@@ -7439,7 +7444,17 @@ function resize() {
 function fitBox(x0, y0, x1, y1, pad = 20) {
   const r = cv.getBoundingClientRect();
   const s = Math.min((r.width - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0));
-  return { s, tx: (r.width - (x0 + x1) * s) / 2, ty: (r.height - (y0 + y1) * s) / 2 };
+  return { s, tx: (r.width - (x0 + x1) * s) / 2, ty: (r.height - (y0 + y1) * s) / 2, s0: s, box: [x0, y0, x1, y1] };
+}
+// 全体表示の0.7倍より小さくしない・12倍より大きくしない。図は画面の外へ行き切らない(最低120px残す)
+function keepView(v) {
+  if (!v || !v.box) return;
+  const r = cv.getBoundingClientRect(), [x0, y0, x1, y1] = v.box;
+  const s = Math.min(v.s0 * 12, Math.max(v.s0 * 0.7, v.s));
+  if (s !== v.s) { const cx = r.width / 2, cy = r.height / 2; v.tx = cx - (cx - v.tx) * s / v.s; v.ty = cy - (cy - v.ty) * s / v.s; v.s = s; }
+  const mx = Math.min(120, (x1 - x0) * s), my = Math.min(120, (y1 - y0) * s);
+  v.tx = Math.min(r.width - mx - x0 * s, Math.max(mx - x1 * s, v.tx));
+  v.ty = Math.min(r.height - my - y0 * s, Math.max(my - y1 * s, v.ty));
 }
 const toWorld = (p, v) => ({ x: (p.x - v.tx) / v.s, y: (p.y - v.ty) / v.s });
 function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
@@ -8508,6 +8523,7 @@ cv.addEventListener('pointermove', e => {
     v.tx = n.c.x - (gesture.c.x - v.tx) * k;
     v.ty = n.c.y - (gesture.c.y - v.ty) * k;
     v.s *= k;
+    keepView(v);
     gesture = n;
   } else if (gesture && gesture.drag) moveDrag(p, e.timeStamp);
   else if (gesture && gesture.ex) exMove(p);
@@ -8517,7 +8533,7 @@ cv.addEventListener('pointermove', e => {
   else if (gesture && gesture.trace) moveTrace(p);
   else if (gesture && gesture.hw) hiroiMove(p);
   else if (gesture && gesture.pan) {
-    if (v) { v.tx += p.x - gesture.pan.x; v.ty += p.y - gesture.pan.y; }
+    if (v) { v.tx += p.x - gesture.pan.x; v.ty += p.y - gesture.pan.y; keepView(v); }
     gesture.pan = p;
   } else if (gesture && gesture.erase) eraseAt(toWorld(p, v));
   else if (drawing) {
