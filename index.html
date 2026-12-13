@@ -425,7 +425,9 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
   <button data-dev="blind">ブラインド</button>
   <button data-dev="fin_cloth">クロス(色味)</button>
   <button data-dev="fin_paint">塗装(色味)</button>
-  <button data-dev="fin_sheet">化粧シート(色味)</button>
+  <button data-dev="fin_sheet">塩ビシート(色味)</button>
+  <button data-dev="fin_ceral">セラール(色味)</button>
+  <button data-dev="fin_keical">化粧ケイカル板(色味)</button>
   <button data-dev="fin_panel">化粧板・パネル(色味)</button>
   <button data-dev="fin_base">巾木(色味)</button>
   <button data-dev="panel">分電盤</button>
@@ -782,7 +784,9 @@ const CLOTH_PATS = [['plain', '量産(無地調)'], ['weave', '織物調'], ['st
 const FIN_PATS = {
   'wall:cloth': CLOTH_PATS, 'ceil:cloth': CLOTH_PATS,
   'wall:paint': [['plain', '塗装']], 'ceil:paint': [['plain', '塗装']],
-  'wall:sheet': [['wood', '木目'], ['stone', '石目'], ['plain', '単色'], ['metal', 'メタル調']],
+  'wall:sheet': [['wood', '木目調'], ['stone', '石目調'], ['plain', '単色(無地)'], ['metal', 'メタル調'], ['weave', '布目・織物調'], ['plaster', '塗り壁・左官調'], ['conc', 'コンクリート調'], ['brick', 'レンガ・タイル調']],
+  'wall:ceral': [['plain', '単色'], ['wood', '木目'], ['stone', '石目'], ['tile', 'タイル目地柄']],
+  'wall:keical': [['plain', '単色'], ['wood', '木目'], ['stone', '石目']],
   'wall:panel': [['wood', '木目'], ['plain', '単色'], ['stone', '石目']],
   'wall:tile': [['tile', 'タイル 300角'], ['brick', 'ボーダー・レンガ調']],
   'wall:board': [['plain', '素地']], 'wall:conc': [['conc', '打放し']],
@@ -796,6 +800,9 @@ const FIN_PATS = {
 const PAT_NAME = Object.fromEntries(Object.values(FIN_PATS).flat());
 // シリーズの候補(メーカーの公表で確認したもの。ほかは手で書く)
 const FIN_SERIES = {
+  'wall:sheet': ['3M ダイノックフィルム', 'サンゲツ リアテック', 'タキロンシーアイ ベルビアン', 'アイカ オルティノ'],
+  'wall:ceral': ['アイカ セラール'],
+  'wall:keical': [],
   'floor:tc': ['東リ GA-100', '東リ GA-400', 'サンゲツ NT-350', 'サンゲツ NT-700'],
   'floor:pt': ['サンゲツ OT(置敷きビニル床タイル)']
 };
@@ -989,6 +996,8 @@ function paintFinIcon(g, key, W, H) {
   if (key === 'fin_cloth') strip(['white', 'lgray', 'beige']);
   else if (key === 'fin_paint') strip(['offwhite', 'gray', 'navy']);
   else if (key === 'fin_sheet') strip(['wood1', 'wood2', 'wood3']);
+  else if (key === 'fin_ceral') { strip(['white', 'lgray']); g.strokeStyle = '#0005'; g.beginPath(); g.moveTo(7, 18); g.lineTo(37, 18); g.moveTo(22, 5); g.lineTo(22, 31); g.stroke(); }
+  else if (key === 'fin_keical') { strip(['offwhite']); g.strokeStyle = '#0005'; g.beginPath(); g.moveTo(17, 5); g.lineTo(17, 31); g.moveTo(27, 5); g.lineTo(27, 31); g.stroke(); }
   else if (key === 'fin_panel') { strip(['wood2']); g.strokeStyle = '#0004'; g.beginPath(); g.moveTo(22, 5); g.lineTo(22, 31); g.stroke(); }
   else if (key === 'fin_base') { g.fillStyle = '#f7f6f2'; g.fillRect(7, 5, 30, 26); g.fillStyle = '#555'; g.fillRect(7, 26, 30, 5); }
   g.strokeStyle = '#555'; g.lineWidth = 1; g.strokeRect(7, 5, 30, 26);
@@ -996,13 +1005,13 @@ function paintFinIcon(g, key, W, H) {
 
 // 展開図の「部材配置」に入れた表装材のボタン → 既存仕上・巾木の記入へ
 function initToneButtons() {
-  const map = { fin_cloth: 'wall:cloth', fin_paint: 'wall:paint', fin_sheet: 'wall:sheet', fin_panel: 'wall:panel' };
+  const map = { fin_cloth: 'wall:cloth', fin_paint: 'wall:paint', fin_sheet: 'wall:sheet', fin_ceral: 'wall:ceral', fin_keical: 'wall:keical', fin_panel: 'wall:panel' };
   Object.entries(map).forEach(([k, pick]) => {
     const b = $(`[data-dev="${k}"]`);
     if (b) b.onclick = () => { setPlacingDev(null); startFinish(pick); };
   });
   const base = $('[data-dev="fin_base"]');
-  if (base) base.onclick = () => { setPlacingDev(null); showBasePanel(); };
+  if (base) base.onclick = () => { setPlacingDev(null); startBasePick(); };
 }
 
 </script>
@@ -1770,7 +1779,9 @@ const FINISHES = {
   wall: {
     cloth: { name: 'クロス',             color: '#f59e0b' },
     paint: { name: '塗装',               color: '#22a559' },
-    sheet: { name: 'シート',             color: '#9333ea' },
+    sheet: { name: '塩ビシート',         color: '#9333ea' },
+    ceral: { name: 'セラール',           color: '#0f766e' },
+    keical:{ name: '化粧ケイカル板',     color: '#a16207' },
     panel: { name: '化粧板・パネル',     color: '#8d6e63' },
     tile:  { name: 'タイル',             color: '#0891b2' },
     board: { name: 'ボード素地',         color: '#9ca3af' },
@@ -1831,6 +1842,7 @@ function startFinish(pick) {
   setPlacing(null); setPlacingFurn(null); setPlacingDev(null); setPlacingCeil(null);
   sel = null; selFit = null; selFace = null; selDev = null; selElevFit = null; selCeil = null; selPart = null; selFurn = null; selShape = null;
   $('#panel').classList.remove('show');
+  basePick = false;
   setFinish(next);
   resize();
 }
@@ -2037,16 +2049,55 @@ function openSidePanel(html) {
   resize();
   return p;
 }
-function closeSidePanel() { $('#panel').classList.remove('show'); save(); resize(); }
+function closeSidePanel() { basePick = false; if ($('#basebtn')) $('#basebtn').classList.remove('on'); $('#panel').classList.remove('show'); save(); resize(); }
+// 巾木は、パネルで種類・高さ・色を決めて、入れたい面をタップする(クロスなどと同じ)
+let basePick = false;
+function baseNow() {
+  const last = JSON.parse(localStorage.getItem('gencho-base') || 'null');
+  return Object.values(finishes.base)[0] || last || { type: BASE_TYPES[0], h: 60, tone: 'dgray' };
+}
+function startBasePick() {
+  if (!model) return say('先に「平面図」で部屋の形を描いてください');
+  if (basePick) { closeSidePanel(); return; }
+  setFinish(null);
+  showBasePanel();
+  basePick = true;
+  $('#basebtn') && $('#basebtn').classList.add('on');
+  render();
+}
+function baseValue() {
+  const h = Math.round(+$('#bh').value);
+  if (!(h >= 10 && h <= 2000)) { say('高さは10〜2000mmで入れてください'); return null; }
+  return { type: $('#btype').value, h, tone: $('#btone').value || null };
+}
+function applyBaseTap(screen) {
+  const v = views[mode], q = toWorld(screen, v);
+  let faces = null;
+  if (mode === 'elev') { const b = faceBoxes.find(b => q.x >= b.x && q.x <= b.x + b.w && q.y >= b.y && q.y <= b.y + b.h); if (b) faces = [b.i]; }
+  else if (mode === 'plan') { const w = wallNear(q, 30 / v.s); if (w !== null) faces = [w]; else if (insideRoom(q)) faces = model.edges.map((_, i) => i); }
+  if (!faces || !$('#bh')) return render();
+  const value = baseValue();
+  if (!value) return;
+  snapshot();
+  const base = Object.assign({}, finishes.base);
+  faces.forEach(i => { base[i] = Object.assign({}, value); });
+  finishes = Object.assign({}, finishes, { base });
+  localStorage.setItem('gencho-base', JSON.stringify(value));
+  save();
+  if ($('#bface')) $('#bface').value = faces.length > 1 ? 'all' : String(faces[0]);
+  $('#hint').textContent = `${faces.length > 1 ? '全部の面' : faceName(faces[0])}に ${baseText(value)} を入れました。ほかの面もタップできます`;
+  render();
+}
 
 function showBasePanel() {
-  const now = Object.values(finishes.base)[0] || { type: BASE_TYPES[0], h: 60 };
+  const now = baseNow();
   const p = openSidePanel(`<b>巾木</b>
     <label>場所 <select id="bface"><option value="all">全部の面</option>${model ? model.edges.map((_, i) => `<option value="${i}">${faceName(i)}</option>`).join('') : ''}</select></label>
     <label>種類 <select id="btype">${BASE_TYPES.map(t => `<option>${t}</option>`).join('')}</select></label>
     <label>高さH <input id="bh" type="number" inputmode="numeric" value="${now.h}"> mm</label>
     ${chips('bh', [40, 60, 75, 100, 300])}
     <label>色 <select id="btone">${toneOptions(now.tone, BASE_TONES)}</select></label>
+    <span style="width:100%;font-size:13px;color:#1769c2"><b>入れたい面(壁)をタップ</b>すると巾木が入ります。下の「入れる」は場所の欄の面に入れます</span>
     <button class="main" id="ok">入れる</button>
     <button id="remove">消す</button>
     <button id="close">閉じる</button>`);
@@ -2058,6 +2109,7 @@ function showBasePanel() {
     const base = Object.assign({}, finishes.base);
     faces().forEach(i => { if (value) base[i] = Object.assign({}, value); else delete base[i]; });
     finishes = Object.assign({}, finishes, { base });
+    if (value) localStorage.setItem('gencho-base', JSON.stringify(value));
     closeSidePanel();
   };
   $('#ok').onclick = () => {
@@ -2066,6 +2118,7 @@ function showBasePanel() {
     apply({ type: $('#btype').value, h, tone: $('#btone').value || null });
   };
   $('#remove').onclick = () => apply(null);
+  $('#close').onclick = () => closeSidePanel();
 }
 
 function showOaPanel() {
@@ -2166,7 +2219,7 @@ function initBase() {
     b.onclick = open;
     $(bar).appendChild(b);
   };
-  add('basebtn', '巾木', '#bar-elev', showBasePanel);
+  add('basebtn', '巾木', '#bar-elev', startBasePick);
   add('oabtn', '床下OA', '#bar-plan', showOaPanel);
 }
 
@@ -2204,7 +2257,7 @@ const MENUS = [
   },
   {
     bar: '#bar-elev', title: '器具・設備', attr: 'dev',
-    groups: { '電気系': ['switch', 'outlet', 'panel'], '空調系': ['remote'], '通信・防犯': ['lan', 'weakpanel', 'intercom', 'reader'], '消防': ['ext', 'hyd', 'pushbtn'], '排煙': ['smokewin', 'smokesw', 'opehandle'], 'キッチン': ['sink', 'upper', 'fridge'], 'トイレ・洗面': ['toilet', 'urinal', 'wash', 'handwash', 'mirror', 'paper'], '棚・手すり': ['shelfboard', 'rail'], '足場': ['sc_frame', 'sc_wedge', 'sc_single', 'sc_horse', 'sc_tower'], '窓まわり': ['crail', 'curtain', 'blind'], '表装材(色味)': ['fin_cloth', 'fin_paint', 'fin_sheet', 'fin_panel', 'fin_base'] }
+    groups: { '電気系': ['switch', 'outlet', 'panel'], '空調系': ['remote'], '通信・防犯': ['lan', 'weakpanel', 'intercom', 'reader'], '消防': ['ext', 'hyd', 'pushbtn'], '排煙': ['smokewin', 'smokesw', 'opehandle'], 'キッチン': ['sink', 'upper', 'fridge'], 'トイレ・洗面': ['toilet', 'urinal', 'wash', 'handwash', 'mirror', 'paper'], '棚・手すり': ['shelfboard', 'rail'], '足場': ['sc_frame', 'sc_wedge', 'sc_single', 'sc_horse', 'sc_tower'], '窓まわり': ['crail', 'curtain', 'blind'], '表装材(色味)': ['fin_cloth', 'fin_paint', 'fin_sheet', 'fin_ceral', 'fin_keical', 'fin_panel', 'fin_base'] }
   },
   {
     bar: '#bar-ceil', title: '天井設備', attr: 'ceil',
@@ -2617,7 +2670,8 @@ function showPartPanel() {
     const k = len / partLength(w);
     const h = $('#ph') ? +$('#ph').value : w.h;
     if ($('#ph') && !(h >= 300 && h <= 20000)) return say('高さを確認してください');
-    partitions[selPart] = Object.assign({}, w, { h, x2: Math.round(w.x1 + (w.x2 - w.x1) * k), y2: Math.round(w.y1 + (w.y2 - w.y1) * k), t });
+    const fits = (w.fits || []).filter(f => f.w <= len).map(f => f.x + f.w > len ? Object.assign({}, f, { x: Math.floor(len - f.w) }) : f);
+    partitions[selPart] = Object.assign({}, w, { h, x2: Math.round(w.x1 + (w.x2 - w.x1) * k), y2: Math.round(w.y1 + (w.y2 - w.y1) * k), t, fits });
     save(); showPartPanel();
   };
   $$('[data-shift]').forEach(btn => btn.onclick = () => {
@@ -2646,6 +2700,104 @@ function initPartition() {
     if (v >= 300 && v <= 20000) ranH = v;
     $$('.ranh').forEach(i => i.value = ranH);
   });
+}
+
+/* ---------- 新設壁の建具(壁ごとに w.fits = [{type,w,h,x,y,flip,out}]。x は壁の始点からの距離) ---------- */
+let selPF = null;   // { k: 壁の番号, i: 建具の番号 }
+function pfFrame(w) {
+  const box = bounds(), len = partLength(w) || 1;
+  const u = { x: (w.x2 - w.x1) / len, y: (w.y2 - w.y1) / len }, n = { x: u.y, y: -u.x };
+  return { a: { x: box[0] + w.x1 - n.x * w.t / 2, y: box[1] + w.y1 - n.y * w.t / 2 }, u, n, length: len };
+}
+function paintPartFits(g, px, forPrint) {
+  partitions.forEach((w, k) => (w.fits || []).forEach((o, i) => {
+    const f = pfFrame(w), picked = !forPrint && selPF && selPF.k === k && selPF.i === i;
+    paintFittingPlan(g, f, o, w.t, px, picked ? '#1769c2' : '#111');
+    let ang = Math.atan2(f.u.y, f.u.x);
+    if (ang >= Math.PI / 2 - 0.01) ang -= Math.PI;
+    if (ang < -Math.PI / 2 - 0.01) ang += Math.PI;
+    const s = o.x + o.w / 2, t = w.t + 11 * px;
+    g.save();
+    g.translate(f.a.x + f.u.x * s + f.n.x * t, f.a.y + f.u.y * s + f.n.y * t);
+    g.rotate(ang);
+    g.font = `${(cad ? 9.5 : fine ? 14 : 11) * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 3 * px; g.strokeStyle = '#fff'; const text = `${FITTINGS[fittingType(o)].name} W${o.w}`;
+    g.strokeText(text, 0, 0); g.fillStyle = cad ? '#000' : fine ? INK : picked ? '#1769c2' : '#17365d'; g.fillText(text, 0, 0);
+    g.restore();
+  }));
+}
+const pfOverlap = (fits, o, skip) => (fits || []).some((f, j) => j !== skip && o.x < f.x + f.w - 0.5 && f.x < o.x + o.w - 0.5);
+function placePartFit(screen) {
+  const k = pickPartition(screen);
+  if (k === null) return false;
+  if (placing === 'counter') { say('面台は外周の壁に入れてください'); return true; }
+  const w = partitions[k], t = FITTINGS[placing], len = partLength(w), top = wallTop(w), q = boardPoint(screen);
+  const at = ((q.x - w.x1) * (w.x2 - w.x1) + (q.y - w.y1) * (w.y2 - w.y1)) / (len || 1);
+  const o = { type: placing, w: Math.min(t.w, Math.floor(len)), h: Math.min(t.h, top), y: t.y + t.h > top ? 0 : t.y };
+  o.x = Math.round(Math.max(0, Math.min(len - o.w, at - o.w / 2)) / 10) * 10;
+  if (o.x + o.w > len) o.x = Math.max(0, Math.floor(len - o.w));
+  if (pfOverlap(w.fits, o, -1)) { say('ほかの建具と重なります。空いている所をタップしてください'); return true; }
+  snapshot();
+  partitions[k] = Object.assign({}, w, { fits: [...(w.fits || []), o] });
+  save();
+  setPlacing(null);
+  selPF = { k, i: partitions[k].fits.length - 1 }; sel = null; selFit = null; selPart = null; selFurn = null;
+  showPartFitPanel();
+  return true;
+}
+function pickPartFit(screen) {
+  const q = boardPoint(screen), near = 22 / views.plan.s;
+  for (let k = partitions.length - 1; k >= 0; k--) {
+    const w = partitions[k], len = partLength(w);
+    if (!w.fits || !w.fits.length || len < 1) continue;
+    const ux = (w.x2 - w.x1) / len, uy = (w.y2 - w.y1) / len;
+    const s = (q.x - w.x1) * ux + (q.y - w.y1) * uy, d = Math.abs((q.x - w.x1) * uy - (q.y - w.y1) * ux);
+    for (let i = w.fits.length - 1; i >= 0; i--) {
+      const o = w.fits[i];
+      if (s >= o.x - near && s <= o.x + o.w + near && d <= w.t / 2 + near) return { k, i };
+    }
+  }
+  return null;
+}
+function showPartFitPanel() {
+  const p = $('#panel'), w = selPF && partitions[selPF.k], o = w && (w.fits || [])[selPF.i];
+  if (!o) { selPF = null; p.classList.remove('show'); resize(); return; }
+  const type = fittingType(o), len = Math.round(partLength(w)), top = wallTop(w);
+  p.innerHTML = `<b style="color:#1565c0">新設壁の建具</b>
+    <label><select id="ftype">${Object.entries(FITTINGS).filter(([k]) => k !== 'counter').map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('')}</select></label>
+    <label>W <input id="ow" type="number" inputmode="numeric" value="${o.w}"></label>
+    <label>H <input id="oh" type="number" inputmode="numeric" value="${o.h}"></label>
+    <label>端から <input id="ox" type="number" inputmode="numeric" value="${o.x}"></label>
+    <label>床から <input id="oy" type="number" inputmode="numeric" value="${o.y}"></label>
+    <button class="main" id="ok">決定</button>
+    ${nudgeButtons}
+    <button id="flip">左右を反対に</button>
+    <button id="side">開く向きを反対に</button>
+    <button id="remove">削除</button>
+    <button id="close">閉じる</button>
+    <span style="width:100%;font-size:12px;color:#555">${WALL_KINDS[wallKind(w)].name} 長さ${fmt(len)}・高さ${fmt(top)}。積算では建具1か所と建具開口補強1か所を自動で数えます</span>`;
+  p.classList.add('show');
+  $('#ftype').value = type;
+  $('#flip').style.display = type === 'swing' || type === 'glass' || type === 'slide' || type === 'fold' ? '' : 'none';
+  $('#side').style.display = isSwing(type) || type === 'slide' || type === 'fold' ? '' : 'none';
+  const apply = change => {
+    const n = Object.assign({}, o, change);
+    if (!(n.w > 0 && n.h > 0 && n.x >= 0 && n.y >= 0)) return say('寸法を確認してください');
+    if (n.x + n.w > len + 0.5 || n.y + n.h > top + 0.5) return say(`壁からはみ出します(この壁は 長さ${fmt(len)} × 高さ${fmt(top)})`);
+    if (pfOverlap(w.fits, n, selPF.i)) return say('ほかの建具と重なります');
+    snapshot();
+    const fits = w.fits.slice(); fits[selPF.i] = n;
+    partitions[selPF.k] = Object.assign({}, w, { fits });
+    save(); showPartFitPanel();
+  };
+  $('#ftype').onchange = () => apply({ type: $('#ftype').value });
+  $('#ok').onclick = () => apply({ type: $('#ftype').value, w: +$('#ow').value, h: +$('#oh').value, x: +$('#ox').value, y: +$('#oy').value });
+  $('#flip').onclick = () => apply({ flip: !o.flip });
+  $('#side').onclick = () => apply({ out: !o.out });
+  $$('[data-nudge]').forEach(b => b.onclick = () => apply({ x: Math.max(0, Math.min(Math.floor(len - o.w), o.x + +b.dataset.nudge)) }));
+  $('#remove').onclick = () => { snapshot(); partitions[selPF.k] = Object.assign({}, w, { fits: w.fits.filter((_, j) => j !== selPF.i) }); selPF = null; save(); showPartFitPanel(); };
+  $('#close').onclick = () => { selPF = null; showPartFitPanel(); };
+  resize();
 }
 
 </script>
@@ -2917,6 +3069,7 @@ function paintPillars(g, px) {
   const box = bounds();
   furniture.forEach(it => { if (it.type === 'pillar') paintPillar(g, box, it, px, false); });
 }
+let r3NoNames = false;
 function paintFurniture(g, px, forPrint) {
   const box = bounds();
   furniture.forEach((it, i) => {
@@ -2929,7 +3082,7 @@ function paintFurniture(g, px, forPrint) {
     // 名前は入るときだけ
     const name = FURN[it.type].name.replace(/ \d+$/, '');
     const low = it.type === 'exit' || it.type === 'step' ? (it.rot ? 0 : it.d * 0.2) : 0;
-    if ((g.measureText(name).width < s.w * 0.95 || it.type === 'exit') && it.type !== 'cone' && it.type !== 'conebar') {
+    if (!r3NoNames && (g.measureText(name).width < s.w * 0.95 || it.type === 'exit') && it.type !== 'cone' && it.type !== 'conebar') {
       g.lineWidth = 3 * px; g.strokeStyle = '#fffdf8'; g.strokeText(name, x, y + low);
       g.fillStyle = cad ? '#444' : fine ? '#6b7480' : picked ? '#1769c2' : '#17365d'; g.fillText(name, x, y + low);
     }
@@ -4306,7 +4459,7 @@ function paint3D(g, W, H, st, dpr) {
     planAt(0);
     g.save(); roomPath(g); g.fillStyle = '#ece8e0'; g.fill(); g.clip();
     if (!finishFill(g, finishes.floor, box[0], box[1], box[2] - box[0], box[3] - box[1], px) && finishOf('floor', finishes.floor)) { g.globalAlpha = 0.25; g.fillStyle = finishOf('floor', finishes.floor).color; g.fill(); g.globalAlpha = 1; }
-    if (st.furn) { const keep = cleanSheet; cleanSheet = true; try { paintFurniture(g, px, true); } finally { cleanSheet = keep; } }
+    if (st.furn) { const keep = cleanSheet; cleanSheet = true; r3NoNames = true; try { paintFurniture(g, px, true); } finally { cleanSheet = keep; r3NoNames = false; } }
     g.restore();
     roomPath(g); g.strokeStyle = '#555'; g.lineWidth = 1.5 * px; g.stroke();
   };
@@ -4367,6 +4520,7 @@ function paint3D(g, W, H, st, dpr) {
   try {
     if (st.pitch > 0) drawFloor(); else drawCeil();
     walls.sort((a, b) => b.depth - a.depth).forEach(drawWall);
+    if (st.pitch > 0.02) r3Solids(st).map(so => Object.assign(so, { depth: pr.P(so.cx, so.cy, so.zc).d })).sort((a, b) => b.depth - a.depth).forEach(so => drawSolid(g, pr, dpr, so, px, planAt));
   } finally { cleanSheet = keepSheet; cad = keepCad; fine = keepFine; }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   // 見ている向きを言葉でも出す
@@ -4490,6 +4644,204 @@ function paintUp(g, W, H, st, dpr) {
   const label = '天井を真下から見上げた図(まわりの壁は天井際から外へ開いて表示・左右は見上げた向き)';
   g.font = 'bold 14px sans-serif'; const tw = g.measureText(label).width;
   g.fillStyle = '#ffffffdd'; g.fillRect(12, 12, tw + 20, 28); g.fillStyle = '#17365d'; g.textBaseline = 'middle'; g.fillText(label, 22, 26);
+}
+
+/* ---------- 立体(什器・仮設材・新設壁) ---------- */
+// 高さ(mm)。図面に高さを持たない物は一般的な目安で立てる(見た目のためだけ。数量には使わない)
+const FURN_H3 = {
+  desk: 700, desk10: 700, island: 700, chair: 450, meet4: 720, meet6: 720, round: 720, sofa: 750, low: 400,
+  cabinet: 1100, locker: 1800, shelf: 2100, copier: 1150, fridge: 1800, board: 1800, counter: 1000, plant: 1200,
+  ext: 550, hyd: 1600, sink: 850, kitchen: 850, minik: 850, cupboard: 1800, toilet: 750, urinal: 600, booth: 2000,
+  wash: 850, handwash: 800, mirror: 1800, cone: 700, conebar: 650, barricade: 800, tower: 1700,
+  sc_frame: 1700, sc_wedge: 1800, sc_single: 1800, sc_horse: 900, bucket: 700, kei: 1900, car: 1500, truck2: 2200, truck4: 2800
+};
+const FLAT3 = new Set(['route', 'cure', 'exit', 'step']);
+const TABLE3 = new Set(['desk', 'desk10', 'island', 'meet4', 'meet6', 'round', 'low']);
+const SCAF3 = new Set(['tower', 'sc_frame', 'sc_wedge', 'sc_single', 'sc_horse']);
+const FURN_COLOR3 = { locker: '#cfd5dc', cabinet: '#cfd5dc', shelf: '#cfd5dc', copier: '#e6e8eb', fridge: '#eef0f2', sofa: '#8aa0b8', chair: '#55606e',
+  toilet: '#fbfbfb', urinal: '#fbfbfb', booth: '#c9b79a', plant: '#7fa173', cone: '#f08a24', conebar: '#f2c230', barricade: '#f2c230',
+  bucket: '#5d7f9e', kei: '#e8ecef', car: '#b8c4cf', truck2: '#e8ecef', truck4: '#e8ecef', ext: '#d33b2c', hyd: '#c83b30' };
+
+const rectPoly = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+function shade3(hex, f) {
+  const n = parseInt(hex.slice(1), 16), c = v => Math.max(0, Math.min(255, Math.round(v * f)));
+  return `rgb(${c(n >> 16 & 255)},${c(n >> 8 & 255)},${c(n & 255)})`;
+}
+function r3Solids(st) {
+  const box = bounds(), out = [];
+  if (st.furn) furniture.forEach(it => {
+    if (FLAT3.has(it.type) || !FURN[it.type]) return;
+    const s = furnSize(it), x = box[0] + it.x, y = box[1] + it.y;
+    const x0 = x - s.w / 2, x1 = x + s.w / 2, y0 = y - s.h / 2, y1 = y + s.h / 2;
+    const tall = it.type === 'pillar' || it.type === 'ps' || it.type === 'eps';
+    const h = tall ? ch : Math.min(FURN_H3[it.type] || 700, ch);
+    const color = tall ? '#e9e7e2' : FURN_COLOR3[it.type] || '#f4efe4';
+    const parts = [];
+    if (TABLE3.has(it.type)) {
+      const leg = 50, ins = Math.min(80, s.w / 6, s.h / 6);
+      for (const [lx, ly] of [[x0 + ins, y0 + ins], [x1 - ins - leg, y0 + ins], [x1 - ins - leg, y1 - ins - leg], [x0 + ins, y1 - ins - leg]])
+        parts.push({ poly: rectPoly(lx, ly, lx + leg, ly + leg), z0: 0, z1: h - 30, color: '#8a8f96' });
+      parts.push({ poly: rectPoly(x0, y0, x1, y1), z0: h - 30, z1: h, color: '#efe6d3', it: null });
+    } else if (SCAF3.has(it.type)) {
+      // 支柱(スパンごと)+作業床+手すり
+      const long = s.w >= s.h, L = long ? s.w : s.h, span = it.type === 'sc_single' ? 1800 : it.type === 'sc_horse' || it.type === 'tower' ? L : 1829;
+      const bays = Math.max(1, Math.round(L / span)), post = 48.6, rail = it.type === 'sc_horse' ? 0 : 900;
+      for (let k = 0; k <= bays; k++) {
+        const a = -L / 2 + L * k / bays;
+        for (const side of it.type === 'sc_single' ? [0] : [-1, 1]) {
+          const px0 = long ? x + a - post / 2 : x + side * (s.w / 2 - post / 2) - post / 2;
+          const py0 = long ? y + side * (s.h / 2 - post / 2) - post / 2 : y + a - post / 2;
+          const cx0 = Math.min(Math.max(px0, x0), x1 - post), cy0 = Math.min(Math.max(py0, y0), y1 - post);
+          parts.push({ poly: rectPoly(cx0, cy0, cx0 + post, cy0 + post), z0: 0, z1: Math.min(h + rail, ch), color: '#6b7a86' });
+        }
+      }
+      parts.push({ poly: rectPoly(x0, y0, x1, y1), z0: h - 40, z1: h, color: '#d9bb8f' });
+      if (it.type === 'sc_frame' || it.type === 'sc_wedge' || it.type === 'tower') {
+        for (let k = 0; k < bays; k++) for (const side of [-1, 1]) {
+          const a0 = -L / 2 + L * k / bays, a1 = -L / 2 + L * (k + 1) / bays;
+          const at = a => long ? { x: x + a, y: y + side * (s.h / 2 - 25) } : { x: x + side * (s.w / 2 - 25), y: y + a };
+          const p0 = at(a0), p1 = at(a1);
+          parts.push({ line: [[p0, 0], [p1, h - 40]], color: '#6b7a86', poly: rectPoly(p0.x, p0.y, p1.x + 1, p1.y + 1), z0: 0, z1: h });
+          parts.push({ line: [[p1, 0], [p0, h - 40]], color: '#6b7a86', poly: rectPoly(p0.x, p0.y, p1.x + 1, p1.y + 1), z0: 0, z1: h });
+        }
+      }
+      if (rail) {
+        const t = 40;
+        if (long) { parts.push({ poly: rectPoly(x0, y0, x1, y0 + t), z0: Math.min(h + rail, ch) - t, z1: Math.min(h + rail, ch), color: '#6b7a86' }); parts.push({ poly: rectPoly(x0, y1 - t, x1, y1), z0: Math.min(h + rail, ch) - t, z1: Math.min(h + rail, ch), color: '#6b7a86' }); }
+        else { parts.push({ poly: rectPoly(x0, y0, x0 + t, y1), z0: Math.min(h + rail, ch) - t, z1: Math.min(h + rail, ch), color: '#6b7a86' }); parts.push({ poly: rectPoly(x1 - t, y0, x1, y1), z0: Math.min(h + rail, ch) - t, z1: Math.min(h + rail, ch), color: '#6b7a86' }); }
+      }
+    } else if (it.type === 'chair') {
+      const rot = (it.rot || 0) % 4, bk = 90;   // 背もたれは図の下側(rot で回る)
+      const back = [rectPoly(x0, y1 - bk, x1, y1), rectPoly(x0, y0, x0 + bk, y1), rectPoly(x0, y0, x1, y0 + bk), rectPoly(x1 - bk, y0, x1, y1)][rot];
+      parts.push({ poly: rectPoly(x - 40, y - 40, x + 40, y + 40), z0: 0, z1: 400, color: '#8a8f96' });
+      parts.push({ poly: rectPoly(x0, y0, x1, y1), z0: 400, z1: 460, color });
+      parts.push({ poly: back, z0: 460, z1: 900, color });
+    } else if (it.type === 'cone') {
+      parts.push({ poly: rectPoly(x0, y0, x1, y1), z0: 0, z1: 40, color: '#333' });
+      parts.push({ cone: true, cx: x, cy: y, r: s.w * 0.36, z0: 40, z1: h, color, poly: rectPoly(x - 1, y - 1, x + 1, y + 1) });
+    } else parts.push({ poly: rectPoly(x0, y0, x1, y1), z0: 0, z1: h, color, it: tall || FURN_COLOR3[it.type] ? null : it, cx: x, cy: y });
+    out.push({ parts, cx: x, cy: y, zc: h / 2 });
+  });
+  // 新設壁(建具の所は開ける)
+  partitions.forEach(w => {
+    const len = partLength(w);
+    if (len < 1) return;
+    const u = { x: (w.x2 - w.x1) / len, y: (w.y2 - w.y1) / len }, n = { x: u.y, y: -u.x };
+    const A = { x: box[0] + w.x1, y: box[1] + w.y1 }, top = Math.min(wallTop(w), ch), kind = wallKind(w);
+    const glass = kind === 'glass', color = glass ? '#cfe8f7' : kind === 'steel' ? '#e1e5ea' : '#f5f4f0';
+    const piece = (s0, s1, z0, z1, t, col, alpha) => {
+      const P = (s, d) => ({ x: A.x + u.x * s + n.x * d, y: A.y + u.y * s + n.y * d });
+      return { poly: [P(s0, -t / 2), P(s1, -t / 2), P(s1, t / 2), P(s0, t / 2)], z0, z1, color: col, alpha };
+    };
+    const parts = [], fits = (w.fits || []).slice().sort((a, b) => a.x - b.x);
+    let s = 0;
+    fits.forEach(f => {
+      if (f.x > s) parts.push(piece(s, f.x, 0, top, w.t, color, glass ? 0.55 : 1));
+      if (f.y + f.h < top) parts.push(piece(f.x, f.x + f.w, f.y + f.h, top, w.t, color, glass ? 0.55 : 1));
+      if (f.y > 0) parts.push(piece(f.x, f.x + f.w, 0, f.y, w.t, color, glass ? 0.55 : 1));
+      const type = fittingType(f), fr = 40, fcol = '#6d7782';
+      // 枠(両脇と上)
+      parts.push(piece(f.x, f.x + fr, f.y, f.y + f.h, w.t + 20, fcol, 1));
+      parts.push(piece(f.x + f.w - fr, f.x + f.w, f.y, f.y + f.h, w.t + 20, fcol, 1));
+      parts.push(piece(f.x, f.x + f.w, f.y + f.h - fr, f.y + f.h, w.t + 20, fcol, 1));
+      if (type !== 'opening') {
+        const clear = type === 'glass' || type === 'fix' || type === 'sash' || type === 'auto';
+        const leafColor = clear ? '#bfe0f2' : '#c8a57a', alpha = clear ? 0.6 : 1, top = f.y + f.h - fr;
+        const side = f.out ? 1 : -1;   // 開く側(壁の面から)
+        const P = (s, d) => ({ x: A.x + u.x * s + n.x * d, y: A.y + u.y * s + n.y * d });
+        const leafAt = (hs, len, dir) => {   // 吊元 hs から壁と直角に開いた扉(厚み36)
+          const a = P(hs, side * w.t / 2), b = P(hs, side * (w.t / 2 + len));
+          const ox = u.x * 18 * dir, oy = u.y * 18 * dir;
+          return { poly: [{ x: a.x - ox, y: a.y - oy }, { x: a.x + ox, y: a.y + oy }, { x: b.x + ox, y: b.y + oy }, { x: b.x - ox, y: b.y - oy }], z0: f.y + 10, z1: top - 10, color: leafColor, alpha };
+        };
+        if (isSwing(type)) {
+          const leaves = type === 'double' ? 2 : 1, lw = (f.w - fr * 2) / leaves;
+          if (leaves === 2) { parts.push(leafAt(f.x + fr + 18, lw, 1)); parts.push(leafAt(f.x + f.w - fr - 18, lw, -1)); }
+          else { const hinge = f.flip ? f.x + f.w - fr - 18 : f.x + fr + 18; parts.push(leafAt(hinge, lw, 1)); }
+        } else if (type === 'slide') {
+          // 片引戸: 扉は壁の面に沿って、半分ほど引いた位置
+          const lw = f.w - fr * 2, off = (f.flip ? -1 : 1) * lw * 0.55, d0 = side * (w.t / 2 + 25);
+          parts.push(piece(f.x + fr + off, f.x + fr + off + lw, f.y + 10, top - 10, 36, leafColor, alpha));
+          parts[parts.length - 1].poly = parts[parts.length - 1].poly.map(q => ({ x: q.x + n.x * d0, y: q.y + n.y * d0 }));
+        } else if (type === 'fold') {
+          const lw = (f.w - fr * 2) / 4;
+          parts.push(piece(f.x + fr, f.x + fr + lw, f.y + 10, top - 10, 120, leafColor, alpha));
+        } else {
+          // 引違い・自動ドア・サッシ・FIX: 2枚を少しずらして開口内に
+          const lw = (f.w - fr * 2) / 2 + 20;
+          parts.push(piece(f.x + fr, f.x + fr + lw, f.y + 10, top - 10, 30, leafColor, alpha));
+          const p2 = piece(f.x + f.w - fr - lw, f.x + f.w - fr, f.y + 10, top - 10, 30, leafColor, alpha);
+          p2.poly = p2.poly.map(q => ({ x: q.x + n.x * 35, y: q.y + n.y * 35 }));
+          parts.push(p2);
+        }
+      }
+      s = Math.max(s, f.x + f.w);
+    });
+    if (s < len) parts.push(piece(s, len, 0, top, w.t, color, glass ? 0.55 : 1));
+    out.push({ parts, cx: A.x + u.x * len / 2, cy: A.y + u.y * len / 2, zc: top / 2 });
+  });
+  return out;
+}
+function drawSolid(g, pr, dpr, so, px, planAt) {
+  const screen = (q, z) => pr.P(q.x, q.y, z);
+  const parts = so.parts.map(p => {
+    const cx = p.poly.reduce((s, q) => s + q.x, 0) / p.poly.length, cy = p.poly.reduce((s, q) => s + q.y, 0) / p.poly.length;
+    return Object.assign({}, p, { pcx: cx, pcy: cy, d: pr.P(cx, cy, (p.z0 + p.z1) / 2).d });
+  }).sort((a, b) => a.z1 - b.z1 || b.d - a.d);
+  parts.forEach(p => {
+    if (p.line) {
+      g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const [[a, za], [b, zb]] = p.line, A = screen(a, za), B = screen(b, zb);
+      g.strokeStyle = p.color; g.lineWidth = 1.4; g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.stroke();
+      g.restore(); return;
+    }
+    if (p.cone) {
+      g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const c0 = screen({ x: p.cx, y: p.cy }, p.z0), top = screen({ x: p.cx, y: p.cy }, p.z1);
+      const e = screen({ x: p.cx + p.r, y: p.cy }, p.z0), f2 = screen({ x: p.cx, y: p.cy + p.r }, p.z0);
+      const rx = Math.max(Math.hypot(e.x - c0.x, e.y - c0.y), Math.hypot(f2.x - c0.x, f2.y - c0.y));
+      const ry = Math.max(2, Math.abs(f2.y - c0.y), Math.abs(e.y - c0.y));
+      g.beginPath(); g.moveTo(c0.x - rx, c0.y); g.lineTo(top.x, top.y); g.lineTo(c0.x + rx, c0.y); g.ellipse(c0.x, c0.y, rx, ry, 0, 0, Math.PI); g.closePath();
+      const gr = g.createLinearGradient(c0.x - rx, 0, c0.x + rx, 0); gr.addColorStop(0, shade3(p.color, 1.05)); gr.addColorStop(1, shade3(p.color, 0.75));
+      g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(40,48,58,0.6)'; g.lineWidth = 0.8; g.stroke();
+      // 白い反射帯
+      const band = (t0, t1) => { const yA = c0.y + (top.y - c0.y) * t0, yB = c0.y + (top.y - c0.y) * t1, wA = rx * (1 - t0), wB = rx * (1 - t1), xA = c0.x + (top.x - c0.x) * t0, xB = c0.x + (top.x - c0.x) * t1;
+        g.beginPath(); g.moveTo(xA - wA, yA); g.lineTo(xA + wA, yA); g.lineTo(xB + wB, yB); g.lineTo(xB - wB, yB); g.closePath(); g.fillStyle = '#f4f4f0'; g.fill(); };
+      band(0.35, 0.5); band(0.62, 0.74);
+      g.restore(); return;
+    }
+    const pts = p.poly, m = pts.length;
+    g.save();
+    g.globalAlpha = p.alpha || 1;
+    // 側面(こちらを向いている面だけ)
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < m; i++) {
+      const a = pts[i], b = pts[(i + 1) % m];
+      let nx = b.y - a.y, ny = -(b.x - a.x);
+      const mx = (a.x + b.x) / 2 - p.pcx, my = (a.y + b.y) / 2 - p.pcy;
+      if (nx * mx + ny * my < 0) { nx = -nx; ny = -ny; }
+      const l = Math.hypot(nx, ny) || 1;
+      const facing = (nx * pr.s + ny * pr.c) / l;
+      if (facing <= 0) continue;
+      const q = [screen(a, p.z0), screen(b, p.z0), screen(b, p.z1), screen(a, p.z1)];
+      g.beginPath(); q.forEach((v, k) => k ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.closePath();
+      g.fillStyle = shade3(p.color, 0.72 + 0.18 * facing); g.fill();
+      g.strokeStyle = 'rgba(40,48,58,0.55)'; g.lineWidth = 0.8; g.stroke();
+    }
+    // 天端
+    planAt(p.z1);
+    g.beginPath(); pts.forEach((v, k) => k ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.closePath();
+    g.fillStyle = shade3(p.color, 1.02); g.fill();
+    if (p.it) {   // 箱物の天端には平面の記号を描く(複合機・ロッカーなど)
+      g.save(); g.clip();
+      const keep = cleanSheet; cleanSheet = true;
+      try { paintFurnItem(g, p.cx, p.cy, p.it, px, '#4a5563'); } finally { cleanSheet = keep; }
+      g.restore();
+      g.beginPath(); pts.forEach((v, k) => k ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.closePath();
+    }
+    g.strokeStyle = 'rgba(40,48,58,0.7)'; g.lineWidth = 1 * px; g.stroke();
+    g.restore();
+  });
 }
 
 </script>
@@ -4766,8 +5118,11 @@ function takeoffRows() {
   const ranM = lengthOf(ran);
   // ランマオープンは壁ごとの高さで面積を出す
   const ranArea = ran.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
-  const faceArea = partM * H + ranArea;
-  const faceCalc = [partM ? `${n2(partM)}m×CH${n2(H)}` : '', ranArea ? `ランマ開${n2(ranM)}m分${n2(ranArea)}㎡` : ''].filter(Boolean).join('+');
+  // 新設壁の建具: ボードの面積から開口を引き、建具と建具開口補強を自動で数える
+  const pfits = partitions.flatMap(w => (w.fits || []).map(f => ({ f, w })));
+  const pfArea = pfits.filter(x => isStud(x.w)).reduce((s, x) => s + x.f.w * x.f.h / 1e6, 0);
+  const faceArea = Math.max(0, partM * H + ranArea - pfArea);
+  const faceCalc = [partM ? `${n2(partM)}m×CH${n2(H)}` : '', ranArea ? `ランマ開${n2(ranM)}m分${n2(ranArea)}㎡` : ''].filter(Boolean).join('+') + (pfArea ? `−建具開口${n2(pfArea)}㎡` : '');
   // 天井の補修は、天井に当たっていた壁だけ
   const demoM = lengthOf(demos.filter(w => wallKind(w) !== 'ranma'));
   // 解体
@@ -4792,7 +5147,9 @@ function takeoffRows() {
     add('LGS・PB', open ? '造作壁ランマオープン 軽量下地(新設)' : '造作壁 軽量下地(新設)', `壁厚${w.t} 角スタッド${pitch}`, `${n2(m)}m×${open ? 'H' : 'CH'}${n2(top)}`, m * top, '㎡', '仮', open ? '欄間は開放。天端の固定方法を確認' : '天井までの高さで計算');
   });
   add('LGS・PB', '石膏ボード張り(新設・両面)', `吉野石膏 タイガーボード(GB-R)t12.5 ${o.layers}枚張り`, `(${faceCalc})×2面×${o.layers}枚`, faceArea * 2 * o.layers, '㎡', '仮', 'ロス別');
-  add('LGS・PB', '建具開口補強', '図面に指定なし(想定: LGS開口補強材)', `新設建具 ${o.newDoors}か所`, o.newDoors, '箇所', '要確認', '※要確認 建具の寸法');
+  const doorsAll = o.newDoors + pfits.filter(x => isStud(x.w)).length;
+  add('LGS・PB', '建具開口補強', '図面に指定なし(想定: LGS開口補強材 C-65×30×10 t1.6)', [pfits.length ? `新設壁の建具 ${pfits.filter(x => isStud(x.w)).length}か所` : '', o.newDoors ? `手入力 ${o.newDoors}か所` : ''].filter(Boolean).join('+') || '0か所', doorsAll, '箇所', '要確認', '※要確認 建具の寸法');
+  pfits.forEach(({ f, w }) => add('建具', `${FITTINGS[fittingType(f)].name}(新設)`, `W${f.w}×H${f.h}(${WALL_KINDS[wallKind(w)].name}に設置)`, '1か所', 1, '箇所', '要確認', '※要確認 品番・枠・金物'));
   add('LGS・PB', '天井補修', '壁の撤去ライン', `撤去の長さ ${n2(demoM)}m`, demoM, 'm', '要確認', '※要確認 天井の仕上げ');
 
   // クロス
@@ -4826,6 +5183,10 @@ function takeoffRows() {
     otherList.filter(x => x.f.key === 'sheet').forEach(x => {
       add('シート', '既存シート剥がし', `現状: ${finishLabel('wall', x.f)}`, `${x.faces.join('・')}(開口を除く)`, x.area, '㎡');
       add('シート', 'シート貼り(既存壁)', '図面に指定なし', `${x.faces.join('・')}(開口を除く)`, x.area, '㎡', '要確認', '※要確認 品番');
+    });
+    otherList.filter(x => x.f.key === 'ceral' || x.f.key === 'keical').forEach(x => {
+      const nm = x.f.key === 'ceral' ? 'セラール' : '化粧ケイカル板';
+      add('化粧板', `既存${nm} 張替え`, `現状: ${finishLabel('wall', x.f)}`, `${x.faces.join('・')}(開口を除く)`, x.area, '㎡', '要確認', '※要確認 張替えか現状のままか・品番');
     });
   }
 
@@ -4874,7 +5235,7 @@ function takeoffRows() {
   lgsTakeoff(add);
   rows.push(...hiroiRows());   // 元請の図面から拾った壁
   // 工種の順にそろえる(同じ工種は続ける)
-  const order = ['解体', '自動ドア', 'LGS・PB', 'パーテーション', 'クロス', '塗装', 'シート', '仕上げ床', '巾木', 'その他'];
+  const order = ['解体', '自動ドア', 'LGS・PB', 'パーテーション', '建具', 'クロス', '塗装', 'シート', '化粧板', '仕上げ床', '巾木', 'その他'];
   return rows.sort((a, b) => order.indexOf(a.trade) - order.indexOf(b.trade));
 }
 
@@ -9053,6 +9414,7 @@ function render() {
   else if (mode === 'sheet') renderSheet();
   else renderCeil();
   if (finishPick && model && mode !== 'note') $('#hint').textContent = finishHint();
+  else if (basePick && model && (mode === 'elev' || mode === 'plan')) $('#hint').textContent = '巾木: 入れたい面(壁)をタップしてください。終わるときは「閉じる」';
   if (mode !== 'note' && mode !== 'sheet' && model) $('#sum').innerHTML = mode === 'ceil' ? ceilSummary() : mode === 'lay' ? laySummary() : summary();
 }
 
@@ -9326,6 +9688,7 @@ function paintPlan(g, px, forPrint) {
   });
 
   paintPartitions(g, px, forPrint);
+  paintPartFits(g, px, forPrint);
   paintFurniture(g, px, forPrint);
 
   openings.forEach((o, k) => {
@@ -9707,6 +10070,7 @@ function fitError(o) {
   return null;
 }
 function placeFitting(screen) {
+  if (placePartFit(screen)) return;
   const face = pickEdge(screen);
   if (face === null) return;
   const t = FITTINGS[placing], w = wallFrame(face), q = toWorld(screen, views.plan);
@@ -10056,7 +10420,7 @@ cv.addEventListener('pointerdown', e => {
   const finger = e.pointerType === 'touch' && penSeen;   // ペン使用中の指は移動だけ
   tapStart = p;
   cancelPress();
-  if (finishPick && model && (mode === 'plan' || mode === 'elev' || mode === 'ceil')) { gesture = { pan: p, finTap: true }; return; }
+  if ((finishPick || (basePick && mode !== 'ceil')) && model && (mode === 'plan' || mode === 'elev' || mode === 'ceil')) { gesture = { pan: p, finTap: true }; return; }
   if (exTool && model && !finger && exStart(p)) { render(); return; }
   if (mode === 'plan' && model && demoMode && !finger) { startDemo(p); render(); return; }
   if (mode === 'plan' && model && !measureMode && !demoMode && !partMode && !placing && !placingFurn && (pinMode || pickPin(p) !== null)) { gesture = { pan: p, pinTap: true }; return; }
@@ -10067,6 +10431,8 @@ cv.addEventListener('pointerdown', e => {
   }
   if (mode === 'plan' && model && partMode && !finger) { startPartition(p); render(); return; }
   if (mode === 'plan' && model && !placing && !partMode) {
+    const pf = placingFurn ? null : pickPartFit(p);
+    if (pf) { gesture = { tapPF: pf, pan: p }; return; }
     const k = placingFurn ? null : pickFitting(p);
     if (k !== null) { startDrag('open', k, p, e.timeStamp); return; }
     const f = pickFurn(p);
@@ -10162,7 +10528,7 @@ function end(e) {
   }
   if (gesture && gesture.finTap) {
     gesture = null;
-    return tap ? applyFinish(p) : render();
+    return tap ? (basePick ? applyBaseTap(p) : applyFinish(p)) : render();
   }
   if (gesture && gesture.newPart) return endPartition();
   if (gesture && gesture.measure) return endMeasure();
@@ -10170,6 +10536,13 @@ function end(e) {
   if (gesture && gesture.pinTap) {
     gesture = null;
     return tap ? pinTapped(p) : render();
+  }
+  if (gesture && gesture.tapPF) {
+    const pf = gesture.tapPF;
+    gesture = null;
+    if (!tap) return render();
+    selPF = pf; sel = null; selFit = null; selPart = null; selFurn = null;
+    showPartFitPanel(); return render();
   }
   if (gesture && gesture.tapMeasure !== undefined) {
     const k = gesture.tapMeasure;
@@ -10197,7 +10570,7 @@ function end(e) {
     if (placing) return placeFitting(p);
     if (placingFurn) return placeFurn(p);
     if (exTap(p)) { sel = null; selFit = null; selPart = null; selFurn = null; return; }
-    selPart = null; selFurn = null;
+    selPart = null; selFurn = null; selPF = null;
     selFit = pickFitting(p);
     if (selFit !== null) { sel = null; showFitPanel(); return; }
     sel = pickEdge(p); showEdgePanel(); return;
