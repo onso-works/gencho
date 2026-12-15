@@ -312,6 +312,67 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #focussave .dot.ok{background:#22a85a}#focussave .dot.err{background:#e53935}#focussave .dot.wait{background:#ff9800}#focussave .dot.send{background:#2f86d6}
 #focuspill button:disabled{opacity:.45}
 #backbtn,#nextbtn{min-width:40px;font-size:15px}
+
+/* ---------- 順番に進める画面 ---------- */
+#flownav,#flowfoot{display:none}
+body.guide header>b,body.guide header>button[data-mode],body.guide #qtybtn{display:none}
+body.guide:not(.s1) #checkbtn{display:none}
+body.guide #flownav{display:flex;align-items:center;gap:10px;flex:1}
+#flownav .steps{display:flex;gap:4px;margin:0 auto}
+#flownav .steps button{background:transparent!important;border:0!important;border-bottom:4px solid transparent!important;border-radius:0;color:#ffffffb0!important;display:flex;align-items:center;gap:7px;font-size:15px;white-space:nowrap}
+#flownav .steps button i{font-style:normal;width:23px;height:23px;border-radius:50%;border:2px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:12px}
+#flownav .steps button.on{color:#fff!important;border-bottom-color:#4fd1b5!important}
+#flownav .steps button.on i{background:#4fd1b5;border-color:#4fd1b5;color:#0b1f3a}
+body.guide:not(.more) .adv,body.guide.s1:not(.more) .g-hiroi{display:none!important}
+body.guide.qtyopen .bar,body.guide.qtyopen #fitfab,body.guide.qtyopen #sum,body.guide.qtyopen #panel{display:none!important}
+body.guide #flowfoot{display:flex;align-items:center;gap:10px;background:#fff;border-top:1px solid #d5dbe3;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom));overflow-x:auto;flex:none}
+body.focus #flowfoot{display:none}
+#flowfoot button{min-height:46px;white-space:nowrap;border-radius:11px;font-weight:bold}
+#flowfoot .sub{display:flex;background:#fff;border:1px solid #c9d3df;border-radius:13px;padding:3px;gap:3px}
+#flowfoot .sub[hidden]{display:none}
+#flowfoot .sub button{border:0;min-height:40px;background:transparent}
+#flowfoot .sub button.on{background:#17365d;color:#fff}
+#flowmore[hidden]{display:none}
+#flownext{margin-left:auto;background:#12a88a!important;border-color:#12a88a!important;color:#fff!important;font-size:16px;padding:0 24px}
+#flowhome{position:fixed;inset:0;z-index:6;background:#eef2f7;overflow:auto;-webkit-overflow-scrolling:touch}
+#flowhome[hidden],#flowqty[hidden],#flowload[hidden]{display:none!important}
+#flowhome .top{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#132a45,#17365d 70%,#17505c);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));font-size:16px}
+#flowhome .top button{margin-left:auto;background:transparent;border:1px solid #ffffff88;color:#fff;border-radius:10px;padding:8px 14px}
+#flowhome .body{max-width:920px;margin:0 auto;padding:24px 18px}
+#flowhome h1{font-size:21px;margin-bottom:14px}
+#flowhome h2{font-size:15px;color:#566;margin:26px 0 10px}
+#flowhome .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#flowhome .big{background:#fff;border:2px solid #c9d3df;border-radius:18px;padding:22px;text-align:left}
+#flowhome .big.on{border-color:#12a88a;background:#f0fbf8}
+#flowhome .big b{display:block;font-size:21px;color:#17365d;margin-bottom:8px}
+#flowhome .big span{display:block;font-size:14px;line-height:1.7;color:#566}
+#flowform{display:flex;gap:10px;align-items:flex-end;margin-top:14px}
+#flowform[hidden]{display:none}
+#flowform label{flex:1;font-size:13px;color:#566}
+#flowform input{display:block;width:100%;font-size:18px;padding:12px;margin-top:4px;border:1px solid #c9d3df;border-radius:11px}
+#flowform button{background:#12a88a;color:#fff;border:0;border-radius:11px;font-size:17px;font-weight:bold;padding:14px 28px}
+#flowhome .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid #d5dbe3;border-radius:13px;padding:12px 14px;margin-bottom:8px}
+#flowhome .row>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+#flowhome .row b{font-size:16px}
+#flowhome .row small{display:block;color:#778;font-size:12px;margin-top:2px}
+#flowhome .tag{font-size:12px;font-weight:bold;border-radius:20px;padding:5px 12px;white-space:nowrap}
+#flowhome .t1{background:#e3f5ef;color:#0b7a63}#flowhome .t2{background:#e4eefb;color:#1769c2}#flowhome .t3{background:#fff1e3;color:#b45309}
+#flowqty{position:absolute;inset:0;z-index:5;background:#eef2f7;overflow:auto;-webkit-overflow-scrolling:touch}
+#flowqty .wrap{max-width:920px;margin:0 auto;padding:16px}
+#flowqty table{width:100%;border-collapse:collapse;background:#fff}
+#flowqty th{background:#1F3864;color:#fff;text-align:left;padding:9px 10px;font-size:13px}
+#flowqty td{padding:9px 10px;border-bottom:1px solid #e3e8ef}
+#flowqty td.n{text-align:right;font-weight:bold;white-space:nowrap}
+#flowqty tr.check td{background:#FFF2CC}
+#flowqty .out{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+#flowqty .out button{background:#fff;border:1px solid #c9d3df;border-radius:14px;padding:14px;text-align:left}
+#flowqty .out b{display:block;font-size:16px;color:#17365d;margin-bottom:4px}
+#flowqty .out span{font-size:12px;color:#667}
+#flowqty .none,#flowqty .note,#flowhome .none{color:#667;line-height:1.7;margin-top:10px;font-size:13px}
+#flowload{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:4;background:#fff;border:1px solid #c9d3df;border-radius:16px;box-shadow:0 8px 24px #0002;padding:20px;text-align:center;white-space:nowrap}
+#flowload span{display:flex;gap:10px;margin-top:14px;justify-content:center}
+#flowload button{background:#1769c2;color:#fff;border:0;border-radius:11px;padding:13px 20px;font-weight:bold}
+@media(max-width:700px){#flowhome .two{grid-template-columns:1fr}#flowqty .out{grid-template-columns:1fr 1fr}#flownav .steps button{font-size:13px;padding:6px 4px}}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -322,11 +383,14 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #entrance svg{width:130px;filter:drop-shadow(0 0 28px #4fd1b599)}
 #entrance h1{font-size:34px;letter-spacing:.12em}
 #entrance p{font-size:13px;letter-spacing:.2em;color:#a9c4cf}
-#entrance button{margin-top:22px;padding:14px 56px;font-size:17px;font-weight:bold;border:0;border-radius:40px;background:#4fd1b5;color:#0b1a30}
+#entrance button{width:min(320px,86vw);padding:13px 20px;font-size:19px;font-weight:bold;border:2px solid #4fd1b5;border-radius:18px;background:#4fd1b5;color:#0b1a30}
+#entrance button small{display:block;font-size:12px;font-weight:normal;margin-top:3px}
+#entrance #enter{margin-top:22px}
+#entrance #enterfull{background:transparent;color:#fff}
 </style>
 </head>
 <body>
-<div id="entrance"><svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg><h1>現調ノート</h1><p>オンソー有限会社</p><button id="enter">調査を開始</button></div>
+<div id="entrance"><svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg><h1>現調ノート</h1><p>オンソー有限会社</p><button id="enter">順番に進める<small>現調 → 図面 → 数量</small></button><button id="enterfull">全機能で開く<small>今までと同じ画面</small></button></div>
 <header>
   <b>現調ノート</b>
   <button data-mode="note" class="on">野帳</button>
@@ -3748,6 +3812,7 @@ async function openSaves() {
     <div id="dbx"></div>
     <div class="row"><b style="flex:1">バックアップファイル</b><button id="bkout">書き出す</button><button id="bkin">ファイルから戻す</button></div>
     <button id="snew">新しい現場を始める</button>
+    <button id="sflow">${flowOn ? '全機能の画面に切り替える' : '「順番に進める」画面に切り替える'}</button>
   </div>`;
   document.body.appendChild(box);
   const q = s => box.querySelector(s);
@@ -3778,6 +3843,7 @@ async function openSaves() {
     });
   };
   q('#sclose').onclick = () => box.remove();
+  q('#sflow').onclick = () => { box.remove(); flowSet(!flowOn); };
   q('#bkout').onclick = bkExport;
   q('#bkin').onclick = () => bkImport(box);
   const auto = async () => { q('#sauto').textContent = bkStatusText(!window.claude && !!(await dbxLoad()).refresh); };
@@ -9513,6 +9579,233 @@ function sideBar() {
 
 </script>
 <script>
+// 「順番に進める」画面。今までの画面(全機能)の上にかぶせるだけで、データと道具は同じものを使う
+// 現場一覧(測って描く／図面をもらって拾う／続きから) → ①現調 → ②図面 → ③数量・出力
+let flowOn = false, flowStep = 1, flowKind = 'measure', flowMore = false;
+const FLOW_NAMES = { 1: '① 現調', 2: '② 図面', 3: '③ 数量・出力' };
+const flowStore = () => { try { return JSON.parse(localStorage.getItem('gencho-flow') || '{}'); } catch (e) { return {}; } };
+// 現場ごとに「始め方」と「どの段階か」を覚える
+function flowRemember() {
+  if (!siteName) return;
+  const all = flowStore();
+  all[siteName] = { kind: flowKind, step: flowStep };
+  try { localStorage.setItem('gencho-flow', JSON.stringify(all)); } catch (e) {}
+}
+const flowHasWork = () => !!(model || solid || memos.length || pages.some(p => p.strokes.length || p.src));
+const flowEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// 帯の中で、ふだんは隠して「その他の機能」で出すもの
+function flowMarkTools() {
+  const group = (bar, title) => [...document.querySelectorAll(bar + ' > .grp')].find(g => g.firstChild.textContent === title);
+  const adv = (bar, title, pick) => { const g = group(bar, title); if (g) [...g.lastChild.children].forEach((el, i) => { if (!pick || pick.includes(i)) el.classList.add('adv'); }); };
+  adv('#bar-plan', '現況調査', [0, 2]);
+  adv('#bar-plan', '部材配置', [1, 2]);
+  adv('#bar-plan', '図面');
+  ['#redraw', '#noteclear', '#elevclear', '#elevpage', '#memoelev', '#ceilpage', '#memoceil'].forEach(id => { const b = $(id); if (b) b.classList.add('adv'); });
+  [['#bar-note', '拾い出し', 'g-hiroi'], ['#bar-note', '読込', 'g-load']].forEach(([bar, title, cls]) => { const g = group(bar, title); if (g) g.classList.add(cls); });
+}
+
+function initFlow() {
+  flowMarkTools();
+  const header = document.querySelector('header');
+  const nav = document.createElement('span');
+  nav.id = 'flownav';
+  nav.innerHTML = '<button id="flowlist">← 現場</button><span class="steps">'
+    + [1, 2, 3].map(n => `<button data-step="${n}"><i>${n}</i>${FLOW_NAMES[n].slice(2)}</button>`).join('') + '</span>';
+  header.insertBefore(nav, header.querySelector('.headright'));
+  nav.querySelector('#flowlist').onclick = flowHome;
+  nav.querySelectorAll('[data-step]').forEach(b => b.onclick = () => flowGo(+b.dataset.step));
+
+  const foot = document.createElement('div');
+  foot.id = 'flowfoot';
+  foot.innerHTML = '<button id="flowback"></button>'
+    + '<span class="sub"><button data-sub="note">元の図面</button><button data-sub="plan">平面</button><button data-sub="elev">展開</button><button data-sub="ceil">天井</button><button data-sub="lay" class="adv">割付</button></span>'
+    + '<button id="flowmore"></button><button id="flownext"></button>';
+  document.body.insertBefore(foot, $('#panel'));
+  foot.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { flowStep = 2; flowSetMode(b.dataset.sub); });
+  $('#flowmore').onclick = () => { flowMore = !flowMore; flowSync(); window.dispatchEvent(new Event('resize')); };
+  $('#flowback').onclick = () => {
+    if (mode === 'sheet') return flowGo(3);
+    if (flowStep === 1) return flowHome();
+    flowGo(flowStep - 1);
+  };
+  $('#flownext').onclick = () => flowStep === 3 ? flowHome() : flowGo(flowStep + 1);
+
+  const home = document.createElement('div');
+  home.id = 'flowhome'; home.hidden = true;
+  document.body.append(home);
+  const qty = document.createElement('div');
+  qty.id = 'flowqty'; qty.hidden = true;
+  $('#stage').append(qty);
+
+  if (!document.getElementById('entrance') && localStorage.getItem('gencho-ui') === 'guide') setTimeout(() => flowSet(true), 0);
+}
+
+// 全機能 ⇔ 順番に進める
+function flowSet(on) {
+  flowOn = on;
+  try { localStorage.setItem('gencho-ui', on ? 'guide' : 'full'); } catch (e) {}
+  document.body.classList.toggle('guide', on);
+  if (!on) { $('#flowhome').hidden = true; $('#flowqty').hidden = true; window.dispatchEvent(new Event('resize')); return; }
+  flowHome();
+}
+function flowSetMode(m) {
+  if (m === 'note') {
+    const i = pages.findIndex(p => p.src);
+    if (i >= 0 && !pages[cur].src) { cur = i; views.note = null; }
+  }
+  setMode(m);
+}
+function flowGo(step) {
+  flowStep = step; flowMore = false;
+  if (step === 1) setMode('note');
+  else if (step === 2) flowSetMode(flowKind === 'pdf' && !model ? 'note' : 'plan');
+  else setMode(model ? 'plan' : 'note');
+  flowRemember();
+}
+// 画面(mode)が変わるたびに、上の段階と下の帯を合わせる
+function flowSync() {
+  const qty = $('#flowqty');
+  if (!qty) return;
+  if (!flowOn) { qty.hidden = true; return; }
+  if (['plan', 'elev', 'ceil', 'lay'].includes(mode) && flowStep === 1) flowStep = 2;
+  if (mode === 'sheet') flowStep = 3;
+  const cls = document.body.classList;
+  [1, 2, 3].forEach(n => cls.toggle('s' + n, flowStep === n));
+  cls.toggle('more', flowMore);
+  document.querySelectorAll('#flownav [data-step]').forEach(b => b.classList.toggle('on', +b.dataset.step === flowStep));
+  document.querySelector('#flowfoot .sub').hidden = flowStep !== 2;
+  document.querySelectorAll('#flowfoot [data-sub]').forEach(b => b.classList.toggle('on', b.dataset.sub === mode));
+  $('#flowmore').hidden = flowStep === 3;
+  $('#flowmore').textContent = flowMore ? 'たたむ ▴' : 'その他の機能 ▾';
+  $('#flowback').textContent = mode === 'sheet' ? '← 数量へ' : flowStep === 1 ? '← 現場一覧' : flowStep === 2 ? '← 現調へ' : '← 図面へ';
+  $('#flownext').textContent = flowStep === 1 ? '次へ:図面 →' : flowStep === 2 ? '次へ:数量 →' : '現場一覧へ';
+  const showQty = flowStep === 3 && mode !== 'sheet';
+  if (showQty && qty.hidden) flowQty();
+  qty.hidden = !showQty;
+  cls.toggle('qtyopen', showQty);
+  flowTip();
+}
+// ②で、図面がまだない時の案内
+function flowTip() {
+  let tip = $('#flowload');
+  const need = flowOn && flowStep === 2 && mode === 'note' && flowKind === 'pdf' && !pages.some(p => p.src);
+  if (!need) { if (tip) tip.hidden = true; return; }
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'flowload';
+    tip.innerHTML = '<b>元請の図面を読み込んでください</b><span><button id="flowfile">この端末から</button><button id="flowdbx">Dropboxから</button></span>';
+    $('#stage').append(tip);
+    $('#flowfile').onclick = () => $('#open').click();
+    $('#flowdbx').onclick = () => $('#dbxopen').click();
+  }
+  tip.hidden = false;
+}
+
+/* ---------- ③ 数量・出力 ---------- */
+function flowQty() {
+  const box = $('#flowqty');
+  const rows = model || hiroiRows().length ? takeoffRows() : [];
+  box.innerHTML = '<div class="wrap">'
+    + (rows.length
+      ? '<table><tr><th>工種</th><th>項目</th><th>数量</th><th>確認</th></tr>'
+        + rows.map(r => `<tr class="${r.status === '要確認' ? 'check' : ''}"><td>${flowEsc(r.trade)}</td><td>${flowEsc(r.item)}</td><td class="n">${flowEsc(r.qty)} ${flowEsc(r.unit)}</td><td>${flowEsc(r.status)}</td></tr>`).join('') + '</table>'
+      : '<p class="none">まだ数量がありません。「② 図面」で部屋の形を描くか、元の図面で「LGS・PB」をなぞると、ここに出ます。</p>')
+    + '<div class="out">'
+    + '<button data-out="sheet"><b>清書図面</b><span>お客様・元請に見せるA3の図面</span></button>'
+    + '<button data-out="pdf"><b>PDF出力</b><span>図面・数量・調査項目をまとめる</span></button>'
+    + '<button data-out="csv"><b>数量を書き出す</b><span>見積に使うExcel用の表(CSV)</span></button>'
+    + '<button data-out="opt"><b>数量の条件</b><span>部屋の名前・ボードの枚数など</span></button>'
+    + '</div><p class="note">下請への見積依頼から先は、帳票管理などを使います。</p></div>';
+  box.querySelectorAll('[data-out]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const k = b.dataset.out;
+    if (k === 'sheet') { if (!model) return say('清書図面は、平面図を描くと作れます'); return setMode('sheet'); }
+    if (k === 'pdf') return $('#pdfall').click();
+    if (!rows.length) return say('まだ数量がありません');
+    if (k === 'csv') return saveFile(`${(siteName || '現調ノート').replace(/[\\/:*?"<>|]/g, '_')}_数量表_${today()}.csv`, new Blob([takeoffCsv()], { type: 'text/csv' }));
+    openTakeoff();
+    const close = document.querySelector('.sheet #tclose');
+    if (close) close.addEventListener('click', flowQty);
+  });
+}
+
+/* ---------- 現場一覧 ---------- */
+async function flowHome() {
+  if (typeof flowReady !== 'undefined') await flowReady;
+  const home = $('#flowhome');
+  if (!flowOn) return;
+  const list = db ? (await dbGet('saves')) || [] : [];
+  const info = flowStore();
+  const row = (name, when, step, current) => `<button class="row" data-site="${flowEsc(name)}"><span><b>${flowEsc(name || '名前を付けていない作業')}</b><small>${when}</small></span><span class="tag t${step}">${current ? '作業中・' : ''}${FLOW_NAMES[step]}</span></button>`;
+  const stepOf = name => (info[name] || {}).step || 1;
+  let rows = list.map(s => row(s.name, new Date(s.time).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + ' に更新', stepOf(s.name), s.name === siteName)).join('');
+  if (!siteName && flowHasWork()) rows = row('', '今の画面の内容', model ? 2 : 1, true) + rows;
+  home.innerHTML = '<div class="top"><b>現調ノート</b><button id="flowfull">全機能の画面へ</button></div><div class="body">'
+    + '<h1>新しい現場を始める</h1><div class="two">'
+    + '<button class="big" data-new="measure"><b>測って描く</b><span>図面がない現場。写真とメモを取り、手描きで平面図を作ります。</span></button>'
+    + '<button class="big" data-new="pdf"><b>図面をもらって拾う</b><span>元請から図面が届いている現場。読み込んで、書き足して数量を拾います。</span></button>'
+    + '</div><form id="flowform" hidden><label>現場名<input id="flowname" type="text" maxlength="40" placeholder="例: 〇〇ビル5階" autocomplete="off"></label><button type="submit">始める</button></form>'
+    + '<h2>続きから</h2>' + (rows || '<p class="none">まだありません</p>') + '</div>';
+  home.hidden = false;
+  $('#flowfull').onclick = () => flowSet(false);
+  let kind = 'measure';
+  home.querySelectorAll('[data-new]').forEach(b => b.onclick = () => {
+    kind = b.dataset.new;
+    home.querySelectorAll('[data-new]').forEach(x => x.classList.toggle('on', x === b));
+    $('#flowform').hidden = false; $('#flowname').focus();
+  });
+  $('#flowform').onsubmit = e => { e.preventDefault(); flowNew(kind, $('#flowname').value.trim()); };
+  home.querySelectorAll('[data-site]').forEach(b => b.onclick = () => flowOpen(b.dataset.site, list));
+}
+let flowBusy = false;
+// 今の作業を失わないように保存してから切り替える(名前がなければ日時の名前を付ける)
+async function flowKeep() {
+  if (!db) return !flowHasWork();
+  if (siteName) return saveAs(siteName);
+  if (!flowHasWork()) return true;
+  const d = new Date();
+  return saveAs(`名前なし ${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
+}
+function flowEnter(kind, step) {
+  flowKind = kind; flowStep = step; flowMore = false;
+  $('#flowhome').hidden = true; $('#flowqty').hidden = true;
+  window.dispatchEvent(new Event('resize'));
+  flowGo(step);
+}
+async function flowNew(kind, name) {
+  if (!name) return say('現場名を入れてください');
+  if (flowBusy) return;
+  flowBusy = true;
+  try {
+    const list = db ? (await dbGet('saves')) || [] : [];
+    if (list.some(s => s.name === name)) return say('同じ名前の現場があります。「続きから」で開いてください');
+    if (!(await flowKeep())) return say('今の作業を保存できませんでした。端末の空き容量を確認してください');
+    await switchTo(blankState());
+    if (db && !(await saveAs(name))) return say('保存できませんでした。端末の空き容量を確認してください');
+    siteName = name;
+    flowEnter(kind, kind === 'pdf' ? 2 : 1);
+  } finally { flowBusy = false; }
+}
+async function flowOpen(name, list) {
+  if (flowBusy) return;
+  flowBusy = true;
+  try {
+    if (name !== siteName) {
+      const hit = list.find(s => s.name === name);
+      if (!hit) return;
+      if (!(await flowKeep())) return say('今の作業を保存できませんでした。端末の空き容量を確認してください');
+      const data = await dbGet('save:' + hit.id);
+      if (!data) return say('開けませんでした');
+      await switchTo(data);
+    }
+    const info = flowStore()[name] || {};
+    flowEnter(info.kind || (!model && pages.some(p => p.src) ? 'pdf' : 'measure'), info.step || (model ? 2 : 1));
+  } finally { flowBusy = false; }
+}
+
+</script>
+<script>
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -9750,6 +10043,7 @@ async function openFile(file) {
       added.push(await imagePage(c.toDataURL('image/jpeg', 0.9)));
     }
     addPages(added);
+    flowTip();   // 「順番に進める」の読込案内を消す
     const got = added.filter(p => p.scaleN), ns = [...new Set(got.map(p => p.scaleN))];
     if (got.length) notice(`縮尺 ${ns.map(n => '1/' + +n.toFixed(1)).join('・')} を図面から読み取りました${got.length < added.length ? `(${added.length - got.length}ページは読めず、拾うときに縮尺合わせ)` : ''}`);
   } catch (e) {
@@ -10883,6 +11177,7 @@ function setMode(m) {
   $$('.bar').forEach(b => b.classList.toggle('show', b.id === 'bar-' + m));
   if (m === 'elev') views.elev = null;
   if (m === 'sheet') { sheetCache = null; views.sheet = null; }
+  flowSync();
   resize();
 }
 $$('header button[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
@@ -10996,16 +11291,20 @@ initToneButtons();
 initRoom3d();
 initMenus();
 arrangeBars();
+initFlow();
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($('#stage'));
 
-restore().catch(() => {}).then(resize).then(initBackup);
+const flowReady = restore().catch(() => {}).then(resize).then(initBackup);
 
 </script>
 <script>
-document.getElementById('enter').onclick = () => {
+const openWith = guide => () => {
   const e = document.getElementById('entrance');
   e.style.opacity = 0; setTimeout(() => e.remove(), 350);
+  flowSet(guide);
 };
+document.getElementById('enter').onclick = openWith(true);
+document.getElementById('enterfull').onclick = openWith(false);
 // 端末の空き容量が減っても、保存した現場を消されにくくする
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 // 一度開けば電波がなくても使える。新しい版があれば次に開いたとき入れ替わる
