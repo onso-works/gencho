@@ -325,12 +325,21 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #entrance #enterfull{background:transparent;color:#fff}
 #homebtn{display:flex;align-items:center;justify-content:center;min-width:40px;padding:6px 8px}
 #flowhome .top #flowtop{margin:0;display:flex;padding:7px 9px}
-#flowstart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(440px,92%);max-height:96%;overflow:auto;background:#fff;border:1px solid #c9d3df;border-radius:18px;box-shadow:0 10px 30px #0003;padding:16px;display:flex;flex-direction:column;gap:9px}
-#flowstart[hidden],#flowstart button[hidden]{display:none}
-#flowstart>b{text-align:center;font-size:15px;color:#17365d}
-#flowstart button{text-align:left;padding:11px 16px;border-radius:12px;font-size:16px;font-weight:bold}
-#flowstart button small{display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px}
-#flowstart button.main{background:#12a88a;border-color:#12a88a;color:#fff}
+#flowrail{position:absolute;left:0;top:0;bottom:0;width:172px;overflow:auto;background:#fff;border-right:1px solid #d5dbe3;padding:10px;z-index:4}
+#flowrail[hidden],#flowrail [hidden]{display:none!important}
+#flowrail>div,#flowrail .files{display:flex;flex-direction:column;gap:8px}
+#flowrail b{font-size:12px;color:#667;margin-top:4px}
+#flowrail button{min-height:46px;border-radius:11px;font-size:14px;font-weight:bold;padding:8px 10px;text-align:left}
+#flowrail button.main{background:#12a88a;border-color:#12a88a;color:#fff}
+#flowrail .tab{min-height:58px;font-size:16px;color:#17365d}
+#flowrail .tab small{display:block;font-size:11px;font-weight:normal;opacity:.75;margin-top:2px}
+#flowrail .tab.on{background:#17365d;border-color:#17365d;color:#fff}
+#flowrail .files{padding-left:10px;border-left:3px solid #c9d3df}
+#stage.rail canvas#cv{left:172px;width:calc(100% - 172px)}
+#stage.rail #hint,#stage.rail #drawway,#stage.rail #flick{left:calc(50% + 86px)}
+#stage.rail #hint{max-width:calc(100% - 190px);width:max-content}
+body.focus #flowrail{display:none}
+body.focus #stage.rail canvas#cv{left:0;width:100%}
 #flownav,#flowfoot{display:none}
 body.guide header>b,body.guide header>button[data-mode],body.guide #qtybtn{display:none}
 body.guide:not(.s1) #checkbtn{display:none}
@@ -352,7 +361,7 @@ body.focus #flowfoot{display:none}
 #flowmore[hidden]{display:none}
 #flownext{margin-left:auto;background:#12a88a!important;border-color:#12a88a!important;color:#fff!important;font-size:16px;padding:0 24px}
 #flowhome{position:fixed;inset:0;z-index:6;background:#eef2f7;overflow:auto;-webkit-overflow-scrolling:touch}
-#flowhome[hidden],#flowqty[hidden],#flowload[hidden]{display:none!important}
+#flowhome[hidden],#flowqty[hidden]{display:none!important}
 #flowhome .top{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#132a45,#17365d 70%,#17505c);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));font-size:16px}
 #flowhome .top button{margin-left:auto;background:transparent;border:1px solid #ffffff88;color:#fff;border-radius:10px;padding:8px 14px}
 #flowhome .body{max-width:920px;margin:0 auto;padding:24px 18px}
@@ -386,10 +395,15 @@ body.focus #flowfoot{display:none}
 #flowqty .out b{display:block;font-size:16px;color:#17365d;margin-bottom:4px}
 #flowqty .out span{font-size:12px;color:#667}
 #flowqty .none,#flowqty .note,#flowhome .none{color:#667;line-height:1.7;margin-top:10px;font-size:13px}
-#flowload{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:4;background:#fff;border:1px solid #c9d3df;border-radius:16px;box-shadow:0 8px 24px #0002;padding:20px;text-align:center;white-space:nowrap}
-#flowload span{display:flex;gap:10px;margin-top:14px;justify-content:center}
-#flowload button{background:#1769c2;color:#fff;border:0;border-radius:11px;padding:13px 20px;font-weight:bold}
 @media(max-width:700px){#flowhome .two{grid-template-columns:1fr}#flowqty .out{grid-template-columns:1fr 1fr}#flownav .steps button{font-size:13px;padding:6px 4px}}
+#minbox>div{width:min(900px,100%);max-height:100%;overflow:auto}
+#minbox .tip{font-size:12px;color:#667;margin:2px 0}
+#minbox label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:bold;color:#17365d}
+#minbox label.wide{flex:1}
+#minbox input{width:100%;font-size:18px}
+#minbox textarea{width:100%;font:inherit;font-size:19px;font-weight:normal;line-height:1.9;padding:8px 10px;border:1px solid #c5ced9;border-radius:10px;resize:vertical;flex:none;-webkit-user-select:text;user-select:text}
+#minbox .foot{position:sticky;bottom:-16px;background:#fff;padding:8px 0;border-top:1px solid #e3e8ef;flex:none}
+#minbox .memos{font-size:13px;line-height:1.8;color:#334}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -3797,7 +3811,7 @@ async function saveAs(name) {
 async function switchTo(data) {
   await bkFlush();   // 切り替える前に、今の現場の書きかけを保存・送信しておく
   history = []; future = [];
-  model = null; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; solid = null; demos = []; memos = []; drops = []; pins = []; checks = {}; layouts = { floor: null, ceil: null }; finishes = emptyFinishes();
+  model = null; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; solid = null; demos = []; memos = []; drops = []; pins = []; checks = {}; minutes = {}; layouts = { floor: null, ceil: null }; finishes = emptyFinishes();
   await applyState(data);
   views.note = null; views.lay = null; views.plan = null; views.elev = null; views.ceil = null;
   sel = null; selFit = null; selShape = null;
@@ -3912,6 +3926,7 @@ function exportAll() {
     sheets.push(...takeoffSheets());
   }
   sheets.push(...checkSheets());
+  sheets.push(...minutesSheets());
   // 書き込みページは、何か書いてあるものだけ
   const notes = pages.filter(p => !p.grid || p.strokes.length);
   const list = (model ? sheetPages() : []).concat(sheets.map(asPage), notes);
@@ -9588,7 +9603,7 @@ function sideBar() {
 <script>
 // 「順番に進める」画面。今までの画面(全機能)の上にかぶせるだけで、データと道具は同じものを使う
 // 現場一覧(測って描く／図面をもらって拾う／続きから) → ①現調 → ②図面 → ③数量・出力
-let flowOn = false, flowStep = 1, flowKind = 'measure', flowMore = false, flowStart = false;
+let flowOn = false, flowStep = 1, flowKind = 'measure', flowMore = false;
 const FLOW_HOUSE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-5h4v5"/></svg>';
 const FLOW_LOGO = '<svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg>';
 
@@ -9656,7 +9671,7 @@ function initFlow() {
   const foot = document.createElement('div');
   foot.id = 'flowfoot';
   foot.innerHTML = '<button id="flowback"></button>'
-    + '<span class="sub"><button data-sub="note">元の図面</button><button data-sub="plan">平面</button><button data-sub="elev">展開</button><button data-sub="ceil">天井</button><button data-sub="lay" class="adv">割付</button></span>'
+    + '<span class="sub"><button data-sub="plan">平面</button><button data-sub="elev">展開</button><button data-sub="ceil">天井</button><button data-sub="lay" class="adv">割付</button></span>'
     + '<button id="flowmore"></button><button id="flownext"></button>';
   document.body.insertBefore(foot, $('#panel'));
   foot.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { flowStep = 2; flowSetMode(b.dataset.sub); });
@@ -9683,7 +9698,7 @@ function flowSet(on) {
   flowOn = on;
   try { localStorage.setItem('gencho-ui', on ? 'guide' : 'full'); } catch (e) {}
   document.body.classList.toggle('guide', on);
-  if (!on) { $('#flowhome').hidden = true; $('#flowqty').hidden = true; window.dispatchEvent(new Event('resize')); return; }
+  if (!on) { $('#flowhome').hidden = true; $('#flowqty').hidden = true; flowRail(); window.dispatchEvent(new Event('resize')); return; }
   flowHome();
 }
 function flowSetMode(m) {
@@ -9722,50 +9737,42 @@ function flowSync() {
   if (showQty && qty.hidden) flowQty();
   qty.hidden = !showQty;
   cls.toggle('qtyopen', showQty);
-  flowTip();
+  flowRail();
 }
-// 「測って描く」で始めた直後の、最初の作業えらび
-function flowStartSync() {
-  let card = $('#flowstart');
-  const need = flowOn && flowStart && flowStep === 1 && mode === 'note' && !pages.some(p => p.src || p.strokes.length);
-  if (flowStart && (!flowOn || mode !== 'note' || pages.some(p => p.src))) flowStart = false;
-  if (!need) { if (card) card.hidden = true; return; }
-  if (!card) {
-    card = document.createElement('div');
-    card.id = 'flowstart';
-    card.innerHTML = '<b>最初に何をしますか</b>'
-      + '<button data-start="plan" class="main">平面図を描く<small>部屋の形を手で描く</small></button>'
-      + '<button data-start="dbx">Dropboxの資料を貼る<small>PDF・写真を開いて書き込む</small></button>'
-      + '<button data-start="file">この端末のファイルを開く<small>写真・PDF</small></button>'
-      + '<button data-start="memo">メモ・写真から始める<small>方眼紙のまま進む</small></button>';
-    $('#stage').append(card);
-    card.querySelectorAll('[data-start]').forEach(b => b.onclick = () => {
-      const k = b.dataset.start;
+// 左の空白に置くメニュー。①は資料の取り込み、②は「平面図作成」と「図面読取」
+function flowRail() {
+  const stage = $('#stage');
+  let rail = $('#flowrail');
+  if (!rail) {
+    rail = document.createElement('div');
+    rail.id = 'flowrail';
+    const files = '<button data-rail="dbx">Dropboxから</button><button data-rail="file">この端末から</button>';
+    rail.innerHTML = '<div class="r1"><b>記録</b><button data-rail="min">議事録・メモ</button><b>資料を貼る</b>' + files + '<b>図面</b><button data-rail="plan" class="main">平面図を描く</button></div>'
+      + '<div class="r2"><button data-rail="plan" class="tab">平面図作成<small>部屋の形を描く</small></button>'
+      + '<button data-rail="read" class="tab">図面読取<small>図面を開いて拾う</small></button>'
+      + '<div class="files">' + files + '</div></div>';
+    stage.append(rail);
+    rail.querySelectorAll('[data-rail]').forEach(b => b.onclick = () => {
+      const k = b.dataset.rail;
+      if (k === 'min') return openMinutes();
       if (k === 'dbx') return $('#dbxopen').click();
       if (k === 'file') return $('#open').click();
-      flowStart = false; card.hidden = true;
-      if (k === 'plan') flowGo(2);
+      if (flowStep === 1) return flowGo(2);
+      flowSetMode(k === 'read' ? 'note' : 'plan');
     });
     // Dropboxが使えない版では出さない
-    if ($('#dbxopen').hidden || $('#dbxopen').style.display === 'none') card.querySelector('[data-start=dbx]').hidden = true;
+    if ($('#dbxopen').hidden) rail.querySelectorAll('[data-rail=dbx]').forEach(b => { b.hidden = true; });
   }
-  card.hidden = false;
-}
-// ②で、図面がまだない時の案内
-function flowTip() {
-  flowStartSync();
-  let tip = $('#flowload');
-  const need = flowOn && flowStep === 2 && mode === 'note' && flowKind === 'pdf' && !pages.some(p => p.src);
-  if (!need) { if (tip) tip.hidden = true; return; }
-  if (!tip) {
-    tip = document.createElement('div');
-    tip.id = 'flowload';
-    tip.innerHTML = '<b>元請の図面を読み込んでください</b><span><button id="flowfile">この端末から</button><button id="flowdbx">Dropboxから</button></span>';
-    $('#stage').append(tip);
-    $('#flowfile').onclick = () => $('#open').click();
-    $('#flowdbx').onclick = () => $('#dbxopen').click();
-  }
-  tip.hidden = false;
+  const show = flowOn && ((flowStep === 1 && mode === 'note') || (flowStep === 2 && (mode === 'note' || mode === 'plan')));
+  if (show === stage.classList.contains('rail') && rail.hidden !== show) { /* 幅は変わらない */ }
+  else views.note = views.plan = null;   // 幅が変わるので、紙を置き直す
+  stage.classList.toggle('rail', show);
+  rail.hidden = !show;
+  if (!show) return;
+  rail.querySelector('.r1').hidden = flowStep !== 1;
+  rail.querySelector('.r2').hidden = flowStep !== 2;
+  rail.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', (b.dataset.rail === 'read') === (mode === 'note')));
+  rail.querySelector('.files').hidden = mode !== 'note';
 }
 
 /* ---------- ③ 数量・出力 ---------- */
@@ -9851,7 +9858,6 @@ async function flowNew(kind, name) {
     await switchTo(blankState());
     if (db && !(await saveAs(name))) return say('保存できませんでした。端末の空き容量を確認してください');
     siteName = name;
-    flowStart = kind === 'measure';
     flowEnter(kind, kind === 'pdf' ? 2 : 1);
   } finally { flowBusy = false; }
 }
@@ -9867,10 +9873,150 @@ async function flowOpen(name, list) {
       if (!data) return say('開けませんでした');
       await switchTo(data);
     }
-    flowStart = false;
     const info = flowStore()[name] || {};
     flowEnter(info.kind || (!model && pages.some(p => p.src) ? 'pdf' : 'measure'), info.step || (model ? 2 : 1));
   } finally { flowBusy = false; }
+}
+
+</script>
+<script>
+// 議事録・メモ。入力欄にApple Pencilで書くと、iPadの「スクリブル」で活字になる(アプリ側で文字認識はしない)
+// 書いた内容と図面の文字メモを1つにまとめ、清書して 野帳へ貼る／PDFにする
+let minutes = {};
+const MIN_PARTS = [['talk', '打合せ・現調の内容'], ['decide', '決まったこと'], ['todo', '確認すること・宿題']];
+const minutesToday = () => { const d = new Date(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+const minutesHas = () => MIN_PARTS.some(([k]) => (minutes[k] || '').trim());
+
+// 清書: 前後の空きと余分な空行を取り、1行ずつ「・」でそろえる
+function minutesTidy(text) {
+  return String(text || '').split('\n')
+    .map(s => s.replace(/^[\s　]+|[\s　]+$/g, '').replace(/^[・･•●\-ー―–]\s*/, ''))
+    .filter(Boolean);
+}
+// 図面に書いた文字メモ
+function minutesDrawingMemos() {
+  return memos.filter(m => (m.text || '').trim()).map(m => {
+    const where = m.view === 'elev' ? faceName(m.face) : m.view === 'ceil' ? '天井' : '平面';
+    return `${where}: ${m.text.trim()}`;
+  });
+}
+
+function openMinutes() {
+  const box = document.createElement('div');
+  box.className = 'sheet';
+  box.id = 'minbox';
+  box.innerHTML = '<div>'
+    + '<div class="row"><b style="flex:1">議事録・メモ</b><button id="mtidy">行をそろえる</button><button id="mclose">閉じる</button></div>'
+    + '<p class="tip">枠の中にApple Pencilで書くと、そのまま活字になります。1つの用件ごとに改行してください。</p>'
+    + '<div class="row"><label>日付<input id="m_date" type="text"></label><label class="wide">出席者<input id="m_people" type="text" placeholder="例: 元請 〇〇様、当社"></label></div>'
+    + MIN_PARTS.map(([k, name]) => `<label class="part">${name}<textarea id="m_${k}" placeholder="${k === 'todo' ? '例: 天井の仕様を確認(担当: 元請 ／ 期限: 12/20)' : ''}" rows="${k === 'talk' ? 4 : 2}"></textarea></label>`).join('')
+    + '<div class="memos"></div>'
+    + '<div class="row foot"><button id="mnote">清書して野帳に貼る</button><button id="mpdf" class="main">議事録をPDFにする</button></div>'
+    + '</div>';
+  document.body.append(box);
+  const q = s => box.querySelector(s);
+  const keys = ['date', 'people'].concat(MIN_PARTS.map(p => p[0]));
+  keys.forEach(k => {
+    const el = q('#m_' + k);
+    el.value = minutes[k] || (k === 'date' ? minutesToday() : '');
+    el.oninput = () => { minutes[k] = el.value; save(); };
+  });
+  const found = minutesDrawingMemos();
+  const list = q('.memos');
+  if (found.length) {
+    const head = document.createElement('b'); head.textContent = '図面の文字メモ(清書・PDFに入ります)'; list.append(head);
+    found.forEach(t => { const d = document.createElement('div'); d.textContent = '・' + t; list.append(d); });
+  }
+  q('#mtidy').onclick = () => {
+    MIN_PARTS.forEach(([k]) => {
+      const el = q('#m_' + k);
+      el.value = minutesTidy(el.value).map(s => '・' + s).join('\n');
+      minutes[k] = el.value;
+    });
+    save();
+  };
+  q('#mclose').onclick = () => box.remove();
+  const ready = () => {
+    minutes.date = q('#m_date').value;
+    if (minutesHas() || found.length) return true;
+    say('まだ何も書いていません');
+    return false;
+  };
+  q('#mnote').onclick = async () => {
+    if (!ready()) return;
+    const added = [];
+    for (const c of minutesSheets()) added.push(await imagePage(c.toDataURL('image/jpeg', 0.92)));
+    box.remove();
+    addPages(added);
+    setMode('note');
+    notice('清書した議事録を野帳に貼りました');
+  };
+  q('#mpdf').onclick = () => { if (ready()) exportPdf(minutesSheets().map(asPage), 297, '_議事録'); };
+}
+
+// 清書した紙(A4横)。何も書いていなければ空
+function minutesSheets() {
+  const found = minutesDrawingMemos();
+  if (!minutesHas() && !found.length) return [];
+  const W = 1684, H = 1191, left = 70, width = W - 140, out = [];
+  let c, g, y;
+  const page = () => {
+    c = document.createElement('canvas'); c.width = W; c.height = H;
+    g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1F3864'; g.fillRect(0, 0, W, 96);
+    g.fillStyle = '#fff'; g.font = 'bold 38px Meiryo,sans-serif';
+    g.fillText(`現調・打合せ記録　${siteName || ''}`, left, 62, width);
+    g.fillStyle = '#17202a'; g.font = '24px Meiryo,sans-serif';
+    g.fillText(`日付: ${minutes.date || minutesToday()}　　出席者: ${minutes.people || ''}`, left, 145, width);
+    y = 185;
+    out.push(c);
+  };
+  // 幅に入るように1文字ずつ折り返す
+  const wrap = (text, w) => {
+    const lines = [];
+    let line = '';
+    for (const ch of text) {
+      if (line && g.measureText(line + ch).width > w) { lines.push(line); line = ch; }
+      else line += ch;
+    }
+    lines.push(line);
+    return lines;
+  };
+  const heading = name => {
+    if (y > H - 170) page();
+    y += 18;
+    g.fillStyle = '#D9E1F2'; g.fillRect(left - 16, y, width + 32, 46);
+    g.fillStyle = '#1F3864'; g.font = 'bold 26px Meiryo,sans-serif';
+    g.fillText(name, left, y + 33);
+    y += 62;
+  };
+  const items = list => list.forEach(text => {
+    g.font = '24px Meiryo,sans-serif';
+    wrap(text, width - 40).forEach((line, i) => {
+      if (y > H - 60) page();
+      g.fillStyle = '#17202a'; g.font = '24px Meiryo,sans-serif';
+      if (!i) g.fillText('・', left, y + 24);
+      g.fillText(line, left + 40, y + 24);
+      y += 40;
+    });
+    y += 6;
+  });
+  page();
+  MIN_PARTS.forEach(([k, name]) => {
+    const list = minutesTidy(minutes[k]);
+    if (list.length) { heading(name); items(list); }
+  });
+  if (found.length) { heading('図面の文字メモ'); items(found); }
+  return out;
+}
+
+function initMinutes() {
+  const b = document.createElement('button');
+  b.id = 'minbtn'; b.textContent = '議事録';
+  b.onclick = openMinutes;
+  const page = $('#blank');
+  page.parentNode.insertBefore(b, page.nextSibling);
 }
 
 </script>
@@ -9939,7 +10085,7 @@ function openDb() {
   });
 }
 function stateData() {
-  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet };
+  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet, minutes };
 }
 function save() {
   clearTimeout(saveTimer);
@@ -9966,7 +10112,7 @@ async function applyState(data) {
   siteName = data.siteName || '';
   hiroiSet = Object.assign({ H: 0, stud: 65, sides: 2, layers: 1, pitch: 0, bt: 12.5, bk: 'R', snap: true, how: 'tap' }, data.hiroiSet); hiroi = null; hwSel = null; hwDraft = null;
   measures = data.measures || []; solid = data.solid || null;
-  demos = data.demos || []; checks = data.checks || {};
+  demos = data.demos || []; checks = data.checks || {}; minutes = data.minutes || {};
   memos = data.memos || []; drops = data.drops || [];
   finishes = Object.assign(emptyFinishes(), data.finishes);
   drawingTitle = data.drawingTitle || ''; $('#sheettitle').value = drawingTitle;
@@ -10112,7 +10258,6 @@ async function openFile(file) {
       added.push(await imagePage(c.toDataURL('image/jpeg', 0.9)));
     }
     addPages(added);
-    flowTip();   // 「順番に進める」の読込案内を消す
     const got = added.filter(p => p.scaleN), ns = [...new Set(got.map(p => p.scaleN))];
     if (got.length) notice(`縮尺 ${ns.map(n => '1/' + +n.toFixed(1)).join('・')} を図面から読み取りました${got.length < added.length ? `(${added.length - got.length}ページは読めず、拾うときに縮尺合わせ)` : ''}`);
   } catch (e) {
@@ -11360,6 +11505,7 @@ initToneButtons();
 initRoom3d();
 initMenus();
 arrangeBars();
+initMinutes();
 initFlow();
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($('#stage'));
 
