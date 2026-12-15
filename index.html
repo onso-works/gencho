@@ -401,6 +401,9 @@ body.focus #flowfoot{display:none}
 #flowform label{flex:1;font-size:13px;color:#566}
 #flowform input{display:block;width:100%;font-size:18px;padding:12px;margin-top:4px;border:1px solid #c9d3df;border-radius:11px}
 #flowform button{background:#12a88a;color:#fff;border:0;border-radius:11px;font-size:17px;font-weight:bold;padding:14px 28px}
+#flowhome .rowwrap{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+#flowhome .rowwrap .row{margin-bottom:0;flex:1;min-width:0}
+#flowhome .rowwrap .del{flex:none;min-width:72px;background:#fff;color:#c62828;border:1px solid #e0b4b4;border-radius:13px;font-size:14px;font-weight:bold}
 #flowhome .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid #d5dbe3;border-radius:13px;padding:12px 14px;margin-bottom:8px}
 #flowhome .row>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
 #flowhome .row b{font-size:16px}
@@ -9096,6 +9099,11 @@ function hiroiDown(screen) {
 }
 function hiroiMove(screen) {
   const q = toWorld(screen, views.note);
+  const moved = Math.hypot(screen.x - gesture.screen.x, screen.y - gesture.screen.y) >= 8;
+  // 縮尺合わせ: 引っ張っている間も線を見せる
+  if (hiroi === 'scale' && moved) { if (!calib) calib = { step: 1, pts: [] }; calib.pts = [gesture.start, q]; return; }
+  // 2点タップで始点を置いた後: 終点まで引っ張っている間も線を見せる
+  if (hiroi === 'lgs' && hiroiSet.how !== 'trace' && moved && hwDraft && hwDraft.page === cur && !hwDraft.drag) { hwDraft.b = hwSnap(q, hwDraft.a); return; }
   // 2点タップのときは引っ張っても線を引かない(離したところを1点にする)
   if (hiroi === 'lgs' && hiroiSet.how === 'trace' && Math.hypot(screen.x - gesture.screen.x, screen.y - gesture.screen.y) >= 8) {
     const a = hwSnap(gesture.start);
@@ -10357,9 +10365,9 @@ async function flowHome() {
   if (!flowOn) return;
   const list = db ? (await dbGet('saves')) || [] : [];
   const info = flowStore();
-  const row = (name, when, step, current) => `<button class="row" data-site="${flowEsc(name)}"><span><b>${flowEsc(name || '名前を付けていない作業')}</b><small>${when}</small></span><span class="tag t${step}">${current ? '作業中・' : ''}${FLOW_NAMES[step]}</span></button>`;
+  const row = (name, when, step, current, id) => `<div class="rowwrap"><button class="row" data-site="${flowEsc(name)}"><span><b>${flowEsc(name || '名前を付けていない作業')}</b><small>${when}</small></span><span class="tag t${step}">${current ? '作業中・' : ''}${FLOW_NAMES[step]}</span></button>${id ? `<button class="del" data-del="${flowEsc(String(id))}">削除</button>` : ''}</div>`;
   const stepOf = name => (info[name] || {}).step || 1;
-  let rows = list.map(s => row(s.name, new Date(s.time).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + ' に更新', stepOf(s.name), s.name === siteName)).join('');
+  let rows = list.map(s => row(s.name, new Date(s.time).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + ' に更新', stepOf(s.name), s.name === siteName, s.id)).join('');
   if (!siteName && flowHasWork()) rows = row('', '今の画面の内容', model ? 2 : 1, true) + rows;
   home.innerHTML = '<div class="top"><button id="flowtop" title="ホーム(入口の画面)">' + FLOW_HOUSE + '</button><b>現調ノート</b><button id="flowfull">全機能の画面へ</button></div><div class="body">'
     + '<h1>新しい現場を始める</h1><div class="two">'
@@ -10378,6 +10386,19 @@ async function flowHome() {
   });
   $('#flowform').onsubmit = e => { e.preventDefault(); flowNew(kind, $('#flowname').value.trim()); };
   home.querySelectorAll('[data-site]').forEach(b => b.onclick = () => flowOpen(b.dataset.site, list));
+  // 現場の削除(この端末の保存だけ。Dropboxの控えは消さない)
+  home.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const s = list.find(x => String(x.id) === b.dataset.del);
+    if (!s) return;
+    ask(`「${s.name}」を削除しますか? この端末の保存を消します。元に戻せません(Dropboxに送った分は残ります)`, async () => {
+      const rest = ((await dbGet('saves')) || []).filter(x => x.id !== s.id);
+      await dbWrite(store => { store.delete('save:' + s.id); store.put(rest, 'saves'); });
+      const all = flowStore(); delete all[s.name];
+      try { localStorage.setItem('gencho-flow', JSON.stringify(all)); } catch (e) {}
+      if (s.name === siteName) await switchTo(blankState());   // 開いている現場なら白紙に戻す
+      flowHome();
+    }, '削除する');
+  });
 }
 let flowBusy = false;
 // 今の作業を失わないように保存してから切り替える(名前がなければ日時の名前を付ける)
@@ -10765,6 +10786,10 @@ function renderNote() {
   ctx.restore();
   ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s); paintNoteOverlay(ctx); ctx.restore();
   $('#pageno').textContent = `${cur + 1} / ${pages.length}`;
+  // 図面を貼ったページは「図面を削除」と出す(何が消えるか分かるように)
+  { const dp = $('#delpage'), t = pages[cur] && pages[cur].src ? '図面を削除' : 'ページ削除'; if (dp && dp.textContent !== t) dp.textContent = t;
+    // 全消去は書き込みだけ消す。図面のページでは「書き込み消去」と出して図面の削除と見分ける
+    const nc = $('#noteclear'), t2 = pages[cur] && pages[cur].src ? '書き込み消去' : '全消去'; if (nc && !nc._arm && nc.textContent !== t2) nc.textContent = t2; }
 }
 function eraseAt(q) {
   const p = pages[cur], r = 12 / views.note.s;
@@ -11963,12 +11988,13 @@ $('#next').onclick = () => { if (cur < pages.length - 1) { cur++; views.note = n
 // ページを変えたら、拾い出しは選び直し(縮尺はページごと)
 function pageChanged() { hwSel = null; hwDraft = null; dwSel = null; dwDraft = null; dwSync(); if (hiroi === 'lgs' && !pages[cur].mmpp) setHiroi('scale'); else if (hiroi) { calib = hiroi === 'scale' ? { step: 1, pts: [] } : null; showHiroiPanel(); } render(); }
 $('#delpage').onclick = () => {
-  ask('このページを削除しますか?', () => {
+  const hasDrawing = !!(pages[cur] && pages[cur].src);
+  ask(hasDrawing ? 'この図面を削除しますか? 図面と、その上の書き込み・拾い出しが一緒に消えます。元に戻せません' : 'このページを削除しますか?', () => {
   pages.splice(cur, 1);
   if (!pages.length) pages = [newGrid()];
   cur = Math.min(cur, pages.length - 1);
-  views.note = null; save(); render();
-  });
+  views.note = null; save(); pageChanged();
+  }, '削除する');
 };
 $('#export').onclick = () => exportPdf(pages);
 // 全消去は2回押し(1回目でボタンが赤くなり、4秒以内にもう一度)。消した後も「1つ戻る」で戻せる
