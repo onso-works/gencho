@@ -314,6 +314,23 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #backbtn,#nextbtn{min-width:40px;font-size:15px}
 
 /* ---------- 順番に進める画面 ---------- */
+#entrance{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,#0b1a30,#0f5560);color:#fff;transition:opacity .35s;overflow:auto}
+#entrance[hidden]{display:none}
+#entrance svg{width:130px;flex:none;filter:drop-shadow(0 0 28px #4fd1b599)}
+#entrance h1{font-size:34px;letter-spacing:.12em}
+#entrance p{font-size:13px;letter-spacing:.2em;color:#a9c4cf}
+#entrance button{width:min(320px,86vw);padding:13px 20px;font-size:19px;font-weight:bold;border:2px solid #4fd1b5;border-radius:18px;background:#4fd1b5;color:#0b1a30}
+#entrance button small{display:block;font-size:12px;font-weight:normal;margin-top:3px}
+#entrance #enter{margin-top:22px}
+#entrance #enterfull{background:transparent;color:#fff}
+#homebtn{display:flex;align-items:center;justify-content:center;min-width:40px;padding:6px 8px}
+#flowhome .top #flowtop{margin:0;display:flex;padding:7px 9px}
+#flowstart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(440px,92%);max-height:96%;overflow:auto;background:#fff;border:1px solid #c9d3df;border-radius:18px;box-shadow:0 10px 30px #0003;padding:16px;display:flex;flex-direction:column;gap:9px}
+#flowstart[hidden],#flowstart button[hidden]{display:none}
+#flowstart>b{text-align:center;font-size:15px;color:#17365d}
+#flowstart button{text-align:left;padding:11px 16px;border-radius:12px;font-size:16px;font-weight:bold}
+#flowstart button small{display:block;font-size:12px;font-weight:normal;opacity:.75;margin-top:2px}
+#flowstart button.main{background:#12a88a;border-color:#12a88a;color:#fff}
 #flownav,#flowfoot{display:none}
 body.guide header>b,body.guide header>button[data-mode],body.guide #qtybtn{display:none}
 body.guide:not(.s1) #checkbtn{display:none}
@@ -378,16 +395,6 @@ body.focus #flowfoot{display:none}
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="現調ノート">
 <meta name="theme-color" content="#0d1b2e">
-<style>
-#entrance{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,#0b1a30,#0f5560);color:#fff;transition:opacity .35s}
-#entrance svg{width:130px;filter:drop-shadow(0 0 28px #4fd1b599)}
-#entrance h1{font-size:34px;letter-spacing:.12em}
-#entrance p{font-size:13px;letter-spacing:.2em;color:#a9c4cf}
-#entrance button{width:min(320px,86vw);padding:13px 20px;font-size:19px;font-weight:bold;border:2px solid #4fd1b5;border-radius:18px;background:#4fd1b5;color:#0b1a30}
-#entrance button small{display:block;font-size:12px;font-weight:normal;margin-top:3px}
-#entrance #enter{margin-top:22px}
-#entrance #enterfull{background:transparent;color:#fff}
-</style>
 </head>
 <body>
 <div id="entrance"><svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg><h1>現調ノート</h1><p>オンソー有限会社</p><button id="enter">順番に進める<small>現調 → 図面 → 数量</small></button><button id="enterfull">全機能で開く<small>今までと同じ画面</small></button></div>
@@ -9581,7 +9588,31 @@ function sideBar() {
 <script>
 // 「順番に進める」画面。今までの画面(全機能)の上にかぶせるだけで、データと道具は同じものを使う
 // 現場一覧(測って描く／図面をもらって拾う／続きから) → ①現調 → ②図面 → ③数量・出力
-let flowOn = false, flowStep = 1, flowKind = 'measure', flowMore = false;
+let flowOn = false, flowStep = 1, flowKind = 'measure', flowMore = false, flowStart = false;
+const FLOW_HOUSE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-5h4v5"/></svg>';
+const FLOW_LOGO = '<svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg>';
+
+/* ---------- 入口(ホーム) ---------- */
+function flowEntranceBind(e) {
+  e.querySelector('#enter').onclick = () => flowLeave(e, true);
+  e.querySelector('#enterfull').onclick = () => flowLeave(e, false);
+}
+function flowLeave(e, guide) {
+  e.style.opacity = 0; setTimeout(() => { e.hidden = true; }, 350);
+  flowSet(guide);
+}
+function flowEntrance() {
+  let e = $('#entrance');
+  if (!e) {
+    e = document.createElement('div');
+    e.id = 'entrance';
+    e.innerHTML = FLOW_LOGO + '<h1>現調ノート</h1><p>オンソー有限会社</p><button id="enter">順番に進める<small>現調 → 図面 → 数量</small></button><button id="enterfull">全機能で開く<small>今までと同じ画面</small></button>';
+    document.body.append(e);
+    flowEntranceBind(e);
+  }
+  save();
+  e.hidden = false; e.style.opacity = 1;
+}
 const FLOW_NAMES = { 1: '① 現調', 2: '② 図面', 3: '③ 数量・出力' };
 const flowStore = () => { try { return JSON.parse(localStorage.getItem('gencho-flow') || '{}'); } catch (e) { return {}; } };
 // 現場ごとに「始め方」と「どの段階か」を覚える
@@ -9608,6 +9639,12 @@ function flowMarkTools() {
 function initFlow() {
   flowMarkTools();
   const header = document.querySelector('header');
+  const homeBtn = document.createElement('button');
+  homeBtn.id = 'homebtn'; homeBtn.title = 'ホーム(入口の画面)'; homeBtn.innerHTML = FLOW_HOUSE;
+  homeBtn.onclick = flowEntrance;
+  header.prepend(homeBtn);
+  const first = $('#entrance');
+  if (first) flowEntranceBind(first);
   const nav = document.createElement('span');
   nav.id = 'flownav';
   nav.innerHTML = '<button id="flowlist">← 現場</button><span class="steps">'
@@ -9679,6 +9716,7 @@ function flowSync() {
   $('#flowmore').hidden = flowStep === 3;
   $('#flowmore').textContent = flowMore ? 'たたむ ▴' : 'その他の機能 ▾';
   $('#flowback').textContent = mode === 'sheet' ? '← 数量へ' : flowStep === 1 ? '← 現場一覧' : flowStep === 2 ? '← 現調へ' : '← 図面へ';
+  $('#flowback').hidden = flowStep === 1 && mode !== 'sheet';   // ①は上の「← 現場」と同じになるので出さない
   $('#flownext').textContent = flowStep === 1 ? '次へ:図面 →' : flowStep === 2 ? '次へ:数量 →' : '現場一覧へ';
   const showQty = flowStep === 3 && mode !== 'sheet';
   if (showQty && qty.hidden) flowQty();
@@ -9686,8 +9724,36 @@ function flowSync() {
   cls.toggle('qtyopen', showQty);
   flowTip();
 }
+// 「測って描く」で始めた直後の、最初の作業えらび
+function flowStartSync() {
+  let card = $('#flowstart');
+  const need = flowOn && flowStart && flowStep === 1 && mode === 'note' && !pages.some(p => p.src || p.strokes.length);
+  if (flowStart && (!flowOn || mode !== 'note' || pages.some(p => p.src))) flowStart = false;
+  if (!need) { if (card) card.hidden = true; return; }
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'flowstart';
+    card.innerHTML = '<b>最初に何をしますか</b>'
+      + '<button data-start="plan" class="main">平面図を描く<small>部屋の形を手で描く</small></button>'
+      + '<button data-start="dbx">Dropboxの資料を貼る<small>PDF・写真を開いて書き込む</small></button>'
+      + '<button data-start="file">この端末のファイルを開く<small>写真・PDF</small></button>'
+      + '<button data-start="memo">メモ・写真から始める<small>方眼紙のまま進む</small></button>';
+    $('#stage').append(card);
+    card.querySelectorAll('[data-start]').forEach(b => b.onclick = () => {
+      const k = b.dataset.start;
+      if (k === 'dbx') return $('#dbxopen').click();
+      if (k === 'file') return $('#open').click();
+      flowStart = false; card.hidden = true;
+      if (k === 'plan') flowGo(2);
+    });
+    // Dropboxが使えない版では出さない
+    if ($('#dbxopen').hidden || $('#dbxopen').style.display === 'none') card.querySelector('[data-start=dbx]').hidden = true;
+  }
+  card.hidden = false;
+}
 // ②で、図面がまだない時の案内
 function flowTip() {
+  flowStartSync();
   let tip = $('#flowload');
   const need = flowOn && flowStep === 2 && mode === 'note' && flowKind === 'pdf' && !pages.some(p => p.src);
   if (!need) { if (tip) tip.hidden = true; return; }
@@ -9741,7 +9807,7 @@ async function flowHome() {
   const stepOf = name => (info[name] || {}).step || 1;
   let rows = list.map(s => row(s.name, new Date(s.time).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + ' に更新', stepOf(s.name), s.name === siteName)).join('');
   if (!siteName && flowHasWork()) rows = row('', '今の画面の内容', model ? 2 : 1, true) + rows;
-  home.innerHTML = '<div class="top"><b>現調ノート</b><button id="flowfull">全機能の画面へ</button></div><div class="body">'
+  home.innerHTML = '<div class="top"><button id="flowtop" title="ホーム(入口の画面)">' + FLOW_HOUSE + '</button><b>現調ノート</b><button id="flowfull">全機能の画面へ</button></div><div class="body">'
     + '<h1>新しい現場を始める</h1><div class="two">'
     + '<button class="big" data-new="measure"><b>測って描く</b><span>図面がない現場。写真とメモを取り、手描きで平面図を作ります。</span></button>'
     + '<button class="big" data-new="pdf"><b>図面をもらって拾う</b><span>元請から図面が届いている現場。読み込んで、書き足して数量を拾います。</span></button>'
@@ -9749,6 +9815,7 @@ async function flowHome() {
     + '<h2>続きから</h2>' + (rows || '<p class="none">まだありません</p>') + '</div>';
   home.hidden = false;
   $('#flowfull').onclick = () => flowSet(false);
+  $('#flowtop').onclick = flowEntrance;
   let kind = 'measure';
   home.querySelectorAll('[data-new]').forEach(b => b.onclick = () => {
     kind = b.dataset.new;
@@ -9784,6 +9851,7 @@ async function flowNew(kind, name) {
     await switchTo(blankState());
     if (db && !(await saveAs(name))) return say('保存できませんでした。端末の空き容量を確認してください');
     siteName = name;
+    flowStart = kind === 'measure';
     flowEnter(kind, kind === 'pdf' ? 2 : 1);
   } finally { flowBusy = false; }
 }
@@ -9799,6 +9867,7 @@ async function flowOpen(name, list) {
       if (!data) return say('開けませんでした');
       await switchTo(data);
     }
+    flowStart = false;
     const info = flowStore()[name] || {};
     flowEnter(info.kind || (!model && pages.some(p => p.src) ? 'pdf' : 'measure'), info.step || (model ? 2 : 1));
   } finally { flowBusy = false; }
@@ -11298,13 +11367,6 @@ const flowReady = restore().catch(() => {}).then(resize).then(initBackup);
 
 </script>
 <script>
-const openWith = guide => () => {
-  const e = document.getElementById('entrance');
-  e.style.opacity = 0; setTimeout(() => e.remove(), 350);
-  flowSet(guide);
-};
-document.getElementById('enter').onclick = openWith(true);
-document.getElementById('enterfull').onclick = openWith(false);
 // 端末の空き容量が減っても、保存した現場を消されにくくする
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 // 一度開けば電波がなくても使える。新しい版があれば次に開いたとき入れ替わる
