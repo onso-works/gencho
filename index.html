@@ -363,6 +363,7 @@ body.focus #flowfoot{display:none}
 #flowfoot .sub1 button{border:0;min-height:40px;min-width:64px;background:transparent}
 #flowfoot .sub1 button.on{background:#17365d;color:#fff}
 #dwkind button.on{background:#17365d;color:#fff}
+#dwfa{color:#1565c0;border-color:#1565c0;font-weight:bold}#dwfa.on{background:#1565c0;color:#fff}
 #dwdl{color:#d32f2f;border-color:#d32f2f}#dwdl.on,#dwda.on{background:#d32f2f;color:#fff}#dwda{color:#d32f2f;border-color:#d32f2f}
 #dwitem,#dwch{color:#1565c0;border-color:#1565c0;font-weight:bold}#dwitem.on,#dwch.on{background:#1565c0;color:#fff}
 #panel .dwsel{display:inline-flex;align-items:center;gap:6px}#panel .dwsel input{width:90px}#panel .dwtool{color:#334155}
@@ -8119,7 +8120,7 @@ const TOOLBARS = {
     ['読込', [popMenu('開く', [$('#open').closest('label'), $('#dbxopen'), $('#sk3d')])]],
     ['図面の種類', [$('#dwkind')]],
     ['撤去', [$('#dwdl'), $('#dwda')]],
-    ['新設', [$('#hlgs')]],
+    ['新設', [$('#hlgs'), $('#dwfa')]],
     ['部材配置', [$('#dwitem')]],
     ['天井高', [$('#dwch')]],
     ['拾い出し', [$('#hscale'), $('#hcount')]],
@@ -9243,7 +9244,7 @@ function hiroiRows() {
     rows.push({ trade: 'LGS・PB', room, item: `石膏ボード張り(新設・${sidesText(w.sides)})`, spec: `${boardSpec(w)} ${w.layers}枚張り`, calc: `(${calc}${open})×${w.sides}面×${w.layers}枚`, qty: n2(c.pb), unit: '㎡', status: '仮', note: 'ロス別' });
     if (c.doors) rows.push({ trade: 'LGS・PB', room, item: '建具開口補強', spec: '図面に指定なし(想定: LGS開口補強材 t1.6)', calc: `建具 ${c.doors}か所`, qty: String(c.doors), unit: '箇所', status: '要確認', note: '※要確認 建具の寸法' });
   }));
-  const order = ['解体', '自動ドア', 'LGS・PB', 'パーテーション', '建具', 'クロス', '塗装', 'シート', '化粧板', '仕上げ床', '巾木', 'その他'];
+  const order = ['解体', '自動ドア', 'LGS・PB', 'パーテーション', '建具', 'クロス', '塗装', 'シート', '化粧板', '床', '仕上げ床', '巾木', 'その他'];
   return rows.concat(drawonRows()).map((r, i) => ({ r, i })).sort((x, y) => (order.indexOf(x.r.trade) - order.indexOf(y.r.trade)) || x.i - y.i).map(x => x.r);
 }
 
@@ -9259,15 +9260,19 @@ function initHiroi() {
    ページごとに「床・天井・展開」を決め(p.kind)、その図面に 撤去・部材配置・天井高 を書く(p.mk)。
    大きさは縮尺(p.mmpp: 図面1pxが何mm)で実寸。新設の壁は「LGS・PB」(hiroi.js)。数量は数量表と積算CSVに入る
    p.mk の中身: { t:'dl', a, b }(撤去の線) / { t:'da', a, b }(撤去の範囲) / { t:'it', a:'fit'|'furn'|'ceil'|'dev', type, x, y, rot, flip } / { t:'ch', x, y, v } */
-let dwView = null;     // null(書き込まない) | 'floor' | 'ceil' | 'elev'
+let dwView = null;     // null(書き込まない) | 'plan' | 'floor' | 'ceil' | 'elev'
+let dwFloor = 'tc';    // 床仕上げの種類(次に囲むとき)
 let dwTool = null;     // null | 'dl' | 'da' | 'it' | 'ch'
 let dwItem = null;     // 置く部材 { a, type }
 let dwSel = null;      // 選んだ書き込みの番号
 let dwDraft = null;    // 引いている途中 { a, b }
 let dwPen = false;     // ①で「野帳」を選んだ(図面の上でもペンだけ)
-const DW_KINDS = { floor: '床', ceil: '天井', elev: '展開' };
-const DW_LONG = { floor: '平面図(床)', ceil: '天井伏図', elev: '展開図' };
-const DW_MENUS = { floor: ['fit', 'furn'], ceil: ['ceil'], elev: ['dev'] };
+const DW_KINDS = { plan: '平面図', floor: '床', ceil: '天井', elev: '展開' };
+const DW_LONG = { plan: '平面図', floor: '床の図面', ceil: '天井伏図', elev: '展開図' };
+const DW_MENUS = { plan: ['fit', 'furn'], floor: [], ceil: ['ceil'], elev: ['dev'] };
+// 床仕上げ(床だけの図面で範囲を囲む)。OAフロアは床工事、ほかは仕上げ床
+const DW_FLOORS = { tc: 'タイルカーペット', sheet: '長尺シート', ft: 'フロアタイル', oa: 'OAフロア', other: 'その他の床' };
+const dwRect = t => t === 'da' || t === 'fa';
 const DW_RED = '#d32f2f', DW_BLUE = '#1565c0', DW_NAVY = '#1F3864';
 const dwCat = it => ({ furn: FURN, fit: FITTINGS, ceil: CEIL, dev: DEVICES }[it.a] || {})[it.type];
 const dwK = p => Math.max(p.w, p.h) / 2000;   // 文字・線の太さを、ページの大きさにそろえる
@@ -9275,7 +9280,7 @@ const dwK = p => Math.max(p.w, p.h) / 2000;   // 文字・線の太さを、ペ�
 /* 何を見せるか(ページ・画面が変わるたびに呼ぶ) */
 function dwSync() {
   const p = pages[cur];
-  const want = mode === 'note' && p && p.src && !(flowOn && flowStep === 1 && dwPen) ? (p.kind || 'floor') : null;
+  const want = mode === 'note' && p && p.src && !(flowOn && flowStep === 1 && dwPen) ? (p.kind || 'plan') : null;
   if (want !== dwView) { dwView = want; dwTool = null; dwItem = null; dwSel = null; dwDraft = null; if (!hiroi) $('#panel').classList.remove('show'); }
   dwButtons();
 }
@@ -9284,11 +9289,11 @@ function dwButtons() {
   const v = dwView;
   show($('#dwkind'), !!v && !flowOn);
   $$('#dwkind button').forEach(b => b.classList.toggle('on', b.dataset.kind === v));
-  show($('#dwdl'), !!v); show($('#dwda'), !!v);
-  show($('#dwitem'), !!v); show($('#dwch'), !!v);
-  if ($('#dwitem')) $('#dwitem').textContent = v ? (v === 'floor' ? '建具・什器' : v === 'ceil' ? '天井設備' : '器具・設備') + ' ▾' : '';
-  show($('#hlgs'), v !== 'ceil' && v !== 'elev');
-  [['#dwdl', 'dl'], ['#dwda', 'da'], ['#dwitem', 'it'], ['#dwch', 'ch']].forEach(([id, t]) => $(id) && $(id).classList.toggle('on', dwTool === t));
+  show($('#dwdl'), !!v && v !== 'floor'); show($('#dwda'), !!v); show($('#dwfa'), v === 'floor');
+  show($('#dwitem'), !!v && v !== 'floor'); show($('#dwch'), !!v && v !== 'floor');
+  if ($('#dwitem')) $('#dwitem').textContent = v ? (v === 'plan' ? '建具・什器' : v === 'ceil' ? '天井設備' : '器具・設備') + ' ▾' : '';
+  show($('#hlgs'), !v || v === 'plan');
+  [['#dwdl', 'dl'], ['#dwda', 'da'], ['#dwfa', 'fa'], ['#dwitem', 'it'], ['#dwch', 'ch']].forEach(([id, t]) => $(id) && $(id).classList.toggle('on', dwTool === t));
 }
 function dwSetKind(k) {
   const p = pages[cur];
@@ -9321,6 +9326,7 @@ function paintDrawon(g, p) {
     g.save();
     if (m.t === 'dl') dwPaintLine(g, p, m.a, m.b, k);
     else if (m.t === 'da') dwPaintArea(g, p, m.a, m.b, k);
+    else if (m.t === 'fa') dwPaintFloor(g, p, m, k);
     else if (m.t === 'ch') dwPaintCh(g, m, k);
     else if (m.t === 'it') dwPaintItem(g, p, m, k);
     g.restore();
@@ -9332,7 +9338,7 @@ function paintDrawon(g, p) {
   });
   if (onPage && dwDraft && dwDraft.b) {
     g.save(); g.globalAlpha = 0.75;
-    if (dwTool === 'dl') dwPaintLine(g, p, dwDraft.a, dwDraft.b, k); else dwPaintArea(g, p, dwDraft.a, dwDraft.b, k);
+    if (dwTool === 'dl') dwPaintLine(g, p, dwDraft.a, dwDraft.b, k); else if (dwTool === 'fa') dwPaintFloor(g, p, { a: dwDraft.a, b: dwDraft.b, f: dwFloor }, k); else dwPaintArea(g, p, dwDraft.a, dwDraft.b, k);
     g.restore();
   } else if (onPage && dwDraft) {
     g.fillStyle = DW_RED; g.beginPath(); g.arc(dwDraft.a.x, dwDraft.a.y, 5 / views.note.s, 0, 7); g.fill();
@@ -9377,6 +9383,13 @@ function dwPaintArea(g, p, a, b, k) {
   g.strokeStyle = DW_RED; g.lineWidth = 1.6 * k; g.setLineDash([8 * k, 4 * k]); g.strokeRect(x, y, w, h); g.setLineDash([]);
   dwLabel(g, `撤去 ${dwArea(p, a, b).toFixed(2)}㎡`, x + w / 2, y + h / 2, k, DW_RED);
 }
+// 床仕上げの範囲: 青い枠と薄い青、種類と面積
+function dwPaintFloor(g, p, m, k) {
+  const x = Math.min(m.a.x, m.b.x), y = Math.min(m.a.y, m.b.y), w = Math.abs(m.b.x - m.a.x), h = Math.abs(m.b.y - m.a.y);
+  g.fillStyle = 'rgba(21,101,192,.10)'; g.fillRect(x, y, w, h);
+  g.strokeStyle = DW_BLUE; g.lineWidth = 1.6 * k; g.strokeRect(x, y, w, h);
+  dwLabel(g, `${DW_FLOORS[m.f] || '床'} ${dwArea(p, m.a, m.b).toFixed(2)}㎡`, x + w / 2, y + h / 2, k, DW_BLUE);
+}
 function dwPaintCh(g, m, k) {
   dwLabel(g, `CH=${fmt(m.v)}`, m.x, m.y, k * 1.1, DW_NAVY);
 }
@@ -9401,7 +9414,7 @@ function dwPaintItem(g, p, m, k) {
 // 選ぶときの枠(ページのpx)
 function dwBox(p, m) {
   const k = dwK(p);
-  if (m.t === 'dl' || m.t === 'da') {
+  if (m.t === 'dl' || dwRect(m.t)) {
     const T = m.t === 'dl' ? Math.max(7 * k, 120 / p.mmpp) / 2 : 0;
     return { x: Math.min(m.a.x, m.b.x) - T, y: Math.min(m.a.y, m.b.y) - T, w: Math.abs(m.b.x - m.a.x) + 2 * T, h: Math.abs(m.b.y - m.a.y) + 2 * T };
   }
@@ -9413,11 +9426,13 @@ function dwBox(p, m) {
   w = Math.max(w / p.mmpp, 16 * k); h = Math.max(h / p.mmpp, 16 * k);
   return { x: m.x - w / 2, y: m.y - h / 2, w, h };
 }
-function dwPick(q) {
+// drawing=true: 線・範囲を引いている道具のときは、範囲の枠や撤去の線では選ばない(隣に続けて引けるように)
+function dwPick(q, drawing) {
   const p = pages[cur], s = 1 / views.note.s;
   for (let i = (p.mk || []).length - 1; i >= 0; i--) {
     const m = p.mk[i];
     if (m.t === 'dl') {
+      if (drawing) continue;
       const dx = m.b.x - m.a.x, dy = m.b.y - m.a.y, L2 = dx * dx + dy * dy || 1;
       const u = Math.max(0, Math.min(1, ((q.x - m.a.x) * dx + (q.y - m.a.y) * dy) / L2));
       if (Math.hypot(q.x - m.a.x - u * dx, q.y - m.a.y - u * dy) < Math.max(14 * s, 120 / p.mmpp)) return i;
@@ -9425,11 +9440,11 @@ function dwPick(q) {
     }
     const b = dwBox(p, m), e = 8 * s;
     // 範囲は枠の線か真ん中の文字だけで選ぶ(中で次の範囲を引けるように)
-    if (m.t === 'da') {
+    if (dwRect(m.t)) {
       const inX = q.x > b.x - e && q.x < b.x + b.w + e, inY = q.y > b.y - e && q.y < b.y + b.h + e;
       const edge = inX && inY && (Math.abs(q.x - b.x) < e || Math.abs(q.x - b.x - b.w) < e || Math.abs(q.y - b.y) < e || Math.abs(q.y - b.y - b.h) < e);
       const mid = Math.abs(q.x - b.x - b.w / 2) < 50 * dwK(p) && Math.abs(q.y - b.y - b.h / 2) < 12 * dwK(p);
-      if (edge || mid) return i;
+      if ((edge && !drawing) || mid) return i;
       continue;
     }
     if (q.x > b.x - e && q.x < b.x + b.w + e && q.y > b.y - e && q.y < b.y + b.h + e) return i;
@@ -9447,7 +9462,7 @@ function dwStraight(a, q) {
 /* ---------- 指・ペンの操作(app.js から) ---------- */
 function dwDown(screen) {
   const q = toWorld(screen, views.note), p = pages[cur];
-  const hit = dwDraft ? null : dwPick(q);
+  const hit = dwDraft ? null : dwPick(q, dwTool === 'dl' || dwRect(dwTool));
   if (hit !== null) { gesture = { dw: 'move', start: q, k: hit, orig: JSON.stringify(p.mk[hit]), moved: false }; dwSel = hit; dwPanel(); return; }
   gesture = { dw: 'tool', start: q, screen };
 }
@@ -9458,11 +9473,11 @@ function dwMove(screen) {
     if (!G.moved && Math.hypot(dx, dy) * views.note.s < 6) return;
     if (!G.moved) { dwMark(p); G.moved = true; }
     const o = JSON.parse(G.orig), m = p.mk[G.k];
-    if (m.t === 'dl' || m.t === 'da') { m.a = { x: o.a.x + dx, y: o.a.y + dy }; m.b = { x: o.b.x + dx, y: o.b.y + dy }; }
+    if (m.t === 'dl' || dwRect(m.t)) { m.a = { x: o.a.x + dx, y: o.a.y + dy }; m.b = { x: o.b.x + dx, y: o.b.y + dy }; }
     else { m.x = o.x + dx; m.y = o.y + dy; }
     return;
   }
-  if ((dwTool === 'dl' || dwTool === 'da') && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) >= 8) {
+  if ((dwTool === 'dl' || dwRect(dwTool)) && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) >= 8) {
     const a = dwDraft && dwDraft.tap ? dwDraft.a : G.start;
     dwDraft = { a, b: dwTool === 'dl' ? dwStraight(a, q) : q, drag: true };
   }
@@ -9472,7 +9487,7 @@ function dwUp(screen, tap) {
   const p = pages[cur], q = toWorld(screen, views.note);
   if (G.dw === 'move') { if (G.moved) save(); dwPanel(); return render(); }
   if (!dwTool) { dwSel = null; dwPanel(); return render(); }
-  if (dwTool === 'dl' || dwTool === 'da') {
+  if (dwTool === 'dl' || dwRect(dwTool)) {
     let a, b;
     if (dwDraft && dwDraft.drag) { a = dwDraft.a; b = dwDraft.b; }
     else if (tap && dwDraft && dwDraft.tap) { a = dwDraft.a; b = dwTool === 'dl' ? dwStraight(a, q) : q; }
@@ -9480,8 +9495,8 @@ function dwUp(screen, tap) {
     else { dwDraft = null; return render(); }
     dwDraft = null;
     const small = Math.hypot(b.x - a.x, b.y - a.y) * views.note.s < 12;
-    if (small || (dwTool === 'da' && (Math.abs(b.x - a.x) * views.note.s < 8 || Math.abs(b.y - a.y) * views.note.s < 8))) { dwPanel(); return render(); }
-    dwMark(p); (p.mk = p.mk || []).push({ t: dwTool, a, b });
+    if (small || (dwRect(dwTool) && (Math.abs(b.x - a.x) * views.note.s < 8 || Math.abs(b.y - a.y) * views.note.s < 8))) { dwPanel(); return render(); }
+    dwMark(p); (p.mk = p.mk || []).push(dwTool === 'fa' ? { t: 'fa', a, b, f: dwFloor } : { t: dwTool, a, b });
     dwSel = p.mk.length - 1; save(); dwPanel(); return render();
   }
   if (!tap) return render();
@@ -9501,6 +9516,7 @@ function dwUp(screen, tap) {
 function dwName(m) {
   if (m.t === 'dl') return '撤去(壁)';
   if (m.t === 'da') return '撤去(範囲)';
+  if (m.t === 'fa') return DW_FLOORS[m.f] || '床仕上げ';
   if (m.t === 'ch') return '天井高';
   const t = dwCat(m);
   return t ? t.name : m.type;
@@ -9510,27 +9526,32 @@ function dwPanel() {
   if (hiroi) return;
   if (!dwView || (!dwTool && dwSel === null)) { panel.classList.remove('show'); return resize(); }
   const m = dwSel !== null && p.mk ? p.mk[dwSel] : null;
-  const tools = { dl: '撤去(壁)', da: '撤去(範囲)', it: dwItem ? (dwCat(dwItem) || {}).name || '部材' : '部材', ch: '天井高(CH)' };
+  const tools = { dl: '撤去(壁)', da: '撤去(範囲)', fa: '床仕上げ(範囲)', it: dwItem ? (dwCat(dwItem) || {}).name || '部材' : '部材', ch: '天井高(CH)' };
   const hint = {
     dl: dwDraft && dwDraft.tap ? '終点をタップ' : '壁の始点から終点へ引っ張る(または2点タップ)',
     da: dwDraft && dwDraft.tap ? '反対の角をタップ' : '範囲の角から対角へ引っ張る(または2点タップ)',
+    fa: dwDraft && dwDraft.tap ? '反対の角をタップ' : '貼る範囲の角から対角へ引っ張る(または2点タップ)',
     it: '置く場所をタップ(置いた後は指で動かせます)',
     ch: '天井高を書く場所をタップ'
   }[dwTool] || '';
   let sel = '';
   if (m) {
-    const val = m.t === 'dl' ? `L=${fmt(dwLen(p, m.a, m.b))}` : m.t === 'da' ? `${dwArea(p, m.a, m.b).toFixed(2)}㎡` : '';
+    const val = m.t === 'dl' ? `L=${fmt(dwLen(p, m.a, m.b))}` : dwRect(m.t) ? `${dwArea(p, m.a, m.b).toFixed(2)}㎡` : '';
     sel = `<span class="dwsel"><b>${flowEsc(dwName(m))}</b>${val ? ' ' + val : ''}`
       + (m.t === 'ch' ? ` <label>CH <input id="dwchv" type="number" inputmode="numeric" min="1000" max="10000" step="10" value="${m.v}"> mm</label>` : '')
+      + (m.t === 'fa' ? ` <select id="dwfsel">${Object.entries(DW_FLOORS).map(([k, n]) => `<option value="${k}"${k === m.f ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '')
       + (m.t === 'it' ? ' <button id="dwrot">回転</button>' : '')
       + (m.t === 'it' && m.a === 'fit' ? '<button id="dwflip">左右反転</button>' : '')
       + ' <button id="dwdel" class="del">削除</button></span>';
   }
-  panel.innerHTML = `<b>${DW_LONG[dwView]}に書き込む</b>${dwTool ? `<span class="dwtool">${tools[dwTool]}: ${hint}</span>` : ''}${sel}
+  const fpick = dwTool === 'fa' && !m ? ` <select id="dwfnew">${Object.entries(DW_FLOORS).map(([k, n]) => `<option value="${k}"${k === dwFloor ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '';
+  panel.innerHTML = `<b>${DW_LONG[dwView]}に書き込む</b>${dwTool ? `<span class="dwtool">${tools[dwTool]}: ${hint}</span>${fpick}` : ''}${sel}
     <span class="scalebadge${p.scaleBy ? ' auto' : p.mmpp ? '' : ' none'}">${scaleText(p)}</span><button id="dwscale">縮尺合わせ</button>
     <button id="dwcount">数量表</button><button class="main" id="dwend">完了</button>`;
   panel.classList.add('show');
   const edit = fn => { dwMark(p); fn(); save(); dwPanel(); render(); };
+  if ($('#dwfnew')) $('#dwfnew').onchange = e => { dwFloor = e.target.value; };
+  if ($('#dwfsel')) $('#dwfsel').onchange = e => edit(() => { m.f = e.target.value; dwFloor = m.f; });
   if ($('#dwrot')) $('#dwrot').onclick = () => edit(() => { m.rot = ((m.rot || 0) + 1) % 4; });
   if ($('#dwflip')) $('#dwflip').onclick = () => edit(() => { m.flip = !m.flip; });
   if ($('#dwdel')) $('#dwdel').onclick = () => edit(() => { p.mk.splice(dwSel, 1); dwSel = null; });
@@ -9599,7 +9620,7 @@ function drawonRows() {
   const rows = [], n2 = v => v.toFixed(2);
   pages.forEach((p, i) => {
     if (!p.mk || !p.mk.length || !p.mmpp) return;
-    const kind = p.kind || 'floor', room = `図面${i + 1}p(${DW_KINDS[kind]})`;
+    const kind = p.kind || 'plan', room = `図面${i + 1}p(${DW_KINDS[kind]})`;
     const lines = p.mk.filter(m => m.t === 'dl'), areas = p.mk.filter(m => m.t === 'da');
     if (lines.length) {
       const ls = lines.map(m => dwLen(p, m.a, m.b) / 1000);
@@ -9609,9 +9630,15 @@ function drawonRows() {
     if (areas.length) {
       const as = areas.map(m => dwArea(p, m.a, m.b));
       const tot = as.reduce((s, v) => s + v, 0);
-      const item = { floor: '床仕上げ撤去', ceil: '天井撤去', elev: '壁仕上げ撤去' }[kind];
+      const item = { plan: '既存撤去(範囲)', floor: '床仕上げ撤去', ceil: '天井撤去', elev: '壁仕上げ撤去' }[kind];
       rows.push({ trade: '解体', room, item, spec: '既存(仕上げは現地で確認)', calc: as.map(n2).join('+') + '㎡', qty: n2(tot), unit: '㎡', status: '要確認', note: '※要確認 撤去する仕上げ' });
     }
+    const fl = {};
+    p.mk.filter(m => m.t === 'fa').forEach(m => { (fl[m.f] = fl[m.f] || []).push(dwArea(p, m.a, m.b)); });
+    Object.entries(fl).forEach(([f, as]) => {
+      const tot = as.reduce((s, v) => s + v, 0);
+      rows.push({ trade: f === 'oa' ? '床' : '仕上げ床', room, item: `${DW_FLOORS[f] || '床'}(新設)`, spec: '品番は現地・図面で確認', calc: as.map(n2).join('+') + '㎡', qty: n2(tot), unit: '㎡', status: '要確認', note: '※要確認 品番・割付・ロス' });
+    });
     const count = {};
     p.mk.filter(m => m.t === 'it').forEach(m => { const key = m.a + ':' + m.type; count[key] = (count[key] || 0) + 1; });
     Object.entries(count).forEach(([key, n]) => {
@@ -9640,6 +9667,8 @@ function initDrawon() {
   kind.querySelectorAll('button').forEach(b => b.onclick = () => dwSetKind(b.dataset.kind));
   const dl = mk('dwdl', '撤去(壁)', '撤去する壁を線で引く(長さ m)');
   const da = mk('dwda', '撤去(範囲)', '撤去する範囲を四角で囲む(面積 ㎡)');
+  const fa = mk('dwfa', '床仕上げ(範囲)', '貼る床の範囲を四角で囲む(面積 ㎡)');
+  fa.onclick = () => dwSetTool(dwTool === 'fa' ? null : 'fa');
   const item = mk('dwitem', '建具・什器 ▾');
   const chb = mk('dwch', 'CH', '天井高を書く');
   dl.onclick = () => dwSetTool(dwTool === 'dl' ? null : 'dl');
@@ -9648,7 +9677,7 @@ function initDrawon() {
   item.onclick = e => { e.stopPropagation(); dwOpenMenu(item); };
   const hold = document.createElement('div');
   hold.hidden = true; hold.id = 'dwhold';
-  hold.append(kind, dl, da, item, chb);
+  hold.append(kind, dl, da, fa, item, chb);
   document.body.append(hold);
   dwButtons();
 }
@@ -10087,7 +10116,7 @@ function initFlow() {
   const foot = document.createElement('div');
   foot.id = 'flowfoot';
   foot.innerHTML = '<button id="flowback"></button>'
-    + '<span class="sub1"><button data-s1="note">野帳</button><button data-s1="floor">床</button><button data-s1="ceil">天井</button><button data-s1="elev">展開</button></span>'
+    + '<span class="sub1"><button data-s1="note">野帳</button><button data-s1="plan">平面図</button><button data-s1="floor">床</button><button data-s1="ceil">天井</button><button data-s1="elev">展開</button></span>'
     + '<span class="sub"><button data-sub="plan">平面</button><button data-sub="elev">展開</button><button data-sub="ceil">天井</button><button data-sub="lay" class="adv">割付</button></span>'
     + '<button id="flowmore"></button><button id="flownext"></button>';
   document.body.insertBefore(foot, $('#panel'));
@@ -10138,7 +10167,6 @@ function flowSync() {
   const qty = $('#flowqty');
   if (!qty) return;
   if (!flowOn) { qty.hidden = true; return; }
-  if (mode === 'lay' && flowStep === 1) flowStep = 2;
   if (mode === 'sheet') flowStep = 3;
   const cls = document.body.classList;
   [1, 2, 3].forEach(n => cls.toggle('s' + n, flowStep === n));
@@ -10197,13 +10225,13 @@ function flowRail() {
 
 /* ①の切替: 野帳 / 床 / 天井 / 展開
    図面を読み込んでいれば、その図面のページに書き込む。図面がなければ手描きの平面図・天井伏図・展開図 */
-const FLOW_HAND = { floor: 'plan', ceil: 'ceil', elev: 'elev' };
+const FLOW_HAND = { plan: 'plan', floor: 'lay', ceil: 'ceil', elev: 'elev' };
 function flowS1(k) {
   if (k === 'note') { dwPen = true; if (mode !== 'note') setMode('note'); else { dwSync(); render(); } return flowS1Mark(); }
   dwPen = false;
   const src = pages.map((p, i) => ({ p, i })).filter(x => x.p.src);
   if (!src.length) return setMode(FLOW_HAND[k]);
-  const hit = src.find(x => x.p.kind === k) || (k === 'floor' && src.find(x => !x.p.kind));
+  const hit = src.find(x => x.p.kind === k) || (k === 'plan' && src.find(x => !x.p.kind));
   const go = i => {
     if (i !== cur) { cur = i; views.note = null; }
     if (mode !== 'note') setMode('note'); else pageChanged();
@@ -10226,7 +10254,7 @@ function flowPickPage(k, src, go) {
     c.width = W; c.height = H;
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     if (p.img) g.drawImage(p.img, 0, 0, W, H);
-    const now = p.kind ? DW_LONG[p.kind] : (p.mk && p.mk.length ? DW_LONG.floor : '未設定');
+    const now = p.kind ? DW_LONG[p.kind] : (p.mk && p.mk.length ? DW_LONG.plan : '未設定');
     b.append(c, Object.assign(document.createElement('span'), { textContent: (i + 1) + 'ページ目(今: ' + now + ')' }));
     b.onclick = () => { box.remove(); pages[i].kind = k; save(); go(i); };
     list.append(b);
