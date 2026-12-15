@@ -25,6 +25,19 @@ input{font:inherit;padding:7px;border:1px solid #c5ced9;border-radius:8px;width:
 .color.on{box-shadow:0 0 0 3px #1769c2}
 .sep{width:1px;height:24px;background:#d5dbe3;flex:none}
 #stage{flex:1;position:relative;min-height:0}
+/* 写真のマーク */
+.ico{width:20px;height:20px;vertical-align:-5px;margin-right:4px;flex:none}.photobtn,#pinbtn{display:inline-flex;align-items:center}
+/* 辺の寸法の小窓(数字ボタン)。Apple HIGの押せる大きさ44pt以上 */
+#edgepop{position:absolute;z-index:6;width:272px;background:#fff;border:1px solid #c9d3df;border-radius:16px;box-shadow:0 10px 30px #0003;padding:10px;display:flex;flex-direction:column;gap:8px;touch-action:none;user-select:none;-webkit-user-select:none}
+#edgepop[hidden]{display:none}
+#edgepop .ephead{display:flex;align-items:center;gap:8px;cursor:grab}#edgepop .ephead b{font-size:17px;color:#17365d}#edgepop .epgrip{flex:1;text-align:center;color:#9aa5b4;font-size:18px}
+#edgepop #epclose{width:44px;height:44px;border-radius:22px;font-size:18px;padding:0}
+#edgepop .epshape{display:flex}#edgepop .epshape button{flex:1;min-height:44px;font-size:16px}#edgepop .epshape button.on{background:#17365d;color:#fff;border-color:#17365d}
+#edgepop .epval{display:flex;align-items:center;gap:6px;border:2px solid #d5dbe3;border-radius:12px;padding:4px 10px}#edgepop .epval.on{border-color:#1769c2;background:#f2f7fd}
+#edgepop .epval small{font-size:13px;color:#556;width:62px;line-height:1.2}#edgepop .epval input{flex:1;min-width:0;border:0;background:transparent;font-size:28px;font-weight:bold;text-align:right;font-variant-numeric:tabular-nums;padding:4px 0;outline:none}#edgepop .epval i{font-style:normal;color:#556}
+#edgepop .epkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#edgepop .epkeys button{min-height:52px;font-size:24px;font-weight:bold;border-radius:12px;background:#f4f7fa;color:#14213d;font-variant-numeric:tabular-nums}#edgepop .epkeys button:active{background:#dbe7f5}#edgepop .epkeys .bs{font-size:20px;color:#b34700}
+#edgepop #epok{min-height:52px;font-size:17px}#edgepop #epflip{min-height:44px}
+#scaletag{position:absolute;left:12px;top:10px;z-index:3;min-height:40px;padding:0 14px;border-radius:20px;font-size:15px;font-weight:bold;box-shadow:0 2px 8px #0002;border:2px solid #0f766e;background:#fff;color:#0f766e}#scaletag[hidden]{display:none}#scaletag.auto{background:#0f766e;color:#fff}#scaletag.none{background:#fff3e0;border-color:#ef6c00;color:#b34700}#stage.rail #scaletag{left:184px}
 canvas#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#17365dee;color:#fff;padding:6px 12px;border-radius:20px;font-size:13px;pointer-events:none;max-width:94%;text-align:center}
 #hint:empty{display:none}
@@ -286,12 +299,24 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 .tcheck input{width:20px;height:20px}
 .ttip{font-size:11.5px;color:#5a6b80;margin:10px 2px 0;line-height:1.5}
 #dashsel{min-width:70px}
-.bar.show{flex-wrap:wrap;overflow:visible;row-gap:6px;padding-right:8px}
-.bar.show::after{display:none}
-.bar>.brk{flex-basis:100%;height:0;margin-top:-6px}
+/* 2026-12-16 帯は1段(折り返さない)。収まらない時だけ横にずらす(右端に›) */
 .bar #backbtn,.bar #nextbtn{white-space:nowrap}
-.bar #nextbtn:not(:last-child){margin-right:28px;position:relative}
-.bar #nextbtn:not(:last-child)::after{content:'';position:absolute;right:-17px;top:4px;bottom:4px;width:2px;background:#c5ced9}
+.bar>.grp.g-danger{margin-left:auto}
+.bar>.grp.g-danger>small{color:#c62828}
+.bar>.grp.g-undo{background:#eef3f9}
+.bar .g-undo .lbl{font-size:11px;font-weight:bold;letter-spacing:.05em}
+.bar .grp>div>button,.bar .grp>div>label.file{padding-left:7px;padding-right:7px}
+.bar>.grp{padding-left:4px;padding-right:4px}
+.bar.show{column-gap:4px}
+.bar.show.fits{padding-right:8px}
+/* 押せる所は44px以上(Apple HIG)。2026-12-16 測ると34pxだった */
+.bar .grp button,.bar .grp select,.bar .grp input:not([type=checkbox]):not([type=range]),.bar .grp label.file{min-height:44px;box-sizing:border-box}
+#bar-lay .grp select{max-width:200px}
+.bar>.grp.off-set{display:none!important}
+#noteset button{font-weight:bold}
+.bar .g-undo #backbtn,.bar .g-undo #nextbtn{min-width:52px;min-height:44px;font-size:20px;padding:2px 6px 3px;line-height:1;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.bar .g-undo #nextbtn{flex-direction:column-reverse}
+.bar>.grp:has(>div:empty){display:none}
 .toolbtn{display:inline-flex;align-items:center;gap:4px}
 #dimpanel{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:47;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #c5ced9;border-radius:14px;padding:12px 16px;box-shadow:0 10px 28px #0003;font-size:14px}
 #dimpanel[hidden]{display:none!important}
@@ -449,7 +474,7 @@ body.focus #flowfoot{display:none}
   <button data-mode="ceil">天井伏図</button>
   <button data-mode="lay">割付図</button>
   <button data-mode="sheet">清書図面</button>
-  <span class="headright"><button id="backbtn">↶<span class="lbl"> 戻る</span></button><button id="nextbtn"><span class="lbl">進む </span>↷</button><button id="checkbtn">調査項目</button><button id="qtybtn">積算</button><button id="savebtn">保存</button><button id="pdfall" class="main">PDF出力</button></span>
+  <span class="headright"><button id="backbtn" title="戻る(1つ前に戻す)" aria-label="戻る">↶<span class="lbl"> 戻る</span></button><button id="nextbtn" title="進む(戻したのをやり直す)" aria-label="進む"><span class="lbl">進む </span>↷</button><button id="checkbtn">調査項目</button><button id="qtybtn">積算</button><button id="savebtn">保存</button><button id="pdfall" class="main">PDF出力</button></span>
 </header>
 
 <div class="bar show" id="bar-note">
@@ -482,7 +507,7 @@ body.focus #flowfoot{display:none}
   <button data-wn="lgs">造作壁</button><button data-wn="ranma">造作壁ランマオープン</button><button data-wn="steel">パーテーション</button><button data-wn="glass">ガラスパーテーション</button>
   <label class="ranbox" id="ranbox-wd" style="display:none">ランマH <input class="ranh" type="number" inputmode="numeric" value="2100" style="width:80px"></label>
   <label class="ranbox" id="ranbox-wn" style="display:none">ランマH <input class="ranh" type="number" inputmode="numeric" value="2100" style="width:80px"></label>
-  <button id="pinbtn">現況写真</button>
+  <button id="pinbtn" title="写真を撮って、撮った場所に印を付ける">現況写真</button>
   <button id="memoplan" data-ex="memo">文字メモ</button>
   <button id="partbtn" style="display:none">新設</button>
   <label>壁厚 <select id="partthick"><option value="40">40</option><option value="60">60</option><option value="70">70</option><option value="90" selected>90</option><option value="109">109</option><option value="115">115</option><option value="125">125</option><option value="150">150</option></select></label>
@@ -601,7 +626,7 @@ body.focus #flowfoot{display:none}
 
 <input type="file" id="facephoto" accept="image/*" hidden>
 
-<div id="stage"><canvas id="cv"></canvas><div id="hint"></div><div id="flick"></div></div>
+<div id="stage"><canvas id="cv"></canvas><button id="scaletag" hidden title="図面の縮尺。押すと縮尺を合わせ直します"></button><div id="hint"></div><div id="flick"></div></div>
 <div id="sum"></div>
 <div id="panel"></div>
 
@@ -2386,8 +2411,8 @@ const MENUS = [
     }
   },
   // 後ろに足すほど左に並ぶので、新設を先に書く
-  { bar: '#bar-plan', title: '新設する壁', attr: 'wn', groups: { '壁の種類': ['lgs', 'ranma', 'steel', 'glass'] } },
-  { bar: '#bar-plan', title: '撤去する壁', attr: 'wd', groups: { '壁の種類': ['lgs', 'ranma', 'steel', 'glass'] } },
+  { bar: '#bar-plan', title: '新設する壁', short: '新設壁', attr: 'wn', groups: { '壁の種類': ['lgs', 'ranma', 'steel', 'glass'] } },
+  { bar: '#bar-plan', title: '撤去する壁', short: '撤去壁', attr: 'wd', groups: { '壁の種類': ['lgs', 'ranma', 'steel', 'glass'] } },
   {
     bar: '#bar-plan', title: '建具', attr: 'fit',
     groups: { '扉': ['swing', 'double', 'slide', 'bypass', 'fold', 'glass', 'auto'], '窓・サッシ': ['sash', 'fix'], 'その他': ['opening', 'counter'] }
@@ -2528,7 +2553,7 @@ function updateMenus() {
   for (const m of MENUS) {
     if (!m.open) continue;
     const active = m.pop.querySelector('.menu-body button.on span');
-    m.open.textContent = active ? (m.finish ? `記入中: ${finishName(finishPick)} ✕` : `配置中: ${active.textContent} ✕`) : `${m.title} ▾`;
+    m.open.textContent = active ? (m.finish ? `記入中: ${finishName(finishPick)} ✕` : `配置中: ${active.textContent} ✕`) : `${m.short || m.title} ▾`;
     m.open.classList.toggle('on', !!active);
     if (!$(m.bar).classList.contains('show')) m.pop.hidden = true;
   }
@@ -6758,7 +6783,8 @@ function initLayout() {
     const [x, y] = b.dataset.layshift.split(',').map(Number), now = layouts[laySurface] || { dx: 0, dy: 0 };
     changeLayout({ dx: now.dx + x, dy: now.dy + y });
   });
-  $('#layclear').onclick = () => { if (!layouts[laySurface]) return; snapshot(); layouts = Object.assign({}, layouts, { [laySurface]: null }); save(); render(); };
+  // 2026-12-16 消すボタンはどれも2回押し(ChatGPT・Gemini「消す系は確認を」)
+  armTwice($('#layclear'), () => { if (!layouts[laySurface]) return; snapshot(); layouts = Object.assign({}, layouts, { [laySurface]: null }); save(); render(); });
   $('#layfit').onclick = () => { views.lay = null; render(); };
   $('#laypage').onclick = async () => {
     if (!model || !layouts[laySurface]) return say('先に図面をタップして割り付けてください');
@@ -7386,9 +7412,11 @@ async function insertPhoto(file) {
     $('#hint').textContent = 'この写真は読み込めませんでした';
   } finally { URL.revokeObjectURL(url); }
 }
+// 写真のマーク(カメラ)。野帳・図面・平面図の写真ボタンに付ける
+const CAMERA_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2l1.6-2.3h6.4l1.6 2.3H20a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 function photoButton() {
   const lab = document.createElement('label');
-  lab.className = 'file photobtn'; lab.textContent = '写真';
+  lab.className = 'file photobtn'; lab.innerHTML = CAMERA_ICON + '<span>写真</span>'; lab.title = '写真を撮る・選んで貼る(長押しで移動・大きさ)';
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', id: 'photoins' });
   inp.hidden = true;
   inp.onchange = () => { insertPhoto(inp.files[0]); inp.value = ''; };
@@ -8171,64 +8199,99 @@ function setupHover() {
 const menuButton = attr => MENUS.find(m => m.attr === attr).open;
 const labelOf = id => $(id).closest('label');
 
+// 2026-12-16 本人「機能が増えた。まとまり・配置・並び・場所の分け方を徹底的に」→ 根拠と ChatGPT・Gemini の共通意見で並べ直し:
+//  ・帯は1段(折り返さない。Apple HIG: ツールバーは上・グループは少なく / 2人とも「高さが変わると図面が上下に揺れる」)
+//  ・「戻る・進む」はどの画面も帯の左端の同じ場所(Nielsen: 一貫性と標準 / 2人とも「位置を固定」)
+//  ・グループはどの画面も 現況調査 → 撤去 → 新設 → 部材配置 → 天井高 の同じ順・同じ名前(2人とも「工事の流れで統一」)
+//  ・消すボタンは右端に離して赤(Nielsen: エラー防止 / 2人とも「普段の道具から離す」)。本人12/15「全消しなくない?」なので隠さない
+//  ・野帳へ転記などたまに使うものは ▾ にまとめる
 const TOOLBARS = {
   '#bar-note': () => [
+    ['戻す', []],
+    ['道具', [noteSetSeg()]],
     ['筆記具', [...noteToolButtons(), photoButton(), penStyleButton()]],
-    ['ページ', [$('#prev'), $('#pageno'), $('#next'), $('#blank'), rotateButton()]],
+    ['ページ', [$('#prev'), $('#pageno'), $('#next'), popMenu('ページ', [$('#blank'), rotateButton(), $('#delpage')])]],
     ['読込', [popMenu('開く', [$('#open').closest('label'), $('#dbxopen'), $('#sk3d')])]],
     ['図面の種類', [$('#dwkind')]],
     ['撤去', [$('#dwdl'), $('#dwda')]],
     ['新設', [$('#hlgs'), $('#dwfa')]],
     ['部材配置', [$('#dwitem')]],
     ['天井高', [$('#dwch')]],
-    ['拾い出し', [$('#hscale'), $('#dwma'), $('#hcount')]],
-    ['操作', [$('#delpage'), $('#noteclear')]]
+    ['計測', [$('#hscale'), $('#dwma'), $('#hcount')]],
+    ['消す', [$('#noteclear')]]
   ],
   '#bar-plan': () => [
-    ['現況調査', [$('#measurebtn'), menuButton('fp'), popMenu('その他', [$('#oabtn'), $('#pinbtn'), $('#memoplan')])]],
+    ['戻す', []],
+    ['現況調査', [$('#measurebtn'), menuButton('fp'), $('#pinbtn'), popMenu('その他', [$('#oabtn'), $('#memoplan')])]],
     ['撤去', [menuButton('wd'), $('#ranbox-wd')]],
     ['新設', [menuButton('wn'), labelOf('#partthick'), $('#ranbox-wn')]],
     ['部材配置', [menuButton('fit'), $('#pillarbtn'), menuButton('furn')]],
     ['天井高', [labelOf('#chplan')]],
-    ['図面', [$('#planpage'), $('#view3dplan')]],
-    ['操作', [$('#redraw')]]
+    ['図面', [popMenu('図面', [$('#view3dplan'), $('#planpage')])]],
+    ['消す', [$('#redraw')]]
   ],
   '#bar-elev': () => [
+    ['戻す', []],
     ['作図方法', [$('#bar-elev .seg')]],
-    ['部材配置', [menuButton('dev'), labelOf('#ch')]],
     ['現況調査', [menuButton('fe'), $('#basebtn'), $('#memoelev')]],
+    ['部材配置', [menuButton('dev')]],
+    ['天井高', [labelOf('#ch')]],
     ['図面', [$('#elevpage')]],
-    ['操作', [$('#elevclear')]]
+    ['消す', [$('#elevclear')]]
   ],
   '#bar-ceil': () => [
-    ['部材配置', [menuButton('ceil'), labelOf('#ceilgrid')]],
-    ['梁・段差', [$('#beambtn'), $('#lowbtn'), $('#smokebtn')]],
+    ['戻す', []],
     ['現況調査', [menuButton('fc'), $('#memoceil')]],
+    ['梁・段差', [$('#beambtn'), $('#lowbtn'), $('#smokebtn')]],
+    ['部材配置', [menuButton('ceil'), labelOf('#ceilgrid')]],
     ['天井高', [labelOf('#chceil')]],
-    ['図面', [$('#ceilpage')]],
-    ['操作', []]
+    ['図面', [$('#ceilpage')]]
   ],
   '#bar-sheet': () => [
+    ['戻す', []],
     ['図面選択', [$('#sheetprev'), $('#sheetpick'), $('#sheetnext')]],
     ['縮尺', [labelOf('#sheetscale'), $('#scaleprev')]],
     ['表題欄', [labelOf('#sheettitle')]],
-    ['図面', [$('#sheetnote'), $('#view3d')]],
-    ['操作', []]
+    ['図面', [popMenu('図面', [$('#view3d'), $('#sheetnote')])]]
   ],
   '#bar-lay': () => [
+    ['戻す', []],
     ['部位', [$('#bar-lay .seg')]],
-    ['数量', [$('#laycount')]],
     ['仕様', [labelOf('#laymat'), labelOf('#laybond')]],
     ['割付調整', [popMenu('基準・向き', [labelOf('#layfrom'), $('#layrot')]), $('#bar-lay .nudge')]],
-    ['軽鉄下地(天井)', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
-    ['図面', [$('#laypage')]],
-    ['操作', [$('#layclear')]]
+    ['軽鉄下地', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
+    ['図面', [$('#laycount'), $('#laypage')]],
+    ['消す', [$('#layclear')]]
   ]
 };
+// 図面を読み込んだページは道具が多いので、PDF Expert の「注釈/計測」のように組を切り替える(2026-12-16)
+const NOTE_SET = { '筆記具': 'write', 'ページ': 'write', '読込': 'write', '図面の種類': 'take', '撤去': 'take', '新設': 'take', '部材配置': 'take', '天井高': 'take', '計測': 'take' };
+let noteSet = localStorage.getItem('gencho-noteset') || 'take';
+function noteSetSeg() {
+  const seg = document.createElement('div');
+  seg.className = 'seg'; seg.id = 'noteset';
+  [['write', '書き込み'], ['take', '拾い出し']].forEach(([k, t]) => {
+    const b = document.createElement('button');
+    b.dataset.set = k; b.textContent = t;
+    b.title = k === 'write' ? 'ペン・図形・写真・ページの道具' : '撤去・新設・建具・天井高・面積・数量表の道具';
+    b.onclick = () => { noteSet = k; localStorage.setItem('gencho-noteset', k); if (k === 'write' && typeof dwSetTool === 'function' && dwTool) dwSetTool(null); noteSetApply(); };
+    seg.append(b);
+  });
+  return seg;
+}
+function noteSetApply() {
+  const drawing = typeof dwView !== 'undefined' && !!dwView;
+  $$('#bar-note > .grp').forEach(g => {
+    const t = g.firstChild.textContent, set = NOTE_SET[t];
+    g.classList.toggle('off-set', t === '道具' ? !drawing : !!(drawing && set && set !== noteSet));
+  });
+  $$('#noteset button').forEach(b => b.classList.toggle('on', b.dataset.set === noteSet));
+}
 // 帯から外したボタン(機能は残す。ほかの場所から押す)
 const BAR_HIDDEN = ['#fit', '#elevfit', '#ceilfit', '#layfit', '#sheetfit', '#sheetpdf', '#export'];
 
 function arrangeBars() {
+  if ($("#pinbtn")) $("#pinbtn").innerHTML = CAMERA_ICON + "<span>現況写真</span>";
   for (const [bar, groups] of Object.entries(TOOLBARS)) {
     const list = groups().map(([title, items]) => {
       const box = document.createElement('div');
@@ -8246,16 +8309,18 @@ function arrangeBars() {
   const relabel = (id, text) => { const l = labelOf(id); if (!l) return; [...l.childNodes].forEach(n => { if (n.nodeType === 3) n.textContent = ''; }); if (text) l.prepend(text); };
   ['#chplan', '#chceil', '#ch'].forEach(id => relabel(id, 'CH'));
   ['#laymat', '#laybond'].forEach(id => relabel(id, ''));
+  // 目地の矢印は、グループ名「割付調整」があるので文字を外す(帯を1段に収める)
+  const nd = $('#bar-lay .nudge');
+  if (nd) { [...nd.childNodes].forEach(n => { if (n.nodeType === 3) n.textContent = ''; }); nd.querySelectorAll('button').forEach(b => { b.title = '目地を50mmずらす'; }); }
   // 「1つ戻る」(上の「戻る」と同じ)と、外したボタンは帯から隠す
   $$('.bar [data-undo1]').forEach(b => { if (!b.closest('.grp')) b.hidden = true; });
   BAR_HIDDEN.forEach(id => { const b = $(id); if (b) b.hidden = true; });
-  // 野帳は「読込」から下を2段目に
-  const second = [...$$('#bar-note > .grp')].find(g => g.firstChild.textContent === '読込');
-  if (second) second.before(Object.assign(document.createElement('i'), { className: 'brk' }));
+  // 消すグループは右端に離す(赤)、戻すグループは左端
+  $$('.bar > .grp').forEach(g => { if (g.firstChild.textContent === '消す') g.classList.add('g-danger'); if (g.firstChild.textContent === '戻す') g.classList.add('g-undo'); });
   // 「戻る・進む」は、いま出ている帯の「操作」の先頭(消すボタンの左)へ
   const placeUndo = () => {
     const bar = $('.bar.show');
-    const g = bar && [...bar.querySelectorAll(':scope>.grp')].find(x => x.firstChild.textContent === '操作');
+    const g = bar && [...bar.querySelectorAll(':scope>.grp')].find(x => x.firstChild.textContent === '戻す');
     if (g && $('#backbtn').parentNode !== g.lastChild) { g.lastChild.prepend($('#backbtn'), $('#nextbtn')); g.hidden = false; }
   };
   const barWatch = new MutationObserver(placeUndo);
@@ -8263,8 +8328,9 @@ function arrangeBars() {
   placeUndo();
   // 帯が画面に収まらないときだけ、右端に「›」(横にずらせる印)
   const fits = () => $$('.bar.show').forEach(b => {
+    if (b.id === 'bar-note') noteSetApply();
     b.querySelectorAll(':scope>.grp').forEach(g => { g.hidden = ![...g.lastChild.children].some(c => !c.hidden && getComputedStyle(c).display !== 'none'); });
-    b.classList.toggle('fits', b.scrollWidth <= b.clientWidth + 2 || b.scrollLeft + b.clientWidth >= b.scrollWidth - 4);
+    b.classList.toggle('fits', b.scrollWidth <= b.clientWidth + 26 || b.scrollLeft + b.clientWidth >= b.scrollWidth - 4);
   });
   $$('.bar').forEach(b => b.addEventListener('scroll', fits, { passive: true }));
   window.addEventListener('resize', fits); setInterval(fits, 700); fits();
@@ -9170,7 +9236,9 @@ function scaleText(p) {
   if (!p.mmpp) return '縮尺 未設定';
   const n = p.paper ? Math.round(p.mmpp / p.paper) : 0;
   if (p.scaleBy && p.scaleN) return `縮尺 1/${+p.scaleN.toFixed(1)}(図面から読取)`;
-  return `縮尺 設定済み${n ? `(約1/${n})` : ''}`;
+  // 2026-12-16 ChatGPT・Gemini共通: 手で合わせた時も「約」を付けず、どう決めたかを書く
+  if (p.scaleN) return `縮尺 1/${+p.scaleN.toFixed(1)}(手で選択)`;
+  return n ? `縮尺 1/${n}(寸法から設定)` : '縮尺 寸法から設定済み';
 }
 function hwTotal(p) {
   const list = p.hw || [];
@@ -10052,8 +10120,157 @@ function initDrawon() {
   hold.hidden = true; hold.id = 'dwhold';
   hold.append(kind, dl, da, fa, ma, item, chb);
   document.body.append(hold);
+  const tag = $("#scaletag");
+  if (tag) tag.onclick = () => { if (dwTool) { dwTool = null; dwDraft = null; dwButtons(); } setHiroi("scale"); };
   dwButtons();
 }
+
+</script>
+<script>
+/* ---------- 平面図の辺の寸法を入れる小窓(数字ボタン付き) ----------
+   2026-12-16 本人「寸法の欄が下にあってやりにくい。キーボードがバンと出ると大きすぎて嫌。
+   ペンでパンパン押せるちょうどいい大きさの数字に」→ 画面の下の欄とキーボードをやめ、
+   選んだ辺の横に小窓を出す。数字はアプリの中のボタン(電卓と同じ並び)で入れる。
+   小窓は上の帯をつかんで動かせる。入力欄はキーボードを出さない(inputmode=none)。 */
+let epTarget = 'len';     // 数字ボタンで入れる先: 'len' | 'rad'
+let epMoved = null;       // 本人が動かした小窓の位置(次に開くときもそこに出す)
+
+function edgePadHide() {
+  const pop = $('#edgepop');
+  if (pop) pop.hidden = true;
+}
+function edgePad() {
+  $('#panel').classList.remove('show');
+  if (sel === null || !model || mode !== 'plan') { edgePadHide(); resize(); return; }
+  let pop = $('#edgepop');
+  // 開いたままで次の辺へ進むときは、小窓の場所を動かさない(押し間違いを防ぐ)
+  const stay = pop && !pop.hidden && pop.style.left ? { x: pop.offsetLeft, y: pop.offsetTop } : null;
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'edgepop';
+    $('#stage').append(pop);
+  }
+  const e = model.edges[sel], f = Geo.edgeInfo(model, sel);
+  const shape = e.arc ? 'r' : e.type;
+  const key = k => `<button data-k="${k}"${k === '⌫' ? ' class="bs" title="1文字消す(長押しで全部消す)"' : ''}>${k}</button>`;
+  pop.innerHTML = `
+    <div class="ephead"><b>${flowEsc(faceName(sel))}</b><span class="epgrip" title="つかんで動かせます">⠿</span><button id="epclose" title="閉じる">✕</button></div>
+    <div class="epshape seg">${[['h', '横'], ['v', '縦'], ['d', '斜め'], ['r', 'R']].map(([k, n]) => `<button data-shape="${k}"${k === shape ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
+    <label class="epval" data-t="len"><small>${e.arc ? '両端の直線距離' : '長さ'}</small><input id="eplen" inputmode="none" autocomplete="off" placeholder="約${fmt(Math.round(f.chord))}" value="${e.len || ''}"><i>mm</i></label>
+    <label class="epval" data-t="rad" id="eprbox"><small>半径 R</small><input id="eprad" inputmode="none" autocomplete="off" placeholder="約${fmt(Math.round(f.r || 0))}" value="${e.r || ''}"><i>mm</i></label>
+    <div class="epkeys">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '00', '0', '⌫'].map(key).join('')}</div>
+    <button id="epflip">ふくらみを反対に</button>
+    <button id="epok" class="main">決定 → 次の辺へ</button>`;
+  pop.hidden = false;
+  pop.dataset.sel = sel;
+  let sh = shape;
+  const len = $('#eplen'), rad = $('#eprad');
+  const sync = () => {
+    $('#eprbox').style.display = sh === 'r' ? '' : 'none';
+    $('#epflip').style.display = e.arc ? '' : 'none';
+    if (sh !== 'r') epTarget = 'len';
+    pop.querySelectorAll('.epval').forEach(l => l.classList.toggle('on', l.dataset.t === epTarget));
+    pop.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('on', b.dataset.shape === sh));
+  };
+  epTarget = 'len'; sync();
+  const field = () => (epTarget === 'rad' ? rad : len);
+  pop.querySelectorAll('.epval').forEach(l => l.onpointerdown = () => { epTarget = l.dataset.t; sync(); });
+  [len, rad].forEach(inp => {
+    // ペンの手書き(スクリブル)で入った文字も数字だけにする
+    inp.oninput = () => { const v = inp.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^0-9]/g, '').slice(0, 6); if (v !== inp.value) inp.value = v; };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } };
+  });
+  pop.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => { sh = b.dataset.shape; sync(); });
+  pop.querySelectorAll('[data-k]').forEach(b => {
+    let hold = null;
+    b.onpointerdown = ev => {
+      ev.preventDefault();
+      const inp = field(), k = b.dataset.k;
+      if (k === '⌫') { hold = setTimeout(() => { inp.value = ''; hold = null; }, 550); return; }
+      if ((inp.value + k).length <= 6) inp.value = (inp.value + k).replace(/^0+(?=\d)/, '');
+    };
+    b.onpointerup = b.onpointerleave = () => {
+      if (b.dataset.k !== '⌫' || hold === null) return;
+      clearTimeout(hold); hold = null;
+      const inp = field(); inp.value = inp.value.slice(0, -1);
+    };
+  });
+  const ok = () => {
+    const L = +len.value || null, r = +rad.value || null;
+    if (sh === 'r' && r && r < (L || f.chord) / 2 - 0.5) return say(`半径は ${Math.ceil((L || f.chord) / 2)}mm 以上にしてください`);
+    snapshot();
+    e.len = L > 0 ? L : null;
+    if (sh === 'r') {
+      if (!e.arc) e.arc = -0.2;
+      e.r = r > 0 ? r : null;
+      e.type = 'd';
+      const dx = Math.abs(f.b.x - f.a.x), dy = Math.abs(f.b.y - f.a.y);
+      if (dy < dx * 0.05) e.type = 'h';
+      if (dx < dy * 0.05) e.type = 'v';
+    } else { e.arc = 0; e.r = null; e.type = sh; }
+    Geo.solve(model);
+    const n = model.edges.length;
+    let next = null;
+    for (let k = 1; k < n; k++) if (!model.edges[(sel + k) % n].len) { next = (sel + k) % n; break; }
+    sel = next;
+    views.plan = null; save(); render(); showEdgePanel();
+  };
+  $('#epok').onclick = ok;
+  $('#epflip').onclick = () => { snapshot(); e.arc = -e.arc; views.plan = null; save(); render(); edgePlace(pop, { x: pop.offsetLeft, y: pop.offsetTop }); };
+  $('#epclose').onclick = () => { sel = null; edgePadHide(); render(); };
+  edgeDrag(pop);
+  edgePlace(pop, stay);
+  resize();
+}
+// 部屋を隠さない所に置く: 部屋の右と左で空いている広い方の端。足りなければ図を反対へずらして場所を空ける。本人が動かしたらそこ
+function edgePlace(pop, at) {
+  // 画面を切り替えた直後は図の表示位置がまだ無い。決まってから置き直す(寸法線にかぶらないように)
+  if (!at && !epMoved && !views.plan) setTimeout(() => { if (!pop.hidden && views.plan) edgePlace(pop); }, 60);
+  const st = $('#stage').getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight, m = 10;
+  let x, y;
+  if (at) ({ x, y } = at);
+  else if (epMoved) ({ x, y } = epMoved);
+  else {
+    const v = views.plan;
+    let box = null;
+    if (v && model) {
+      const xs = model.pts.map(p => p.x * v.s + v.tx), ys = model.pts.map(p => p.y * v.s + v.ty);
+      box = { l: Math.min(...xs) - 80, r: Math.max(...xs) + 80, t: Math.min(...ys), b: Math.max(...ys) };   // 60は寸法線の分
+    }
+    if (!box) { x = st.width - W - m; y = m; }
+    else {
+      const right = st.width - box.r, left = box.l, need = W + 2 * m;
+      const goRight = right >= left;
+      const free = goRight ? right : left;
+      if (free < need) {   // 図をずらして場所を空ける(ずらし過ぎて図が切れない範囲で)
+        const shift = Math.min(need - free, goRight ? box.l : st.width - box.r);
+        if (shift > 0) { v.tx += goRight ? -shift : shift; render(); }
+      }
+      x = goRight ? st.width - W - m : m;
+      const f = sel !== null ? Geo.edgeInfo(model, sel) : null;
+      const midY = f ? (f.a.y + f.b.y) / 2 * v.s + v.ty : st.height / 2;
+      y = midY - H / 2;
+    }
+  }
+  pop.style.left = Math.max(m, Math.min(st.width - W - m, x)) + 'px';
+  const low = x + W > st.width - 90 ? 74 : m;   // 右下の「全体表示」の丸ボタンにかぶらない
+  pop.style.top = Math.max(m, Math.min(st.height - H - low, y)) + 'px';
+}
+function edgeDrag(pop) {
+  const head = pop.querySelector('.ephead');
+  head.onpointerdown = ev => {
+    if (ev.target.closest('button')) return;
+    const sx = ev.clientX, sy = ev.clientY, ox = pop.offsetLeft, oy = pop.offsetTop;
+    head.setPointerCapture(ev.pointerId);
+    head.onpointermove = mv => { epMoved = { x: ox + mv.clientX - sx, y: oy + mv.clientY - sy }; edgePlace(pop); };
+    head.onpointerup = () => { head.onpointermove = null; };
+  };
+}
+// 画面の大きさが変わる(iPadを回す等)と図の位置が作り直されるので、小窓も置き直す(寸法線にかぶらないように)
+window.addEventListener('resize', () => {
+  const pop = $('#edgepop');
+  if (pop && !pop.hidden) setTimeout(() => { if (!pop.hidden) edgePlace(pop); }, 80);
+});
 
 </script>
 <script>
@@ -10466,7 +10683,7 @@ function flowMarkTools() {
   const adv = (bar, title, pick) => { const g = group(bar, title); if (g) [...g.lastChild.children].forEach((el, i) => { if (!pick || pick.includes(i)) el.classList.add('adv'); }); };
   adv('#bar-plan', '図面');
   ['#elevpage', '#ceilpage'].forEach(id => { const b = $(id); if (b) b.classList.add('adv'); });
-  [['#bar-note', '拾い出し', 'g-hiroi'], ['#bar-note', '読込', 'g-load']].forEach(([bar, title, cls]) => { const g = group(bar, title); if (g) g.classList.add(cls); });
+  [['#bar-note', '計測', 'g-hiroi'], ['#bar-note', '読込', 'g-load']].forEach(([bar, title, cls]) => { const g = group(bar, title); if (g) g.classList.add(cls); });
 }
 
 function initFlow() {
@@ -11052,6 +11269,12 @@ function render() {
   else if (mode === 'lay') renderLay();
   else if (mode === 'sheet') renderSheet();
   else renderCeil();
+  { // 図面のページは、左上に縮尺をいつも出す(押すと縮尺合わせ)
+    const t = $("#scaletag"), p = pages[cur], on = !!(t && mode === "note" && p && p.src && hiroi !== "scale");
+    if (t) { t.hidden = !on; if (on) { const c = p.scaleBy ? "auto" : p.mmpp ? "set" : "none", x = p.mmpp ? scaleText(p) : "縮尺 未設定 ― 押して合わせる"; if (t.className !== c) t.className = c; if (t.textContent !== x) t.textContent = x; } }
+  }
+  if (mode !== 'plan' || sel === null) edgePadHide();
+  else { const ep = $("#edgepop"); if (!ep || ep.hidden || +ep.dataset.sel !== sel) edgePad(); }   // 選んだ辺が変わったら小窓も合わせる
   sideBar();
   if (finishPick && model && mode !== 'note') $('#hint').textContent = finishHint();
   else if (basePick && model && (mode === 'elev' || mode === 'plan')) $('#hint').textContent = '巾木: 入れたい面(壁)をタップしてください。終わるときは「閉じる」';
@@ -11459,7 +11682,8 @@ function summary() {
   return t;
 }
 function snapshot() { history.push(planState()); if (history.length > 50) history.shift(); future = []; }
-function showEdgePanel() {
+function showEdgePanel() { return edgePad(); }   // 2026-12-16 辺の横の小窓に(edgepad.js)。下の欄は使わない
+function showEdgePanelOld() {
   const p = $('#panel');
   if (sel === null) { p.classList.remove('show'); resize(); return; }
   const e = model.edges[sel], f = Geo.edgeInfo(model, sel);
