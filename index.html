@@ -92,9 +92,22 @@ header{flex-wrap:wrap}
 .sheet .item small{display:block;color:#667}
 .sheet.dpick>div{width:min(760px,86vw);max-height:88vh}
 .sheet.dpick .navrow{border-bottom:1px solid #d5dbe3;padding-bottom:8px}
-.sheet.dpick #pup{flex:none;min-height:40px}
+.sheet.dpick #pup,.sheet.dpick #pback{flex:none;min-height:40px}
 .sheet.dpick select{min-height:40px}
 .sheet.dpick input{min-height:40px;font-size:15px}
+.sheet .item.pick .th{flex:none;width:96px;height:72px;border:1px solid #d5dbe3;border-radius:4px;background:#f4f7fa;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.sheet .item.pick .th img{display:none;max-width:100%;max-height:100%;background:#fff}
+.sheet .item.pick .th.has img{display:block}
+.sheet .item.pick .th.has i{display:none}
+.sheet.dpick .item.pick button.main{min-height:48px;min-width:84px}
+.sheet.dpv{z-index:8}
+.sheet.dpv>div{width:min(1100px,94vw);height:90vh;display:flex;flex-direction:column;gap:8px}
+.sheet.dpv .pvbar{display:flex;gap:8px;align-items:center}
+.sheet.dpv .pvbar b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px}
+.sheet.dpv .pvbar button{min-height:48px;min-width:96px}
+.sheet.dpv .pvimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#eef1f5;border-radius:6px;overflow:auto}
+.sheet.dpv .pvimg img{max-width:100%;max-height:100%;background:#fff;box-shadow:0 1px 4px #0003}
+.sheet.dpv small{color:#4a5566;font-size:13px}
 .sheet .crumbs{display:flex;flex-wrap:wrap;align-items:center;flex:1}
 .sheet .crumbs button{border:none;background:none;box-shadow:none;padding:8px 6px;font-size:14px;color:#1769c2;min-height:0}
 .sheet .crumbs button+button::before{content:'›';margin-right:8px;color:#99a;font-weight:normal}
@@ -6039,6 +6052,16 @@ async function dbxPanel(box) {
 /* ---------- Dropboxから図面を開く ----------
    iPadの「ファイル」画面を通さず、Dropboxから直接取り寄せる(雲のマークのファイルでも開ける) */
 const DBX_PICK_EXT = /\.(pdf|jpe?g|png|heic)$/i;
+// 一覧の小さな絵(Dropboxが作る縮小画像。PDFは1ページ目)。一度見た絵は覚えておく
+const dbxThumbs = new Map();
+async function dbxThumb(f, size) {
+  const key = f.path_lower + '|' + (f.rev || '') + '|' + size;
+  if (dbxThumbs.has(key)) return dbxThumbs.get(key);
+  const res = await dbxCall('https://content.dropboxapi.com/2/files/get_thumbnail_v2', { resource: { '.tag': 'path', path: f.path_lower }, format: 'jpeg', size, mode: 'bestfit' });
+  const url = URL.createObjectURL(await res.blob());
+  dbxThumbs.set(key, url);
+  return url;
+}
 const dbxSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 async function dbxPickDrawing() {
   if (window.claude) return say('Dropboxから開くのは、ホーム画面の「現調」(iPad版)で使えます');
@@ -6048,18 +6071,21 @@ async function dbxPickDrawing() {
   box.innerHTML = `<div>
     <div class="row"><b style="flex:1">Dropboxから図面を開く</b><button id="pclose">閉じる</button></div>
     <div class="row"><input id="pq" type="search" placeholder="ファイル名で探す" autocapitalize="off"><select id="pscope"><option value="here">今のフォルダの中</option><option value="all">Dropbox全体</option></select><button id="pgo">探す</button></div>
-    <div class="row navrow"><button id="pup">↑ 上の階層へ</button><div class="crumbs" id="ppath"></div></div>
+    <div class="row navrow"><button id="pback">← 戻る</button><button id="pup">↑ 上の階層へ</button><div class="crumbs" id="ppath"></div></div>
     <div id="pmsg" class="pmsg"></div>
     <div class="list" id="plist"></div>
   </div>`;
   document.body.appendChild(box);
   const q = s => box.querySelector(s);
-  let here = '', seq = 0, busy = false;
+  let here = '', seq = 0, busy = false, past = [], searching = false;
   const msg = t => { q('#pmsg').textContent = t; };
   q('#pclose').onclick = () => box.remove();
   q('#pup').onclick = () => { if (here) go(here.replace(/\/[^/]*$/, '')); };
+  // 「戻る」= 1つ前に見ていたフォルダへ(探した結果からは、探す前のフォルダへ)
+  q('#pback').onclick = () => { if (searching) return go(here, true); if (past.length) go(past.pop(), true); };
   const crumbs = () => {
     q('#pup').disabled = !here;
+    q('#pback').disabled = !past.length && !searching;
     const el = q('#ppath'); el.textContent = '';
     const parts = here.split('/').filter(Boolean);
     [['Dropbox', '']].concat(parts.map((p, i) => [p, '/' + parts.slice(0, i + 1).join('/')])).forEach(([name, p], i, all) => {
@@ -6069,8 +6095,29 @@ async function dbxPickDrawing() {
       el.appendChild(b);
     });
   };
+  // 小さな絵は3つずつ順に取り寄せる(フォルダを移ったら止める)
+  let tq = [];
+  const pump = my => {
+    if (my !== seq || !tq.length) return;
+    const [f, img] = tq.shift();
+    dbxThumb(f, 'w256h256').then(u => { if (my === seq) { img.src = u; img.parentNode.classList.add('has'); } }).catch(() => {}).finally(() => pump(my));
+  };
+  // 押したら大きく見る。開く前に中身を確かめられる
+  const preview = f => {
+    const pv = document.createElement('div');
+    pv.className = 'sheet dpv';
+    pv.innerHTML = `<div><div class="pvbar"><b></b><button id="pvback">← 一覧へ</button><button class="main" id="pvopen">この図面を開く</button></div><div class="pvimg"><span>読み込み中…</span><img alt=""></div><small></small></div>`;
+    pv.querySelector('b').textContent = f.name;
+    pv.querySelector('small').textContent = /\.pdf$/i.test(f.name) ? 'プレビューは1ページ目です。「この図面を開く」で全ページを読み込みます' : '';
+    pv.querySelector('#pvback').onclick = () => pv.remove();
+    pv.querySelector('#pvopen').onclick = () => { pv.remove(); take(f); };
+    document.body.appendChild(pv);
+    const img = pv.querySelector('img'), wait = pv.querySelector('.pvimg span');
+    dbxThumb(f, 'w2048h1536').then(u => { img.src = u; wait.remove(); })
+      .catch(() => { wait.textContent = 'このファイルはプレビューできません。「この図面を開く」で開いてください'; });
+  };
   const show = (entries, searched) => {
-    const list = q('#plist'); list.textContent = '';
+    const list = q('#plist'); list.textContent = ''; tq = [];
     const folders = entries.filter(e => e['.tag'] === 'folder').sort((a, b) => a.name.localeCompare(b.name, 'ja'));
     const files = entries.filter(e => e['.tag'] === 'file' && DBX_PICK_EXT.test(e.name)).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
     if (!folders.length && !files.length) list.textContent = searched ? '見つかりませんでした' : 'このフォルダには、開ける図面(PDF・写真)がありません';
@@ -6085,20 +6132,25 @@ async function dbxPickDrawing() {
     files.forEach(f => {
       const row = document.createElement('div');
       row.className = 'item pick';
-      row.innerHTML = '<i class="doc"></i><span></span><button class="main">開く</button>';
+      row.innerHTML = '<div class="th"><i class="doc"></i><img alt=""></div><span></span><button class="main">開く</button>';
       const label = row.querySelector('span'), when = document.createElement('small');
       label.textContent = f.name;
       when.textContent = (searched ? f.path_display.replace(/\/[^/]*$/, '') + '  ' : '') + new Date(f.server_modified).toLocaleDateString('ja-JP') + '  ' + dbxSize(f.size);
       label.appendChild(when);
       const pdf = /\.pdf$/i.test(f.name), ic = row.querySelector('i');
       ic.textContent = pdf ? 'PDF' : '写真'; if (!pdf) ic.classList.add('ph');
-      row.onclick = () => take(f);
+      row.onclick = () => preview(f);
+      row.querySelector('.main').onclick = e => { e.stopPropagation(); take(f); };
+      tq.push([f, row.querySelector('.th img')]);
       list.appendChild(row);
     });
+    for (let i = 0; i < 3; i++) pump(seq);
   };
   const fail = e => { const st = dbxStatus(e); msg(st === 401 ? 'Dropboxの許可が切れたか足りません。「保存」の画面で接続し直してください' : st === 409 ? 'このファイルは見つかりません(移動・削除された可能性があります)' : 'Dropboxにつながりませんでした。電波を確認してください'); };
-  async function go(p) {
+  async function go(p, back) {
     const my = ++seq;
+    if (!back && !searching && p !== here) past.push(here);
+    searching = false;
     here = p; crumbs(); msg('読み込み中…'); q('#plist').textContent = '';
     try {
       let data = await (await dbxCall('https://api.dropboxapi.com/2/files/list_folder', { path: p })).json();
@@ -6120,6 +6172,7 @@ async function dbxPickDrawing() {
     const word = q('#pq').value.trim();
     if (!word) return go(here);
     const my = ++seq;
+    searching = true; crumbs();
     msg('探しています…'); q('#plist').textContent = '';
     try {
       const options = { max_results: 100, file_status: 'active', file_extensions: ['pdf', 'jpg', 'jpeg', 'png', 'heic'] };
@@ -6155,7 +6208,7 @@ async function dbxPickDrawing() {
       await openFile(new File([blob], f.name, { type }));
     } catch (e) { busy = false; fail(e); if (dbxStatus(e) !== 409) msg(q('#pmsg').textContent + '(もう一度「開く」を押すとやり直します)'); }
   }
-  go((db && (await dbGet('dbxpick'))) || '');
+  go((db && (await dbGet('dbxpick'))) || '', true);
 }
 
 /* ---------- 自動保存・自動バックアップ ----------
