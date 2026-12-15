@@ -9647,7 +9647,7 @@ function flowMarkTools() {
   adv('#bar-plan', '現況調査', [0, 2]);
   adv('#bar-plan', '部材配置', [1, 2]);
   adv('#bar-plan', '図面');
-  ['#redraw', '#noteclear', '#elevclear', '#elevpage', '#memoelev', '#ceilpage', '#memoceil'].forEach(id => { const b = $(id); if (b) b.classList.add('adv'); });
+  ['#elevpage', '#memoelev', '#ceilpage', '#memoceil'].forEach(id => { const b = $(id); if (b) b.classList.add('adv'); });
   [['#bar-note', '拾い出し', 'g-hiroi'], ['#bar-note', '読込', 'g-load']].forEach(([bar, title, cls]) => { const g = group(bar, title); if (g) g.classList.add(cls); });
 }
 
