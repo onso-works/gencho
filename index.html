@@ -28,6 +28,13 @@ input{font:inherit;padding:7px;border:1px solid #c5ced9;border-radius:8px;width:
 canvas#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#17365dee;color:#fff;padding:6px 12px;border-radius:20px;font-size:13px;pointer-events:none;max-width:94%;text-align:center}
 #hint:empty{display:none}
+#drawway{position:absolute;left:50%;top:52px;transform:translateX(-50%);display:flex;gap:10px;white-space:nowrap;z-index:4}
+#drawway[hidden],#drawway .act[hidden]{display:none}
+#drawway .seg,#drawway .act{display:flex;gap:4px;background:#fff;border:1px solid #c9d3df;border-radius:12px;padding:4px;box-shadow:0 2px 8px #0002}
+#drawway button{border:0;background:#fff;border-radius:9px;padding:9px 18px;font-size:15px;font-weight:700;color:#17365d}
+#drawway button.on{background:#17365d;color:#fff}
+#drawway button:disabled{opacity:.4}
+body.focus #drawway{top:calc(env(safe-area-inset-top) + 112px)}
 #panel{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid #1769c2}
 #panel.show{display:flex}
 label{display:flex;gap:4px;align-items:center;white-space:nowrap}
@@ -744,7 +751,23 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
     return Math.abs(s) / 2;
   }
 
-  const api = { recognize, solve, edgeInfo, edgePoints, outline, area };
+  // 1本ずつ引いた辺(画面座標の角の列と、辺ごとのふくらみ) → { pts, edges }
+  function fromChain(corners, arcs, longestMm = 5000) {
+    if (corners.length < 2) return null;
+    const xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+    const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (size < 60) return null;
+    const scale = longestMm / size;
+    const pts = corners.map(p => ({ x: p.x * scale, y: p.y * scale }));
+    const edges = corners.map((a, i) => ({ type: classify(a, corners[(i + 1) % corners.length]), len: null, arc: arcs[i] || 0, r: null }));
+    mergeStraight(pts, edges);
+    const model = { pts, edges };
+    if (signedArea(model) < 0) reverse(model);
+    solve(model);
+    return model;
+  }
+
+  const api = { fromChain, recognize, solve, edgeInfo, edgePoints, outline, area };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Geo = api;
 })(this);
@@ -9262,6 +9285,234 @@ function notice(message) {
 
 </script>
 <script>
+// 平面図の描き方: 「一筆描き」と「一辺ずつ」
+// 一辺ずつ: 1本ずつ線を引く。始点か終点に重ねて引くとつながる。引いたまま2秒止めると角になって折れる。両端が重なると図面になる
+let drawWay = localStorage.getItem('gencho-draw') || 'stroke';
+let chain = null, chainPast = [], chainSite = '';
+let sideCuts = [], sideTimer = null, sideAt = null;
+let sideSince = 0, sideFrame = 0;
+const SIDE_JOIN = 44, SIDE_MIN = 30, SIDE_HOLD = 2000;
+const sidesOn = () => drawWay === 'sides';
+const sideDist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+function sidesClear() { chain = null; chainPast = []; sideCancel(); }
+function sideCancel() { clearTimeout(sideTimer); sideTimer = null; sideCuts = []; sideAt = null; sideSince = 0; cancelAnimationFrame(sideFrame); }
+// 止めている間、ペン先に丸いゲージを出す
+function sideGauge() {
+  cancelAnimationFrame(sideFrame);
+  if (!sideSince || !sketch) return;
+  if (Date.now() - sideSince > 500) render();
+  sideFrame = requestAnimationFrame(sideGauge);
+}
+// この点から線が角にできる長さがあるか
+const sideLong = () => sketch && sketch.length > 2 && sideDist(sketch[sideCuts.length ? sideCuts[sideCuts.length - 1] : 0], sketch[sketch.length - 1]) >= SIDE_MIN;
+function sideStart(p) { sideCancel(); sideWatch(p); }
+// 2秒止めたら、そこを角にする
+function sideWatch(p) {
+  if (sideAt && sideDist(p, sideAt) < 8) return;
+  sideAt = p;
+  clearTimeout(sideTimer);
+  sideSince = Date.now();
+  sideFrame = requestAnimationFrame(sideGauge);
+  sideTimer = setTimeout(() => {
+    if (!sketch || sketch.length < 3 || !sidesOn()) return;
+    sideSince = 0;
+    if (!sideLong()) return;
+    sideCuts.push(sketch.length - 1);
+    render();
+    $('#hint').textContent = '角ができました。そのまま次の辺を引いてください';
+  }, SIDE_HOLD);
+}
+
+// 1区切りの手描きを辺にする。はっきり曲がった所は分け、丸い所はRにする
+function sideShape(seg) {
+  const len = seg.reduce((s, q, i) => i ? s + sideDist(seg[i - 1], q) : 0, 0);
+  if (len < SIDE_MIN) return [];
+  const n = 60, pts = [seg[0]];
+  let acc = 0, j = 1;
+  for (let k = 1; k < n; k++) {
+    const target = len * k / n;
+    while (j < seg.length - 1 && acc + sideDist(seg[j - 1], seg[j]) < target) { acc += sideDist(seg[j - 1], seg[j]); j++; }
+    const l = sideDist(seg[j - 1], seg[j]) || 1, t = Math.min(1, Math.max(0, (target - acc) / l));
+    pts.push({ x: seg[j - 1].x + (seg[j].x - seg[j - 1].x) * t, y: seg[j - 1].y + (seg[j].y - seg[j - 1].y) * t });
+  }
+  pts.push(seg[seg.length - 1]);
+  const w = 5, turn = pts.map((c, i) => {
+    if (i < w || i > pts.length - 1 - w) return 0;
+    const a = pts[i - w], b = pts[i + w];
+    let d = Math.atan2(b.y - c.y, b.x - c.x) - Math.atan2(c.y - a.y, c.x - a.x);
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    return Math.abs(d) * 180 / Math.PI;
+  });
+  const picked = [];
+  turn.map((_, i) => i).filter(i => turn[i] > 50).sort((a, b) => turn[b] - turn[a])
+    .forEach(i => { if (picked.every(k => Math.abs(k - i) > w * 1.5)) picked.push(i); });
+  const cuts = [0, ...picked.sort((a, b) => a - b), pts.length - 1];
+  const out = [];
+  for (let k = 1; k < cuts.length; k++) {
+    const part = pts.slice(cuts[k - 1], cuts[k] + 1), a = part[0], b = part[part.length - 1], c = sideDist(a, b);
+    if (c < SIDE_MIN / 2) continue;
+    const off = part.map(q => ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / c);
+    let max = 0;
+    off.forEach(o => { if (Math.abs(o) > Math.abs(max)) max = o; });
+    const mid = off.slice(Math.floor(off.length * 0.25), Math.ceil(off.length * 0.75));
+    const mean = mid.reduce((s, o) => s + o, 0) / (mid.length || 1);
+    out.push({ a, b, arc: Math.abs(max) / c > 0.09 && Math.abs(mean) / c > 0.06 ? max / c : 0 });
+  }
+  return out;
+}
+function sideStroke(stroke, cuts) {
+  const marks = [0, ...cuts, stroke.length - 1], out = [];
+  for (let k = 1; k < marks.length; k++) out.push(...sideShape(stroke.slice(marks[k - 1], marks[k] + 1)));
+  if (!out.length) return null;
+  return { pts: [out[0].a, ...out.map(s => s.b)], arcs: out.map(s => s.arc) };
+}
+const sideReverse = c => ({ pts: c.pts.slice().reverse(), arcs: c.arcs.slice().reverse().map(a => -a) });
+// ほぼ水平・垂直の辺はまっすぐにそろえる
+function sideSnap(a, b, arc) {
+  if (arc) return b;
+  const ang = Math.abs(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI);
+  if (ang < 12 || ang > 168) return { x: b.x, y: a.y };
+  if (Math.abs(ang - 90) < 12) return { x: a.x, y: b.y };
+  return b;
+}
+// つながる所を探して足す。つながらなければ false
+function sideAdd(piece) {
+  if (!chain) {
+    chain = { pts: [piece.pts[0]], arcs: [] };
+    piece.arcs.forEach((arc, i) => { chain.pts.push(sideSnap(chain.pts[i], piece.pts[i + 1], arc)); chain.arcs.push(arc); });
+    return true;
+  }
+  const start = chain.pts[0], end = chain.pts[chain.pts.length - 1];
+  const q0 = piece.pts[0], qm = piece.pts[piece.pts.length - 1];
+  const best = [[sideDist(q0, end), false, false], [sideDist(qm, end), true, false], [sideDist(q0, start), false, true], [sideDist(qm, start), true, true]]
+    .sort((a, b) => a[0] - b[0])[0];
+  if (best[0] > SIDE_JOIN) return false;
+  const add = best[1] ? sideReverse(piece) : piece;   // add は つなぐ点から外へ向かう順
+  let base = best[2] ? sideReverse(chain) : chain;
+  add.arcs.forEach((arc, i) => {
+    const from = base.pts[base.pts.length - 1];
+    base.pts.push(sideSnap(from, add.pts[i + 1], arc));
+    base.arcs.push(arc);
+  });
+  chain = best[2] ? sideReverse(base) : base;
+  return true;
+}
+const sideClosable = () => chain && (chain.arcs.length >= 2 && (chain.pts.length >= 3 || chain.arcs.some(a => a)));
+function sideEnd(stroke) {
+  const cuts = sideCuts.slice();
+  sideCancel();
+  const piece = sideStroke(stroke, cuts);
+  if (!piece) return render();
+  const before = chain && { pts: chain.pts.slice(), arcs: chain.arcs.slice() };
+  if (!sideAdd(piece)) {
+    render();
+    $('#hint').textContent = '始点か終点の丸に重ねて線を引くと、つながります';
+    return;
+  }
+  chainPast.push(before);
+  const n = chain.pts.length;
+  if (n > 2 && sideDist(chain.pts[0], chain.pts[n - 1]) <= SIDE_JOIN && (chain.arcs.length >= 3 || chain.arcs.some(a => a))) {
+    return sideFinish(chain.pts.slice(0, -1), chain.arcs.slice());
+  }
+  render();
+}
+function sideFinish(pts, arcs) {
+  const m = Geo.fromChain(pts, arcs);
+  if (!m) { render(); $('#hint').textContent = 'うまく読み取れませんでした。「線を1本戻す」で描き直してください'; return; }
+  sidesClear();
+  useModel(m);
+}
+// 「閉じる」: 終点と始点をまっすぐ結ぶ
+function sideClose() {
+  if (!chain) return;
+  const n = chain.pts.length;
+  if (n > 2 && sideDist(chain.pts[0], chain.pts[n - 1]) <= SIDE_JOIN) return sideFinish(chain.pts.slice(0, -1), chain.arcs.slice());
+  sideFinish(chain.pts.slice(), chain.arcs.concat(0));
+}
+
+function sidePath(c) {
+  ctx.beginPath();
+  ctx.moveTo(c.pts[0].x, c.pts[0].y);
+  c.arcs.forEach((arc, i) => {
+    const a = c.pts[i], b = c.pts[i + 1];
+    if (!arc) return ctx.lineTo(b.x, b.y);
+    // ふくらみの頂点を通る曲線で見せる(清書すると円弧になる)
+    const h = arc * 2;
+    ctx.quadraticCurveTo((a.x + b.x) / 2 - (b.y - a.y) * h, (a.y + b.y) / 2 + (b.x - a.x) * h, b.x, b.y);
+  });
+  ctx.stroke();
+}
+function sideDot(p, color, label) {
+  ctx.beginPath(); ctx.arc(p.x, p.y, label ? 9 : 4, 0, Math.PI * 2);
+  ctx.fillStyle = label ? '#fff' : color; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
+  if (!label) return;
+  ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = color; ctx.textAlign = 'center';
+  ctx.fillText(label, p.x, p.y - 16);
+}
+function paintSides() {
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 3;
+  if (chain) {
+    ctx.strokeStyle = '#1b2733'; sidePath(chain);
+    chain.pts.slice(1, -1).forEach(p => sideDot(p, '#1b2733'));
+    sideDot(chain.pts[0], '#0f8a5f', '始点');
+    sideDot(chain.pts[chain.pts.length - 1], '#1769c2', '終点');
+  }
+  if (sketch && sketch.length) {
+    const last = sideCuts.length ? sideCuts[sideCuts.length - 1] : 0;
+    if (last) {
+      const done = sideStroke(sketch.slice(0, last + 1), sideCuts.slice(0, -1));
+      if (done) { ctx.strokeStyle = '#1769c2'; sidePath(done); }
+      sideCuts.forEach(i => sideDot(sketch[i], '#e8590c'));
+    }
+    paintStroke(ctx, { pts: sketch.slice(last), color: '#1769c2', width: 3, tool: 'pen' });
+    const tip = sketch[sketch.length - 1];
+    // つながる丸は光らせる
+    if (chain) [chain.pts[0], chain.pts[chain.pts.length - 1]].forEach(e => {
+      if (Math.min(sideDist(e, sketch[0]), sideDist(e, tip)) > SIDE_JOIN) return;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 20, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffb02055'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#e8590c'; ctx.stroke();
+    });
+    const t = sideSince ? (Date.now() - sideSince - 500) / (SIDE_HOLD - 500) : 0;
+    if (t > 0 && sideLong()) {
+      ctx.beginPath(); ctx.arc(tip.x, tip.y, 34, 0, Math.PI * 2); ctx.lineWidth = 6; ctx.strokeStyle = '#e8590c33'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(tip.x, tip.y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, t)); ctx.strokeStyle = '#e8590c'; ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+const sideHint = () => chain ? '始点か終点の丸に重ねて、次の線を引いてください。両端が重なると図面になります'
+  : '壁を1本ずつ引いてください。引いたまま2秒止めると、そこで角ができて折れます';
+
+// 描き方を選ぶ帯(部屋の形がまだない時だけ出す)
+function sideBar() {
+  let bar = $('#drawway');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'drawway';
+    bar.innerHTML = '<span class="seg"><button data-way="stroke">一筆描き</button><button data-way="sides">一辺ずつ</button></span>'
+      + '<span class="act"><button id="sideundo">線を1本戻す</button><button id="sideclose">閉じて図面にする</button></span>';
+    $('#stage').appendChild(bar);
+    bar.querySelectorAll('[data-way]').forEach(b => b.onclick = () => {
+      drawWay = b.dataset.way; localStorage.setItem('gencho-draw', drawWay); sidesClear(); sketch = null; render();
+    });
+    $('#sideundo').onclick = () => { if (!chainPast.length) return; chain = chainPast.pop(); render(); };
+    $('#sideclose').onclick = () => { if (sideClosable()) sideClose(); };
+  }
+  if (model || chainSite !== siteName) { if (chain) sidesClear(); chainSite = siteName; }
+  bar.hidden = !(mode === 'plan' && !model);
+  if (bar.hidden) return;
+  bar.querySelectorAll('[data-way]').forEach(b => b.classList.toggle('on', b.dataset.way === drawWay));
+  bar.querySelector('.act').hidden = !sidesOn() || !chain;
+  $('#sideundo').disabled = !chainPast.length;
+  $('#sideclose').disabled = !sideClosable();
+}
+
+</script>
+<script>
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -9413,6 +9664,7 @@ function render() {
   else if (mode === 'lay') renderLay();
   else if (mode === 'sheet') renderSheet();
   else renderCeil();
+  sideBar();
   if (finishPick && model && mode !== 'note') $('#hint').textContent = finishHint();
   else if (basePick && model && (mode === 'elev' || mode === 'plan')) $('#hint').textContent = '巾木: 入れたい面(壁)をタップしてください。終わるときは「閉じる」';
   if (mode !== 'note' && mode !== 'sheet' && model) $('#sum').innerHTML = mode === 'ceil' ? ceilSummary() : mode === 'lay' ? laySummary() : summary();
@@ -9773,7 +10025,7 @@ function fitPlan() {
 }
 function renderPlan() {
   if (!model) {
-    $('#hint').textContent = '部屋の外側を一筆で描いてください(指かペン)。丸い所はそのまま丸く描くとRになります';
+    $('#hint').textContent = sidesOn() ? sideHint() : '部屋の外側を一筆で描いてください(指かペン)。丸い所はそのまま丸く描くとRになります';
   } else {
     if (!views.plan) fitPlan();
     const v = views.plan;
@@ -9796,7 +10048,8 @@ function renderPlan() {
     else if (selFit !== null && openings[selFit]) $('#hint').textContent = gapText(openings[selFit]);
     else $('#hint').textContent = model.errors.length ? '赤い辺は寸法のつじつまが合っていません。寸法を確認してください' : (placing ? FITTINGS[placing].name + 'を入れる壁をタップしてください' : (sel === null && selFit === null ? '壁をタップして寸法を入れてください。建具をタップすると直せます' : ''));
   }
-  if (sketch) paintStroke(ctx, { pts: sketch, color: '#1769c2', width: 3, tool: 'pen' });
+  if (!model && sidesOn()) paintSides();
+  else if (sketch) paintStroke(ctx, { pts: sketch, color: '#1769c2', width: 3, tool: 'pen' });
 }
 function summary() {
   const per = model.edges.reduce((s, _, i) => s + Geo.edgeInfo(model, i).length, 0) / 1000;
@@ -10412,7 +10665,7 @@ cv.addEventListener('pointerdown', e => {
   pointers.set(e.pointerId, pos(e));
   if (pointers.size === 2) {           // 2本指は拡大と移動
     cancelPress();
-    drawing = null; sketch = null; exDraft = null; tapStart = null; cancelPartition(); measureDraft = null; traceBox = null; clearTimeout(holdTimer); grabCancel(); lastTap.time = 0;
+    drawing = null; sketch = null; sideCancel(); exDraft = null; tapStart = null; cancelPartition(); measureDraft = null; traceBox = null; clearTimeout(holdTimer); grabCancel(); lastTap.time = 0;
     gesture = twoFinger();
     return;
   }
@@ -10456,7 +10709,7 @@ cv.addEventListener('pointerdown', e => {
     const q = toWorld(p, views.note);
     if (noteToolDown(p, q)) { /* 消しゴム・図形・スタンプ */ }
     else { drawing = { tool, color, width: +$('#width').value / Math.min(1, views.note.s), dash: penDash, pts: [q] }; holdAt = null; watchHold(p); }
-  } else if (mode === 'plan' && !model) sketch = [p];
+  } else if (mode === 'plan' && !model) { sketch = [p]; if (sidesOn()) sideStart(p); }
   else gesture = { pan: p };
   render();
 });
@@ -10496,7 +10749,7 @@ cv.addEventListener('pointermove', e => {
     if (drawing.tool === 'line') drawing.pts = [drawing.pts[0], q];
     else if (drawing.straight) drawing.pts = [drawing.pts[0], straightEnd(drawing.pts[0], q)];
     else { drawing.pts.push(q); watchHold(p); }
-  } else if (sketch) sketch.push(p);
+  } else if (sketch) { sketch.push(p); if (sidesOn()) sideWatch(p); }
   render();
 });
 function end(e) {
@@ -10521,7 +10774,7 @@ function end(e) {
     const hadDot = lastTap.dot;
     if (isDoubleTap(p)) {
       if (mode === 'note' && hadDot) { pages[cur].strokes.pop(); if (pages[cur].past) pages[cur].past.pop(); }
-      drawing = null; sketch = null; cancelPartition();
+      drawing = null; sketch = null; sideCancel(); cancelPartition();
       save();
       return showAll();
     }
@@ -10557,10 +10810,15 @@ function end(e) {
     eraseAt2 = null; gesture = null;
     save(); render();
   }
+  else if (sketch && sidesOn()) {
+    const stroke = sketch;
+    sketch = null; gesture = null;
+    return sideEnd(stroke);
+  }
   else if (sketch) {
     const m = Geo.recognize(sketch);
     sketch = null;
-    if (m) { snapshot(); model = m; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; demos = []; memos = []; drops = []; pins = []; finishes = emptyFinishes(); layouts = { floor: null, ceil: null }; views.lay = null; views.ceil = null; views.plan = null; views.elev = null; sel = 0; save(); showEdgePanel(); return; }
+    if (m) return useModel(m);
     render();
     $('#hint').textContent = 'うまく読み取れませんでした。大きく、角をはっきり描いてください';
     gesture = null;
@@ -10598,6 +10856,11 @@ function end(e) {
 }
 cv.addEventListener('pointerup', end);
 cv.addEventListener('pointercancel', end);
+
+// 描いた部屋の形を使い始める
+function useModel(m) {
+  snapshot(); model = m; openings = []; devices = []; ceilItems = []; partitions = []; furniture = []; facePhotos = {}; sketchShapes = []; measures = []; demos = []; memos = []; drops = []; pins = []; finishes = emptyFinishes(); layouts = { floor: null, ceil: null }; views.lay = null; views.ceil = null; views.plan = null; views.elev = null; sel = 0; save(); showEdgePanel();
+}
 
 /* ---------- ボタン ---------- */
 const MODE_ORDER = ['note', 'plan', 'elev', 'ceil', 'lay', 'sheet'];
@@ -10658,7 +10921,7 @@ function armTwice(b, run) {
     run();
   };
 }
-armTwice($('#redraw'), () => { if (!model) return; resetPlanAll(); });
+armTwice($('#redraw'), () => { if (!model) { sidesClear(); return render(); } resetPlanAll(); });
 $('#redraw').title = '平面図・展開図・天井伏図・割付図の内容を消して、部屋を描き直します';
 armTwice($('#noteclear'), () => {
   const p = pages[cur];
