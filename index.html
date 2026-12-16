@@ -483,7 +483,7 @@ body.ks #bar-note{display:none}
 #ksinfo .card{background:#fff;color:#14213d;border-radius:14px;padding:18px;width:min(560px,94vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
 #ksinfo label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:bold}
 #ksinfo input,#ksinfo textarea{font-size:16px;padding:8px;border:1.5px solid #b8c4d4;border-radius:8px}
-#ksinfo .chips{display:flex;flex-wrap:wrap;gap:5px}
+#ksinfo h4{font-size:13px;color:#17365d;border-bottom:1.5px solid #b8c4d4;margin:6px 0 0;padding-bottom:2px}#ksinfo .card>*{flex-shrink:0}#ksinfo .card{align-items:stretch;text-align:left}#ksinfo label{align-items:stretch;white-space:normal}#ksinfo input{width:100%}#ksinfo .chips{display:flex;flex-wrap:wrap;gap:5px}
 #ksinfo button{padding:7px 10px;border:1.5px solid #b8c4d4;border-radius:8px;background:#fff;font-size:13px}
 #ksinfo .btns{display:flex;justify-content:flex-end;gap:8px}
 #ksinfo .btns .main{background:#17365d;color:#fff;font-weight:bold}
@@ -7681,10 +7681,10 @@ STAMP_CATS.forEach(([cat, list]) => list.forEach(([id, name, kind, glyph, color]
 function stampW(st, S) {
   if (st.kind === 'tag' || st.kind === 'box' || st.kind === 'dmg') return S * (0.5 + st.name.length * 0.42);
   if (st.kind === 'tri') return S * Math.max(1.1, st.name.length * 0.36);
-  if (st.kind === 'pic') return S * Math.max(1, st.name.length * 0.3);
+  if (st.kind === 'pic') return S * Math.max(st.w || 1, st.name.length * 0.3);
   return S;
 }
-function drawStampAt(g, st, x, y, S) {
+function drawStampAt(g, st, x, y, S, turn = {}) {   // turn: { rot: 0/90/180/270, flip }
   g.save(); g.translate(x, y);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const font = (h, b = true) => `${b ? 'bold ' : ''}${h}px "Hiragino Sans","Meiryo",sans-serif`;
@@ -7720,8 +7720,8 @@ function drawStampAt(g, st, x, y, S) {
     g.beginPath(); g.arc(0, S * 0.02, S * 0.17, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
     g.beginPath(); g.arc(0, S * 0.02, S * 0.1, 0, Math.PI * 2); g.fillStyle = c; g.fill();
   } else if (st.kind === 'pic') {
-    g.save(); g.translate(0, -S * 0.12); drawPic(g, st, S * 0.7); g.restore();
-    g.fillStyle = st.color === '#e6a800' ? '#7a5a00' : st.color; g.font = font(S * 0.22); g.fillText(st.name, 0, S * 0.38);
+    g.save(); g.translate(0, -S * 0.12); g.rotate((turn.rot || 0) * Math.PI / 180); if (turn.flip) g.scale(-1, 1); drawPic(g, st, S * 0.7); g.restore();
+    g.fillStyle = st.color === '#e6a800' ? '#7a5a00' : st.color; g.font = font(S * 0.22); g.fillText(st.name, 0, turn.rot % 180 && st.w > 1 ? S * 0.6 : S * 0.38);
   } else drawSymbol(g, st, S);
   g.restore();
 }
@@ -7752,6 +7752,88 @@ function drawPic(g, st, S) {
       }
       g.stroke();
       box(-0.98, -0.22, 1.96, 0.2, '#d5b98c'); break;
+    case 'ksensor':   // 感知器にキャップ
+      ring(0, 0.1, 0.78, '#fff'); ring(0, 0.1, 0.45, '#ffcdd2');
+      g.strokeStyle = c; g.lineWidth *= 2; g.beginPath(); g.moveTo(-0.6 * h, -0.45 * h); g.lineTo(0.6 * h, 0.65 * h); g.stroke(); break;
+    case 'kspk':
+      box(-0.55, -0.9, 1.1, 0.2, '#b0bec5'); box(-0.16, -0.7, 0.32, 0.5, c); poly([[-0.45, -0.2], [0.45, -0.2], [0.2, 0.05], [-0.2, 0.05]], '#b0bec5');
+      g.strokeStyle = '#1976d2'; g.beginPath(); [-0.6, -0.2, 0.2, 0.6].forEach(x => { g.moveTo(x * 0.5 * h, 0.25 * h); g.lineTo(x * h, 0.85 * h); }); g.stroke(); break;
+    case 'khydrant':
+      box(-0.75, -0.85, 1.5, 1.7, '#e53935'); ring(0, -0.35, 0.2, '#fff'); ring(0, 0.32, 0.38, '#fff'); ring(0, 0.32, 0.14, '#e53935'); break;
+    case 'kshutter':
+      box(-0.9, -0.85, 1.8, 0.3, '#b71c1c'); box(-0.75, -0.55, 1.5, 1.4, '#eceff1');
+      g.beginPath(); for (let y = -0.3; y < 0.8; y += 0.25) { g.moveTo(-0.75 * h, y * h); g.lineTo(0.75 * h, y * h); } g.stroke(); break;
+    case 'kpanel':
+      box(-0.65, -0.85, 1.3, 1.7, '#eceff1');
+      poly([[0.1, -0.6], [-0.3, 0.1], [0, 0.1], [-0.12, 0.62], [0.34, -0.12], [0.02, -0.12]], '#ffca28'); break;
+    case 'kwater':
+      g.beginPath(); g.moveTo(0, -0.85 * h); g.bezierCurveTo(0.95 * h, 0.2 * h, 0.55 * h, 0.85 * h, 0, 0.85 * h); g.bezierCurveTo(-0.55 * h, 0.85 * h, -0.95 * h, 0.2 * h, 0, -0.85 * h);
+      g.fillStyle = '#64b5f6'; g.fill(); g.stroke(); break;
+    case 'ksealin': case 'ksealout':   // 口を養生テープで塞ぐ(矢印は風の向き)
+      box(-0.8, -0.55, 1.6, 1.1, '#fff'); g.beginPath(); for (let y = -0.3; y < 0.5; y += 0.27) { g.moveTo(-0.65 * h, y * h); g.lineTo(0.65 * h, y * h); } g.stroke();
+      poly([[-0.95, -0.75], [-0.6, -0.9], [0.95, 0.75], [0.6, 0.9]], '#4db6ac');
+      if (st.glyph === 'ksealin') poly([[0.35, -0.95], [0.95, -0.95], [0.65, -0.62]], '#00695c'); else poly([[0.35, -0.62], [0.95, -0.62], [0.65, -0.95]], '#00695c'); break;
+    case 'kexhaust':
+      box(-0.9, -0.7, 0.55, 1.4, '#cfd8dc'); poly([[-0.2, -0.22], [0.35, -0.22], [0.35, -0.55], [0.95, 0], [0.35, 0.55], [0.35, 0.22], [-0.2, 0.22]], c); break;
+    case 'mixer': {   // 上から見た生コン車
+      box(-1.75, -0.6, 0.6, 1.2, '#fdd835'); box(-1.67, -0.5, 0.16, 1, '#80deea'); box(-1.15, -0.45, 2.55, 0.9, '#9e9e9e');
+      poly([[-1.05, -0.38], [-0.55, -0.66], [0.6, -0.66], [1.3, -0.3], [1.3, 0.3], [0.6, 0.66], [-0.55, 0.66], [-1.05, 0.38]], '#ffee58');
+      g.beginPath(); for (const x of [-0.45, 0.15, 0.75]) { g.moveTo((x - 0.2) * h, -0.62 * h); g.lineTo((x + 0.2) * h, 0.62 * h); } g.stroke();
+      poly([[1.3, -0.16], [1.75, -0.36], [1.75, 0.36], [1.3, 0.16]], '#cfd8dc'); break;
+    }
+    case 'pump':   // ポンプ車(アウトリガーを張って、ブームを3段にたたんだ姿)
+      for (const x of [-0.75, 0.6]) { box(x, -0.92, 0.16, 1.84, '#8d6e63'); box(x - 0.1, -1.04, 0.36, 0.22, '#3e2723'); box(x - 0.1, 0.82, 0.36, 0.22, '#3e2723'); }
+      box(-1.72, -0.5, 3.45, 1, '#fb8c00'); box(1.18, -0.56, 0.55, 1.12, '#ffcc80'); box(1.52, -0.44, 0.14, 0.88, '#80deea');
+      { const arm = [[-1.3, 0.25], [1.0, 0.25], [1.0, 0], [-1.05, 0], [-1.05, -0.25], [0.85, -0.25], [1.05, -0.62]];
+        const line = (color, w) => { g.strokeStyle = color; g.lineWidth = w * h; g.beginPath(); arm.forEach(([x, y], i) => i ? g.lineTo(x * h, y * h) : g.moveTo(x * h, y * h)); g.stroke(); };
+        line('#222', 0.22); line('#eceff1', 0.12); g.strokeStyle = '#222'; g.lineWidth = Math.max(1, S * 0.05); }
+      ring(-1.3, 0.25, 0.2, '#616161'); ring(1.05, -0.62, 0.12, '#424242'); break;
+    case 'backhoe':   // 上から見たミニバックホウ
+      box(-0.15, -0.8, 1.6, 0.36, '#455a64'); box(-0.15, 0.44, 1.6, 0.36, '#455a64');
+      box(0.05, -0.5, 1.25, 1, '#fbc02d'); box(0.35, -0.38, 0.5, 0.45, '#80deea');
+      box(-0.95, -0.02, 1.15, 0.24, '#f9a825'); ring(-0.95, 0.1, 0.14, '#616161');
+      poly([[-1.05, -0.3], [-1.6, -0.3], [-1.75, 0.1], [-1.6, 0.5], [-1.05, 0.5]], '#9e9e9e'); break;
+    case 'dump':   // 砕石を積んだ車(タイヤと運転席を見せて、粒は不ぞろいに)
+      for (const x of [-1.55, 0.35, 0.95]) { box(x, -0.82, 0.45, 0.24, '#212121'); box(x, 0.58, 0.45, 0.24, '#212121'); }
+      box(-1.75, -0.62, 0.72, 1.24, '#1e88e5'); box(-1.66, -0.5, 0.18, 1, '#bbdefb'); box(-0.9, -0.66, 2.62, 1.32, '#eceff1'); box(-0.76, -0.52, 2.34, 1.04, '#6d6d6d');
+      [[-0.55, -0.3, 0.2], [-0.2, -0.15, 0.24], [0.2, -0.32, 0.17], [0.55, -0.12, 0.25], [0.95, -0.3, 0.2], [1.3, -0.14, 0.18], [-0.5, 0.2, 0.22], [-0.05, 0.28, 0.17], [0.3, 0.18, 0.23], [0.8, 0.28, 0.19], [1.2, 0.22, 0.22]]
+        .forEach(([x, y, r], i) => poly([[x - r, y], [x - r * 0.4, y - r], [x + r * 0.8, y - r * 0.6], [x + r, y + r * 0.4], [x, y + r * 0.9]], ['#cfcfcf', '#a8a8a8', '#e0e0e0'][i % 3]));
+      break;
+    case 'barrow': case 'shovel': case 'rammer': case 'hose': case 'trowel': {
+      const seg = (pts, color, w) => { g.strokeStyle = color; g.lineWidth = w * h; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x * h, y * h) : g.moveTo(x * h, y * h)); g.stroke(); g.strokeStyle = '#222'; g.lineWidth = Math.max(1, S * 0.05); };
+      const head = (x, y) => { ring(x, y + 0.08, 0.2, '#ffe0b2'); g.beginPath(); g.arc(x * h, y * h, 0.25 * h, Math.PI, 0); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.stroke(); };
+      const wear = '#00838f', leg = '#37474f';
+      if (st.glyph === 'barrow') {   // 一輪車を押す人
+        seg([[-0.75, 0.15], [-1, 0.9]], leg, 0.22); seg([[-0.75, 0.15], [-0.4, 0.9]], leg, 0.22);
+        seg([[-0.75, 0.2], [-0.45, -0.4]], wear, 0.34); head(-0.35, -0.65);
+        seg([[-0.45, -0.3], [-0.05, 0.15]], wear, 0.16);
+        seg([[-0.05, 0.15], [0.75, 0.62]], '#263238', 0.09);
+        poly([[0.05, 0.02], [0.3, -0.3], [0.65, -0.4], [0.95, -0.05]], '#8d8d8d');
+        poly([[0.02, 0], [1.05, -0.08], [0.85, 0.5], [0.3, 0.5]], '#26a69a'); ring(0.72, 0.7, 0.23, '#424242');
+      } else if (st.glyph === 'shovel') {   // スコップですくう人
+        seg([[-0.35, 0.2], [-0.65, 0.9]], leg, 0.22); seg([[-0.35, 0.2], [0, 0.9]], leg, 0.22);
+        seg([[-0.38, 0.22], [0.02, -0.3]], '#fbc02d', 0.36); head(0.2, -0.55);
+        seg([[-0.25, -0.35], [0.7, 0.62]], '#6d4c41', 0.09); seg([[0.02, -0.2], [0.32, 0.22]], '#fbc02d', 0.15);
+        poly([[0.55, 0.52], [0.9, 0.55], [1, 0.92], [0.68, 0.88]], '#90a4ae');
+      } else if (st.glyph === 'rammer') {   // ランマーで締め固める人
+        seg([[-0.4, 0.15], [-0.6, 0.9]], leg, 0.22); seg([[-0.4, 0.15], [-0.15, 0.9]], leg, 0.22);
+        seg([[-0.42, 0.18], [-0.3, -0.45]], '#78909c', 0.36); head(-0.22, -0.68);
+        seg([[-0.28, -0.3], [0.32, -0.2]], '#78909c', 0.15);
+        seg([[0.2, -0.25], [0.55, -0.15]], '#263238', 0.09); box(0.34, -0.15, 0.45, 0.5, '#2e7d32'); box(0.46, 0.35, 0.22, 0.35, '#9e9e9e'); box(0.25, 0.7, 0.66, 0.2, '#455a64');
+      } else if (st.glyph === 'hose') {   // ホースで打つ人
+        seg([[-0.3, 0.2], [-0.6, 0.85]], leg, 0.22); seg([[-0.3, 0.2], [0.05, 0.85]], leg, 0.22);
+        seg([[-0.32, 0.22], [0, -0.35]], wear, 0.36); head(0.12, -0.58);
+        g.strokeStyle = '#424242'; g.lineWidth = 0.17 * h; g.beginPath(); g.moveTo(-1.1 * h, -0.55 * h); g.bezierCurveTo(-0.6 * h, -0.75 * h, 0.45 * h, -0.2 * h, 0.82 * h, 0.5 * h); g.stroke(); g.strokeStyle = '#222'; g.lineWidth = Math.max(1, S * 0.05);
+        seg([[-0.02, -0.22], [0.3, 0.16]], wear, 0.15);
+        box(0.7, 0.45, 0.26, 0.18, '#424242'); poly([[0.76, 0.66], [0.92, 0.66], [1.0, 0.95], [0.7, 0.95]], '#9e9e9e'); poly([[0.4, 0.97], [0.68, 0.8], [1.0, 0.8], [1.2, 0.97]], '#bdbdbd');
+      } else {   // コテで均す人(しゃがむ)
+        seg([[-0.55, 0.35], [-0.15, 0.6], [-0.75, 0.85]], leg, 0.24);
+        seg([[-0.55, 0.35], [0.02, -0.1]], '#558b2f', 0.38); head(0.2, -0.33);
+        seg([[0, 0], [0.62, 0.62]], '#558b2f', 0.15);
+        box(0.45, 0.68, 0.6, 0.12, '#90a4ae'); seg([[-0.9, 0.95], [1.05, 0.95]], '#757575', 0.1);
+      }
+      break;
+    }
     case 'blower':
       box(-0.8, -0.7, 1.6, 1.4, '#cfd8dc'); ring(0, 0, 0.55, '#fff');
       g.beginPath(); for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + 0.5; g.moveTo(0, 0); g.lineTo(Math.cos(t) * 0.45 * h, Math.sin(t) * 0.45 * h); } g.stroke();
@@ -10512,7 +10594,10 @@ const KS_LINES = {
   masker: { name: 'マスカー',         color: '#2e9e44', w: 7, film: 22 },
   screen: { name: '養生シート(垂れ幕)', color: '#1565c0', w: 5, dash: [16, 9] },
   carry:  { name: '搬入経路',         color: '#ef6c00', w: 6, arrow: true },
-  walk:   { name: '歩行者・避難経路',  color: '#2e7d32', w: 5, arrow: true, dash: [18, 10] }
+  walk:   { name: '歩行者・避難経路',  color: '#2e7d32', w: 5, arrow: true, dash: [18, 10] },
+  cord:     { name: '仮設電源ケーブル', color: '#212121', w: 6, cable: true },
+  air:      { name: '排気ルート', color: '#00838f', w: 6, arrow: true, dash: [6, 8] },
+  fireline: { name: '防火シャッター線', color: '#b71c1c', w: 8, dash: [30, 8, 6, 8] }
 };
 // 仮設のスタンプ(足りないものはここで足す。絵は notetools.js の drawPic)
 [['worker', '作業員', 'pic', 'worker', '#1565c0'], ['extg', '消火器', 'pic', 'extg', '#d32f2f'], ['fireman', '火気監視員', 'pic', 'guard', '#ef6c00'],
@@ -10523,14 +10608,25 @@ const KS_LINES = {
   ['waste', '廃材置場', 'tag', '', '#7b1fa2'], ['partition', '仮設間仕切り', 'box', '', '#1565c0'],
   ['elv', 'EV養生', 'box', '', '#1565c0'], ['stairs', '階段', 'box', '', '#37474f'],
   ['exitway', '非常口', 'tag', '', '#2e7d32'], ['cure', '養生', 'tag', '', '#1565c0'], ['genpan', '原反ロール', 'pic', 'genpan', '#546e7a'], ['plaveni', 'プラベニヤ', 'pic', 'plaveni', '#00838f'],
-  ['aoveni', '青ベニヤ', 'pic', 'aoveni', '#0d3c8c'], ['masker', 'マスカー', 'pic', 'masker', '#2e7d32'], ['aid', '救急箱', 'tag', '', '#2e7d32']
+  ['aoveni', '青ベニヤ', 'pic', 'aoveni', '#0d3c8c'], ['masker', 'マスカー', 'pic', 'masker', '#2e7d32'], ['aid', '救急箱', 'tag', '', '#2e7d32'],
+  ['ks_sensor', '感知器養生', 'pic', 'ksensor', '#d32f2f'], ['ks_spk', 'スプリンクラー', 'pic', 'kspk', '#d32f2f'], ['ks_hydrant', '消火栓', 'pic', 'khydrant', '#d32f2f'],
+  ['ks_shutter', '防火シャッター', 'pic', 'kshutter', '#b71c1c'], ['ks_panel', '分電盤', 'pic', 'kpanel', '#e65100'], ['ks_water', '給水', 'pic', 'kwater', '#1565c0'],
+  ['ks_sealin', '吸込口目張り', 'pic', 'ksealin', '#00695c'], ['ks_sealout', '吹出口目張り', 'pic', 'ksealout', '#00695c'], ['ks_exhaust', '排気口', 'pic', 'kexhaust', '#00838f']
 ].forEach(([id, name, kind, glyph, color]) => { if (!STAMPS[id]) STAMPS[id] = { id, name, kind, glyph, color, cat: '仮設計画' }; });
+// 重機・車両(上から見た絵。横に長い)と、作業している人
+[['mixer', '生コン車', 'mixer', '#b28704', 1.3], ['pump', 'ポンプ車', 'pump', '#e65100', 1.3], ['backhoe', 'ミニバックホウ', 'backhoe', '#c62828', 1.3], ['dump', '砕石積載車', 'dump', '#c62828', 1.3],
+  ['barrow', '一輪車運搬', 'barrow', '#00695c'], ['shovel', 'スコップ作業', 'shovel', '#5d4037'], ['rammer', 'ランマー転圧', 'rammer', '#2e7d32'], ['hose', 'ホース打設', 'hose', '#455a64'], ['trowel', 'コテ均し', 'trowel', '#558b2f']
+].forEach(([id, name, glyph, color, w]) => { STAMPS[id] = { id, name, kind: 'pic', glyph, color, w, cat: '仮設計画' }; });
 const KS_TABS = {
-  '人': ['worker', 'guard', 'fireman'],
+  '人': ['worker', 'guard', 'fireman', 'barrow', 'shovel', 'rammer', 'hose', 'trowel'],
+  '重機・車両': ['mixer', 'pump', 'backhoe', 'dump', 'truck', 'car'],
   '足場・機材': ['ladder', 'tatsuuma', 'tower', 'scaffold', 'lift', 'cart', 'vac', 'lamp', 'power'],
   '安全': ['cone', 'conebar', 'barricade', 'noentry', 'nofire', 'extg', 'partition', 'aid'],
   '搬入・置場': ['truck', 'car', 'parking', 'entry', 'yard', 'waste', 'bucket', 'wc'],
-  '養生・案内': ['sheet', 'genpan', 'plaveni', 'aoveni', 'masker', 'cure', 'elv', 'stairs', 'exitway', 'north']
+  '養生・案内': ['sheet', 'genpan', 'plaveni', 'aoveni', 'masker', 'cure', 'elv', 'stairs', 'exitway', 'north'],
+  '防災': ['ks_sensor', 'ks_spk', 'ks_hydrant', 'extg', 'ks_shutter', 'exitway'],
+  '電気・水': ['ks_panel', 'power', 'reel', 'lamp', 'ks_water'],
+  '粉じん': ['ks_sealin', 'ks_sealout', 'ks_exhaust', 'vac', 'blower', 'duct']
 };
 const ksType = t => t === 'ks' || t === 'kz' || t === 'kl' || t === 'kb' || t === 'kw';
 const KS_S = 112;   // スタンプの大きさ(ページの長辺を2000としたときの高さ)
@@ -10604,6 +10700,7 @@ function ksStroke(g, a, b, l, k) {
   g.setLineDash(l.dash ? l.dash.map(v => v * k) : []);
   g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
   g.setLineDash([]);
+  if (l.cable) { g.strokeStyle = '#ffd600'; g.lineWidth = l.w * 0.45 * k; g.setLineDash([10 * k, 10 * k]); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]); }
   if (l.arrow) {
     const ang = Math.atan2(b.y - a.y, b.x - a.x), h = 24 * k;
     g.beginPath(); g.moveTo(b.x + Math.cos(ang) * 6 * k, b.y + Math.sin(ang) * 6 * k);
@@ -10627,7 +10724,7 @@ function ksBalloon(g, m, k) {
 function ksPaint(g, p, m, k) {
   if (m.t === 'ks') {
     if (!STAMPS[m.s]) return;
-    drawStampAt(g, STAMPS[m.s], m.x, m.y, KS_S * k * (m.sz || 1));
+    drawStampAt(g, STAMPS[m.s], m.x, m.y, KS_S * k * (m.sz || 1), m);
     if (yoRoll(m.s) && m.w) ksTag(g, (m.s === 'genpan' ? (m.col === 'blue' ? '水色 ' : '白 ') : '') + m.w, m.x, m.y + KS_S * k * (m.sz || 1) * 0.68, k * 0.55 * (m.sz || 1), yoZone(m.s, m.col).color);
   }
   else if (m.t === 'kw') yoPaintLayout(g, p, m, k);
@@ -10744,6 +10841,7 @@ function ksSelPanel() {
   const val = m.t === 'ms' ? `${dwMm(p, m.a, m.b).toLocaleString('ja-JP')}mm` : '';
   panel.innerHTML = `<b>${flowEsc(m.t === 'ms' ? '実測' : ksName(m) || dwName(m))}</b> ${val}`
     + (m.t === 'ks' ? ' <button id="kssmall">小さく</button><button id="ksbig">大きく</button>' : '')
+    + (m.t === 'ks' && (STAMPS[m.s] || {}).kind === 'pic' ? ' <button id="ksflip">左右反転</button><button id="ksrot">90°回す</button>' : '')
     + (m.t === 'kb' ? ` <label>コメント <input id="kstext" type="text" maxlength="40" value="${flowEsc(m.text || '')}" placeholder="例: 10時までに搬入"></label>` : '')
     + (m.t === 'kz' && yoRoll(m.k) ? ' <button id="yo-make">この面を割付</button>' : '')
     + ' <button id="dwdel" class="del">削除</button> <button class="main" id="dwend">完了</button>';
@@ -10751,6 +10849,8 @@ function ksSelPanel() {
   if ($('#yo-make')) $('#yo-make').onclick = () => yoFromZone(p, dwSel);
   if ($('#kssmall')) $('#kssmall').onclick = () => edit(() => { m.sz = Math.max(0.5, (m.sz || 1) * 0.8); });
   if ($('#ksbig')) $('#ksbig').onclick = () => edit(() => { m.sz = Math.min(4, (m.sz || 1) * 1.25); });
+  if ($('#ksflip')) $('#ksflip').onclick = () => edit(() => { m.flip = !m.flip; });
+  if ($('#ksrot')) $('#ksrot').onclick = () => edit(() => { m.rot = ((m.rot || 0) + 90) % 360; });
   if ($('#kstext')) $('#kstext').onchange = e => edit(() => { m.text = e.target.value.trim(); });
   $('#dwdel').onclick = () => edit(() => { p.mk.splice(dwSel, 1); dwSel = null; });
   $('#dwend').onclick = () => { dwSel = null; dwPanel(); render(); };
@@ -10853,18 +10953,26 @@ function ksSync() {
 /* ---------- 表題・注意事項 ---------- */
 const KS_NOTES = ['共用部・EVは養生してから搬入する', '搬入経路と時間は管理者の指示に従う', '感知器の養生は作業後に必ず外す',
   '火気を使う作業は消火器を置く', '粉じんが出る作業は集塵機を使う', '廃材は指定の置場に分別する', '通路と避難口は物でふさがない',
-  '脚立足場は高さ2m未満・足場板は3点支持で固定する'];
+  '脚立足場は高さ2m未満・足場板は3点支持で固定する',
+  '感知器を養生する前に管理者へ届け出る', '防火シャッター・消火栓・分電盤の前に物を置かない', '空調の吸込口は目張りし、作業後に外す', 'ケーブルが通路を横切る所は保護する'];
+// 緊急連絡先と搬入の条件(入力した行だけA3に出す)
+const KS_FIELDS = [
+  ['緊急連絡先', [['boss', '現場責任者', '氏名と電話'], ['kanri', '管理会社', '担当と電話'], ['hosp', '最寄りの病院', '病院名と電話']]],
+  ['搬入の条件', [['ev', 'エレベーター', '間口×奥行×高さ・積載kg'], ['dock', '荷捌き場', '場所と高さ制限'], ['intime', '搬入時間', '搬入できる曜日と時間']]]
+];
 function ksInfoData() {
-  const d = pages[cur].ks || pages.map(p => p.ks).find(Boolean) || {};
+  const has = k => k && k.title !== undefined;   // 数量表の設定だけのページは飛ばす
+  const d = has(pages[cur].ks) ? pages[cur].ks : pages.map(p => p.ks).find(has) || {};
   return Object.assign({ title: siteName || '', period: '', hours: '', notes: '' }, d);
 }
 function ksInfo() {
   const p = pages[cur], d = ksInfoData(), box = document.createElement('div');
   box.id = 'ksinfo';
-  box.innerHTML = '<div class="card"><h3>表題と注意事項</h3>'
+  box.innerHTML = '<div class="card"><h3>表題・連絡先・注意事項</h3>'
     + `<label>工事名<input id="ksi-title" type="text" maxlength="40" value="${flowEsc(d.title)}"></label>`
     + `<label>工期<input id="ksi-period" type="text" maxlength="30" value="${flowEsc(d.period)}"></label>`
     + `<label>作業時間<input id="ksi-hours" type="text" maxlength="30" value="${flowEsc(d.hours)}"></label>`
+    + KS_FIELDS.map(([head, list]) => `<h4>${head}</h4>` + list.map(([k, n, hint]) => `<label>${n}<input data-f="${k}" type="text" maxlength="40" placeholder="${hint}" value="${flowEsc(d[k] || '')}"></label>`).join('')).join('')
     + `<label>注意事項(1行に1つ)<textarea id="ksi-notes" rows="6">${flowEsc(d.notes)}</textarea></label>`
     + '<div class="chips">' + KS_NOTES.map(t => `<button data-note="${t}">＋ ${t}</button>`).join('') + '</div>'
     + '<div class="btns"><button id="ksi-cancel">キャンセル</button><button id="ksi-ok" class="main">保存</button></div></div>';
@@ -10874,6 +10982,7 @@ function ksInfo() {
   box.querySelector('#ksi-cancel').onclick = () => box.remove();
   box.querySelector('#ksi-ok').onclick = () => {
     p.ks = { su: (p.ks || {}).su, title: box.querySelector('#ksi-title').value.trim(), period: box.querySelector('#ksi-period').value.trim(), hours: box.querySelector('#ksi-hours').value.trim(), notes: area.value.trim() };
+    box.querySelectorAll('[data-f]').forEach(e => { p.ks[e.dataset.f] = e.value.trim(); });
     save(); box.remove();
   };
 }
@@ -10884,15 +10993,6 @@ function ksSheet(p) {
   c.width = 2480; c.height = 1754;
   const g = c.getContext('2d'), M = 40, SW = 640, DW = c.width - SW - M * 2 - 20, DH = c.height - M * 2;
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  // 図面
-  const s = Math.min(DW / p.w, DH / p.h);
-  const page = document.createElement('canvas');
-  page.width = Math.round(p.w * s); page.height = Math.round(p.h * s);
-  const pg = page.getContext('2d'); pg.scale(s, s);
-  const keep = [dwSel, dwDraft]; dwSel = null; dwDraft = null;
-  paintPage(pg, p);
-  [dwSel, dwDraft] = keep;
-  g.drawImage(page, M + (DW - page.width) / 2, M + (DH - page.height) / 2);
   g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(M, M, c.width - M * 2, DH);
   const x = c.width - M - SW, W = SW;
   g.beginPath(); g.moveTo(x, M); g.lineTo(x, M + DH); g.stroke();
@@ -10900,7 +11000,9 @@ function ksSheet(p) {
   const wrap = (t, width, size) => {
     g.font = `${size}px "Hiragino Sans","Meiryo",sans-serif`;
     const out = [''];
-    for (const ch of t) { if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; }
+    for (const word of t.match(/[A-Za-z0-9.,:\-]+|./g) || []) {   // 数字と単位は途中で切らない
+      for (const ch of g.measureText(word).width > width ? word : [word]) { if (out[out.length - 1] && g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; }
+    }
     return out;
   };
   const head = (t, y) => { g.fillStyle = '#17365d'; g.fillRect(x, y, W, 48); text(t, x + 18, y + 25, 27, '#fff'); return y + 48; };
@@ -10913,6 +11015,17 @@ function ksSheet(p) {
     text(k, x + 18, y + 27, 23, '#44546a');
     lines.forEach((t, i) => text(t, x + 170, y + 27 + i * 32, 25, '#111', false));
     y += h; g.strokeStyle = '#c9d1dc'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + W, y); g.stroke();
+  });
+  KS_FIELDS.forEach(([title, list]) => {
+    const filled = list.filter(([k]) => d[k]);
+    if (!filled.length) return;
+    y = head(title, y + 14);
+    filled.forEach(([k, n]) => {
+      const lines = wrap(d[k], W - 220, 25), h = Math.max(46, lines.length * 32 + 14);
+      text(n, x + 18, y + 25, 22, '#44546a');
+      lines.forEach((t, i) => text(t, x + 200, y + 25 + i * 32, 25, '#111', false));
+      y += h; g.strokeStyle = '#c9d1dc'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + W, y); g.stroke();
+    });
   });
   // 凡例: 使ったものだけ
   y = head('凡例', y + 14) + 8;
@@ -10930,21 +11043,42 @@ function ksSheet(p) {
   });
   Object.entries(zones).forEach(([name, v]) => rows.push({ name, val: v.area ? v.area.toFixed(1) + '㎡' : '', draw: cy => ksFill(g, [{ x: x + 20, y: cy - 15 }, { x: x + 100, y: cy - 15 }, { x: x + 100, y: cy + 15 }, { x: x + 20, y: cy + 15 }], v.style, 1) }));
   Object.entries(lines).forEach(([id, v]) => rows.push({ name: KS_LINES[id].name, val: v ? v.toFixed(1) + 'm' : '', draw: cy => KS_LINES[id].tape ? yoPaintTape(g, { x: x + 20, y: cy }, { x: x + 92, y: cy }, KS_LINES[id], 14, 1) : ksStroke(g, { x: x + 20, y: cy }, { x: x + 92, y: cy }, KS_LINES[id], 1) }));
-  Object.entries(stamps).forEach(([id, n]) => rows.push({ name: STAMPS[id].name, val: n + 'か所', draw: cy => drawStampAt(g, STAMPS[id], x + 60, cy, Math.min(46, 100 * 46 / stampW(STAMPS[id], 46))) }));
+  Object.entries(stamps).forEach(([id, n]) => rows.push({ name: STAMPS[id].name, val: n + 'か所', draw: cy => drawStampAt(g, STAMPS[id], x + 60, cy, Math.min(40, 90 * 40 / stampW(STAMPS[id], 40))) }));
   const two = rows.length > 9, rh = two ? 50 : 54, cw = two ? W / 2 : W;
   rows.forEach((r, i) => {
     const col = two ? i % 2 : 0, cy = y + (two ? Math.floor(i / 2) : i) * rh + rh / 2;
-    g.save(); g.translate(col * cw, 0); r.draw(cy); g.restore();
+    g.save(); g.beginPath(); g.rect(x + col * cw, cy - rh / 2 + 1, 112, rh - 2); g.clip(); g.translate(col * cw, 0); r.draw(cy); g.restore();
     text(r.name, x + col * cw + 116, two ? cy - 11 : cy, two ? 20 : 25);
     if (r.val) { g.font = 'bold 22px sans-serif'; if (two) text(r.val, x + col * cw + 116, cy + 13, 19, '#44546a', false); else text(r.val, x + W - 20 - g.measureText(r.val).width, cy, 23, '#44546a'); }
   });
   y += (two ? Math.ceil(rows.length / 2) : rows.length) * rh + 14;
-  // 注意事項
+  // 注意事項: 右の欄に入り切らないときは、図面の下に2列で出す(途中で切らない)
   const notes = d.notes.split('\n').map(t => t.trim()).filter(Boolean);
+  let below = 0;
   if (notes.length) {
-    y = head('注意事項', y) + 10;
-    notes.forEach((t, i) => wrap(`${i + 1}. ${t}`, W - 36, 24).forEach(line => { if (y < M + DH - 30) { text(line, x + 18, y + 18, 24, '#111', false); y += 36; } }));
+    const side = notes.map((t, i) => wrap(`${i + 1}. ${t}`, W - 36, 24));
+    if (y + 58 + side.flat().length * 36 <= M + DH) {
+      y = head('注意事項', y) + 10;
+      side.flat().forEach(line => { text(line, x + 18, y + 18, 24, '#111', false); y += 36; });
+    } else {
+      const half = (c.width - M * 2 - SW) / 2, list = notes.map((t, i) => wrap(`${i + 1}. ${t}`, half - 50, 24));
+      const total = list.flat().length, cols = [[], []];
+      list.forEach(l => cols[cols[0].length + l.length <= Math.ceil(total / 2) && !cols[1].length ? 0 : 1].push(...l));
+      below = 62 + Math.max(cols[0].length, cols[1].length) * 34;
+      const top = M + DH - below;
+      g.fillStyle = '#17365d'; g.fillRect(M, top, half * 2, 46); text('注意事項', M + 18, top + 24, 27, '#fff');
+      cols.forEach((l, j) => l.forEach((line, i) => text(line, M + 18 + j * half, top + 70 + i * 34, 24, '#111', false)));
+    }
   }
+  // 図面
+  const s = Math.min(DW / p.w, (DH - below) / p.h);
+  const page = document.createElement('canvas');
+  page.width = Math.round(p.w * s); page.height = Math.round(p.h * s);
+  const pg = page.getContext('2d'); pg.scale(s, s);
+  const keep = [dwSel, dwDraft]; dwSel = null; dwDraft = null;
+  paintPage(pg, p);
+  [dwSel, dwDraft] = keep;
+  g.drawImage(page, M + (DW - page.width) / 2, M + (DH - below - page.height) / 2);
   return c;
 }
 function ksPdf() {
@@ -11181,6 +11315,8 @@ const SU_STAMP = {   // 仮設材の単位と規格
   worker: ['人'], guard: ['人'], fireman: ['人'],
   ladder: ['台'], tatsuuma: ['台'], tower: ['台'], scaffold: ['か所'], lift: ['台'], cart: ['台'], vac: ['台'], lamp: ['台'], power: ['か所'],
   blower: ['台', 'φ200・φ300'], reel: ['台', '10・20・30・50m'],
+  mixer: ['台'], pump: ['台'], backhoe: ['台'], dump: ['台'], barrow: ['人'], shovel: ['人'], rammer: ['人'], hose: ['人'], trowel: ['人'],
+  ks_sensor: ['か所'], ks_sealin: ['か所'], ks_sealout: ['か所'],
   cone: ['本'], conebar: ['本'], barricade: ['台'], extg: ['本'], truck: ['台'], car: ['台'], bucket: ['個']
 };
 const suF = (v, n = 1) => v.toFixed(n);
@@ -11251,7 +11387,7 @@ function suRows() {
   delete stamp.duct;
   Object.values(line).filter(l => l.k !== 'masker' && l.k !== 'duct').forEach(l => {
     const name = KS_LINES[l.k].name.replace('(垂れ幕)', '');
-    row(l.k === 'carry' || l.k === 'walk' ? '区画・動線' : '仮設材', name, '', suF(l.len), 'm');
+    row(['carry', 'walk', 'air', 'fireline'].includes(l.k) ? '区画・動線' : '仮設材', name, '', suF(l.len), 'm');
   });
   if (stageLadders) add(stamp, 'ladder', { id: 'ladder', name: STAMPS.ladder.name, n: 0 }).n += stageLadders;
   Object.entries(planks).forEach(([pl, n]) => row('仮設材', '足場板', `幅240 長さ${pl}m`, String(n), '枚', `${n}枚`, 'ゴムバンド等で固定'));
