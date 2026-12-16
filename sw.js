@@ -1,4 +1,4 @@
-const CACHE = 'gencho-86e6b5bee6';
+const CACHE = 'gencho-990acd67bc';
 const FILES = ['./', 'manifest.json', 'icon.png'];
 const LIBS = ["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js","https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js","https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"];
 self.addEventListener('install', e => {

@@ -357,9 +357,9 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #entrance svg{width:130px;flex:none;filter:drop-shadow(0 0 28px #4fd1b599)}
 #entrance h1{font-size:34px;letter-spacing:.12em}
 #entrance p{font-size:13px;letter-spacing:.2em;color:#a9c4cf}
-#entrance button{width:min(320px,86vw);padding:13px 20px;font-size:19px;font-weight:bold;border:2px solid #4fd1b5;border-radius:18px;background:#4fd1b5;color:#0b1a30}
+#entrance .doors{display:grid;grid-template-columns:repeat(2,min(330px,44vw));gap:14px;margin-top:18px;flex:none}
+#entrance button{width:100%;min-height:84px;padding:13px 16px;font-size:19px;font-weight:bold;border:2px solid #4fd1b5;border-radius:18px;background:#4fd1b5;color:#0b1a30}
 #entrance button small{display:block;font-size:12px;font-weight:normal;margin-top:3px}
-#entrance #enter{margin-top:22px}
 #entrance #enterfull{background:transparent;color:#fff}
 #homebtn{display:flex;align-items:center;justify-content:center;min-width:40px;padding:6px 8px}
 #flowhome .top #flowtop{margin:0;display:flex;padding:7px 9px}
@@ -462,6 +462,33 @@ body.focus #flowfoot{display:none}
 .grp .measurebtn.on{background:#17365d;border-color:#17365d;color:#fff}
 #selx{position:absolute;z-index:6;width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;border:3px solid #fff;background:#d32f2f;color:#fff;font-size:20px;font-weight:bold;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #selx[hidden]{display:none}
+/* 仮設計画書 */
+body.ks #bar-note{display:none}
+#ksbar{flex:none;background:#f4f7fa;border-bottom:1px solid #c9d1dc;padding:6px 10px;display:flex;flex-direction:column;gap:6px}
+#ksbar[hidden],#ksbar .row:empty{display:none}
+#ksbar .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#ksbar b{color:#17365d;margin-right:6px}
+#ksbar .gap{flex:1}
+#ksbar button{min-height:40px;padding:6px 12px;border:1.5px solid #b8c4d4;border-radius:10px;background:#fff;color:#14213d;font-size:14px;font-weight:bold}
+#ksbar button.on{background:#17365d;border-color:#17365d;color:#fff}
+#ksbar button.pdf{background:#0b7a4b;border-color:#0b7a4b;color:#fff}
+#ksbar i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.yopick{display:inline-flex;align-items:center;gap:4px;color:#5a6b80;font-size:13px}.yopick button{min-width:44px}.yopick button.on{background:#17365d;border-color:#17365d;color:#fff}#yo-w,#yo-h{width:84px}
+#ksinfo .card.su{width:min(920px,96vw);max-width:96vw;max-height:88vh;overflow:auto}.surate{display:flex;gap:6px;align-items:center;font-size:13px;color:#5a6b80;margin-bottom:8px}#ksinfo .surate button{flex:none;min-width:56px;min-height:36px;border:1.5px solid #b8c4d4;border-radius:8px;background:#fff}#ksinfo .surate button.on{background:#17365d;border-color:#17365d;color:#fff}.su td select{font-size:14px;padding:4px;max-width:170px}.su td.o{color:#0b7a4b}.su table{width:100%;border-collapse:collapse;font-size:14px}.su th{background:#17365d;color:#fff;text-align:left;padding:6px 8px}.su td{padding:6px 8px;border-bottom:1px solid #dbe2ec}.su tr.top td{border-top:2px solid #94a3b8}.su td.n{text-align:right;font-weight:bold;font-size:16px}.su .small{color:#5a6b80;font-size:12px}.su summary{cursor:pointer;color:#17365d;font-weight:bold;margin:6px 0}
+#ksbar small{color:#5a6b80}
+#ksbar .stamps{flex-wrap:nowrap;overflow-x:auto}
+#ksbar .stamps button{flex:none;padding:3px 4px;min-width:60px;display:flex;justify-content:center}
+#ksbar .stamps button.on{background:#e3f0ff;border-color:#1565c0;border-width:3px}
+#ksinfo{position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:center;justify-content:center}
+#ksinfo .card{background:#fff;color:#14213d;border-radius:14px;padding:18px;width:min(560px,94vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#ksinfo label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:bold}
+#ksinfo input,#ksinfo textarea{font-size:16px;padding:8px;border:1.5px solid #b8c4d4;border-radius:8px}
+#ksinfo .chips{display:flex;flex-wrap:wrap;gap:5px}
+#ksinfo button{padding:7px 10px;border:1.5px solid #b8c4d4;border-radius:8px;background:#fff;font-size:13px}
+#ksinfo .btns{display:flex;justify-content:flex-end;gap:8px}
+#ksinfo .btns .main{background:#17365d;color:#fff;font-weight:bold}
+#livelen{position:absolute;z-index:7;pointer-events:none;padding:8px 16px;border-radius:14px;background:#14213d;color:#fff;font-size:30px;font-weight:bold;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#livelen[hidden]{display:none}
 /* 面積の色選び */
 .dwcolors{display:inline-flex;align-items:center;gap:6px}
 #panel .dwcolors button{width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #aab4c2}
@@ -473,7 +500,7 @@ body.focus #flowfoot{display:none}
 <meta name="theme-color" content="#0d1b2e">
 </head>
 <body>
-<div id="entrance"><svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg><h1>現調ノート</h1><p>オンソー有限会社</p><button id="enter">順番に進める<small>現調 → 図面 → 数量</small></button><button id="enterfull">全機能で開く<small>今までと同じ画面</small></button></div>
+<div id="entrance"><svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg><h1>現調ノート</h1><p>オンソー有限会社</p><div class="doors"><button id="enter">現調<small>写真・野帳・平面図</small></button><button id="enterks">仮設計画書<small>スタンプと色分け → A3のPDF</small></button><button id="enterseki">積算・拾い出し・指示書<small>図面を読み込んで数量を拾う</small></button><button id="enterfull">全機能<small>すべての道具を使う</small></button></div></div>
 <header>
   <b>現調ノート</b>
   <button data-mode="note" class="on">野帳</button>
@@ -4213,7 +4240,7 @@ function selxPoint() {
     const p = pages[cur];
     if (dwView && dwSel !== null && p.mk && p.mk[dwSel]) {
       const m = p.mk[dwSel];
-      if (m.t === 'ms' || m.t === 'dl') return m.a.x > m.b.x || (m.a.x === m.b.x && m.a.y < m.b.y) ? m.a : m.b;
+      if (dwSeg(m.t)) return m.a.x > m.b.x || (m.a.x === m.b.x && m.a.y < m.b.y) ? m.a : m.b;
       const b = dwBox(p, m);
       return { x: b.x + b.w, y: b.y };
     }
@@ -4269,7 +4296,46 @@ function selxDelete() {
   notice('消しました(「戻る」で戻せます)');
   render();
 }
+/* ---------- 引っ張っている間の寸法(ペン先の上に大きく出す。0から増える) ---------- */
+function liveText(screen) {
+  const G = gesture, mm = n => Math.round(n).toLocaleString('ja-JP');
+  if (!G) return null;
+  if (G.dw === 'tool' && dwView && (dwSeg(dwTool) || dwRect(dwTool) || dwTool === 'kw')) {
+    const p = pages[cur], q = toWorld(screen, views.note), d = dwDraft;
+    if (!p.mmpp) return null;
+    if (d && d.poly) { const a = d.pts[d.pts.length - 1]; return a && d.cur ? mm(dwMm(p, a, d.cur)) + 'mm' : null; }
+    if (dwRect(dwTool) && dwHow === 'poly') return '0mm';
+    const a = d && (d.drag || d.tap) ? d.a : G.start, b = d && d.drag ? d.b : q;
+    if (dwSeg(dwTool)) return mm(dwMm(p, a, b)) + 'mm';
+    return mm(Math.abs(b.x - a.x) * p.mmpp) + ' × ' + mm(Math.abs(b.y - a.y) * p.mmpp);
+  }
+  if (G.measure && measureDraft) return mm(measureDraft.len) + 'mm';
+  if ((G.newPart || G.demo) && partDraft) return mm(Math.hypot(partDraft.x2 - partDraft.x1, partDraft.y2 - partDraft.y1)) + 'mm';
+  return null;
+}
+function liveLen(e) {
+  const el = $('#livelen'), c = cv.getBoundingClientRect(), s = $('#stage').getBoundingClientRect();
+  const screen = { x: e.clientX - c.left, y: e.clientY - c.top }, text = liveText(screen);
+  if (!text) { el.hidden = true; return; }
+  el.textContent = text;
+  el.hidden = false;
+  // ペン先の上に。上の端では指の左に出して、手で隠れないようにする
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let x = screen.x - w / 2, y = screen.y - h - 56;
+  if (y < 4) { y = Math.max(4, screen.y - h / 2); x = screen.x - w - 48; }
+  el.style.left = Math.max(4, Math.min(c.width - w - 4, x)) + c.left - s.left + 'px';
+  el.style.top = y + c.top - s.top + 'px';
+}
+function initLiveLen() {
+  const el = document.createElement('div');
+  el.id = 'livelen'; el.hidden = true;
+  $('#stage').append(el);
+  cv.addEventListener('pointerdown', liveLen);
+  cv.addEventListener('pointermove', e => { if (gesture) liveLen(e); else el.hidden = true; });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { el.hidden = true; });
+}
 function initSelX() {
+  initLiveLen();
   const x = document.createElement('button');
   x.id = 'selx'; x.hidden = true; x.title = 'これを消す'; x.setAttribute('aria-label', 'これを消す');
   x.textContent = '✕';
@@ -7674,6 +7740,66 @@ function drawPic(g, st, S) {
   };
   switch (st.glyph) {
     case 'cone': cone(0, 1); break;
+    case 'plank':
+      poly([[-0.95, 0.1], [0.55, -0.6], [0.95, -0.35], [-0.55, 0.4]], '#d5b98c');
+      poly([[-0.55, 0.4], [0.95, -0.35], [0.95, -0.17], [-0.55, 0.6]], '#a9885c');
+      poly([[-0.95, 0.1], [-0.55, 0.4], [-0.55, 0.6], [-0.95, 0.3]], '#a9885c'); break;
+    case 'kstage':
+      g.lineWidth *= 1.2; g.beginPath();
+      for (const x of [-0.6, 0.6]) {
+        g.moveTo((x - 0.32) * h, 0.95 * h); g.lineTo((x - 0.1) * h, -0.6 * h); g.lineTo((x + 0.1) * h, -0.6 * h); g.lineTo((x + 0.32) * h, 0.95 * h);
+        for (const y of [0.25, 0.6]) { g.moveTo((x - 0.2) * h, y * h); g.lineTo((x + 0.2) * h, y * h); }
+      }
+      g.stroke();
+      box(-0.98, -0.22, 1.96, 0.2, '#d5b98c'); break;
+    case 'blower':
+      box(-0.8, -0.7, 1.6, 1.4, '#cfd8dc'); ring(0, 0, 0.55, '#fff');
+      g.beginPath(); for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + 0.5; g.moveTo(0, 0); g.lineTo(Math.cos(t) * 0.45 * h, Math.sin(t) * 0.45 * h); } g.stroke();
+      ring(0, 0, 0.12, c); break;
+    case 'duct':
+      box(-0.95, -0.4, 1.9, 0.8, '#ffd54f');
+      g.beginPath(); for (let x = -0.7; x < 0.8; x += 0.28) { g.moveTo(x * h, -0.4 * h); g.lineTo(x * h, 0.4 * h); } g.stroke(); break;
+    case 'reel':
+      ring(0, -0.05, 0.7, c); ring(0, -0.05, 0.3, '#fff'); box(-0.55, 0.65, 1.1, 0.18, '#455a64'); box(-0.3, -0.95, 0.6, 0.16, '#455a64'); break;
+    case 'genpan':   // 白いシートの巻き物
+      poly([[-0.35, -0.55], [0.9, -0.55], [0.9, 0.35], [-0.35, 0.35]], '#fafafa');
+      ring(-0.4, 0.2, 0.6, '#eceff1'); ring(-0.4, 0.2, 0.2, '#a1887f'); break;
+    case 'plaveni':   // 乳白の中空板(小口に穴)
+      poly([[-0.55, -0.75], [0.9, -0.75], [0.55, 0.6], [-0.9, 0.6]], '#eef9fa');
+      box(-0.9, 0.6, 1.45, 0.2, '#fff'); [-0.7, -0.4, -0.1, 0.2].forEach(x => ring(x, 0.7, 0.06, '#90a4ae')); break;
+    case 'aoveni':   // 青い板
+      poly([[-0.55, -0.75], [0.9, -0.75], [0.55, 0.65], [-0.9, 0.65]], '#1f5fbf'); poly([[-0.9, 0.65], [0.55, 0.65], [0.55, 0.82], [-0.9, 0.82]], '#0d3c8c'); break;
+    case 'masker':   // 緑のテープと透明フィルム
+      poly([[-0.7, -0.4], [0.7, -0.4], [0.7, 0.85], [-0.7, 0.85]], '#f1f8fa');
+      box(-0.75, -0.85, 1.5, 0.5, '#3bab52'); g.beginPath(); g.ellipse(0, -0.85 * h, 0.75 * h, 0.14 * h, 0, 0, Math.PI * 2); g.fillStyle = '#7fd08f'; g.fill(); g.stroke();
+      ring(0, -0.85, 0.09, '#8d6e63'); break;
+    case 'extg':
+      box(-0.38, -0.4, 0.76, 1.3, c); box(-0.16, -0.68, 0.32, 0.28, '#455a64');
+      g.beginPath(); g.moveTo(-0.16 * h, -0.62 * h); g.lineTo(-0.55 * h, -0.8 * h); g.moveTo(0.16 * h, -0.55 * h); g.quadraticCurveTo(0.85 * h, -0.55 * h, 0.7 * h, 0.35 * h); g.stroke(); break;
+    case 'worker':
+      ring(0, -0.35, 0.28, '#ffe0b2'); poly([[-0.38, -0.55], [-0.28, -0.85], [0.28, -0.85], [0.38, -0.55]], '#f9c000');
+      poly([[-0.45, 0.02], [0.45, 0.02], [0.55, 0.9], [-0.55, 0.9]], c); break;
+    case 'tatsuuma':
+      g.strokeStyle = c; g.beginPath();
+      [[-0.55, -0.2, -0.85, 0.85], [0.55, -0.2, 0.85, 0.85], [-0.68, 0.35, 0.68, 0.35]].forEach(([a, b, cc, d]) => { g.moveTo(a * h, b * h); g.lineTo(cc * h, d * h); }); g.stroke();
+      g.strokeStyle = '#222'; box(-0.9, -0.42, 1.8, 0.24, '#b0bec5'); break;
+    case 'tower':
+      g.strokeStyle = c; g.beginPath();
+      [[-0.5, -0.95, -0.5, 0.65], [0.5, -0.95, 0.5, 0.65], [-0.5, -0.6, 0.5, -0.6], [-0.5, 0, 0.5, 0], [-0.5, 0.55, 0.5, 0.55], [-0.5, 0, 0.5, 0.55]]
+        .forEach(([a, b, cc, d]) => { g.moveTo(a * h, b * h); g.lineTo(cc * h, d * h); }); g.stroke();
+      g.strokeStyle = '#222'; ring(-0.5, 0.82, 0.16, '#333'); ring(0.5, 0.82, 0.16, '#333'); break;
+    case 'lift':
+      g.strokeStyle = c; g.beginPath(); g.moveTo(-0.5 * h, 0.45 * h); g.lineTo(0.5 * h, -0.4 * h); g.moveTo(0.5 * h, 0.45 * h); g.lineTo(-0.5 * h, -0.4 * h); g.stroke();
+      g.strokeStyle = '#222'; box(-0.75, -0.75, 1.5, 0.35, '#f9c000'); box(-0.85, 0.45, 1.7, 0.3, '#607d8b'); ring(-0.55, 0.78, 0.16, '#333'); ring(0.55, 0.78, 0.16, '#333'); break;
+    case 'cart':
+      box(-0.8, 0.2, 1.6, 0.25, '#90a4ae'); g.beginPath(); g.moveTo(-0.8 * h, 0.2 * h); g.lineTo(-0.95 * h, -0.8 * h); g.stroke();
+      box(-0.55, -0.35, 0.6, 0.55, '#d7b98e'); box(0.1, -0.15, 0.55, 0.35, '#d7b98e'); ring(-0.55, 0.65, 0.18, '#333'); ring(0.55, 0.65, 0.18, '#333'); break;
+    case 'lamp':
+      ring(0, -0.35, 0.45, '#fff59d'); box(-0.2, 0.1, 0.4, 0.25, '#607d8b');
+      g.beginPath(); g.moveTo(0, 0.35 * h); g.lineTo(0, 0.9 * h); g.moveTo(-0.4 * h, 0.9 * h); g.lineTo(0.4 * h, 0.9 * h); g.stroke(); break;
+    case 'vac':
+      box(-0.6, -0.4, 0.9, 1.0, c); g.beginPath(); g.moveTo(0.3 * h, -0.1 * h); g.quadraticCurveTo(0.95 * h, -0.8 * h, 0.85 * h, 0.55 * h); g.stroke();
+      ring(-0.4, 0.75, 0.16, '#333'); ring(0.1, 0.75, 0.16, '#333'); break;
     case 'conebar': cone(-0.65, 0.62); cone(0.65, 0.62); stripes(-0.8, -0.42, 1.6, 0.2, '#f9c000', '#222', 6); break;
     case 'barricade':
       g.beginPath(); g.moveTo(-0.75 * h, 0.85 * h); g.lineTo(-0.6 * h, -0.5 * h); g.moveTo(0.75 * h, 0.85 * h); g.lineTo(0.6 * h, -0.5 * h); g.stroke();
@@ -9582,6 +9708,7 @@ function dwSync() {
   const want = mode === 'note' && p && p.src && !(flowOn && flowStep === 1 && dwPen) ? (p.kind || 'plan') : null;
   if (want !== dwView) { dwView = want; dwTool = null; dwItem = null; dwSel = null; dwDraft = null; if (!hiroi) $('#panel').classList.remove('show'); }
   dwButtons();
+  ksSync();
 }
 function dwButtons() {
   const show = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
@@ -9599,10 +9726,10 @@ function dwSetKind(k) {
   if (!p || !p.src) return;
   p.kind = k; dwPen = false; save(); dwSync(); render();
 }
-const dwSeg = t => t === 'dl' || t === 'ms';   // 2点の線(撤去・実測)
+const dwSeg = t => t === 'dl' || t === 'ms' || t === 'kl';   // 2点の線(撤去・実測)
 function dwSetTool(t, item) {
   const p = pages[cur];
-  if (t && !p.mmpp) {
+  if (t && !p.mmpp && !ksType(t)) {
     dwTool = null; dwButtons();
     say('先に縮尺を合わせてください。図面の中の長さが分かっている寸法の両端をタップします');
     return setHiroi('scale');
@@ -9621,11 +9748,13 @@ function dwMark(p) {
 
 /* ---------- 描く(paintPage から。PDF出力にも出る) ---------- */
 function paintDrawon(g, p) {
-  if (!p.mk || !p.mk.length || !p.mmpp) return;
+  if (!p.mk || !p.mk.length) return;
   const k = dwK(p), onPage = p === pages[cur] && mode === 'note';
   p.mk.forEach((m, i) => {
+    if (!p.mmpp && !ksType(m.t)) return;
     g.save();
-    if (m.t === 'dl') dwPaintLine(g, p, m.a, m.b, k);
+    if (ksType(m.t)) ksPaint(g, p, m, k);
+    else if (m.t === 'dl') dwPaintLine(g, p, m.a, m.b, k);
     else if (m.t === 'ms') dwPaintRuler(g, p, m.a, m.b, k);
     else if (m.t === 'da') dwPaintArea(g, p, m, k);
     else if (m.t === 'fa') dwPaintFloor(g, p, m, k);
@@ -9637,6 +9766,7 @@ function paintDrawon(g, p) {
       const b = dwBox(p, m);
       g.save(); g.strokeStyle = '#ef6c00'; g.lineWidth = 1.6 * k; g.setLineDash([6 * k, 4 * k]);
       g.strokeRect(b.x - 5 * k, b.y - 5 * k, b.w + 10 * k, b.h + 10 * k); g.restore();
+      if (m.t === 'ks') ksPaintHandle(g, p, m);
       if (dwRect(m.t)) {   // 角の持ち手(引っ張って直せる)
         const s = 1 / views.note.s;
         g.save(); g.fillStyle = '#fff'; g.strokeStyle = '#ef6c00'; g.lineWidth = 2 * s;
@@ -9646,6 +9776,7 @@ function paintDrawon(g, p) {
     }
   });
   if (onPage && dwDraft && dwDraft.poly) dwPaintPolyDraft(g, p, k);
+  else if (onPage && dwDraft && ksType(dwTool)) ksPaintDraft(g, p, dwDraft, k);
   else if (onPage && dwDraft && dwDraft.b) {
     g.save(); g.globalAlpha = 0.75;
     const dm = { t: dwTool, a: dwDraft.a, b: dwDraft.b, f: dwFloor, n: '', c: dwColor[dwTool] };
@@ -9814,6 +9945,7 @@ function dwPaintItem(g, p, m, k) {
 // 選ぶときの枠(ページのpx)
 function dwBox(p, m) {
   const k = dwK(p);
+  if (m.t === 'ks' || m.t === 'kz' || m.t === 'kb' || m.t === 'kw') return ksBox(p, m);
   if (dwRect(m.t)) {
     const q = dwPts(m), xs = q.map(v => v.x), ys = q.map(v => v.y), x = Math.min(...xs), y = Math.min(...ys);
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
@@ -9835,11 +9967,12 @@ function dwPick(q, drawing) {
   const p = pages[cur], s = 1 / views.note.s;
   for (let i = (p.mk || []).length - 1; i >= 0; i--) {
     const m = p.mk[i];
+    if (m.t === 'kz' || m.t === 'kw') { if (ksHit(p, m, q, drawing)) return i; continue; }
     if (dwSeg(m.t)) {
       if (drawing) continue;
       const dx = m.b.x - m.a.x, dy = m.b.y - m.a.y, L2 = dx * dx + dy * dy || 1;
       const u = Math.max(0, Math.min(1, ((q.x - m.a.x) * dx + (q.y - m.a.y) * dy) / L2));
-      if (Math.hypot(q.x - m.a.x - u * dx, q.y - m.a.y - u * dy) < Math.max(14 * s, 120 / p.mmpp)) return i;
+      if (Math.hypot(q.x - m.a.x - u * dx, q.y - m.a.y - u * dy) < Math.max(14 * s, 120 / (p.mmpp || 1e9))) return i;
       continue;
     }
     const b = dwBox(p, m), e = 8 * s;
@@ -9875,7 +10008,11 @@ function dwDown(screen) {
     const vs = dwPts(p.mk[dwSel]), vi = vs.findIndex(v => Math.hypot(v.x - q.x, v.y - q.y) * views.note.s < 16);
     if (vi >= 0) { gesture = { dw: 'vert', k: dwSel, vi, start: q, orig: JSON.stringify(p.mk[dwSel]), moved: false }; return; }
   }
-  const hit = dwDraft ? null : dwPick(q, dwSeg(dwTool) || dwRect(dwTool));
+  if (!dwDraft && dwSel !== null && p.mk && p.mk[dwSel] && p.mk[dwSel].t === 'ks') {   // 右下の丸: 大きさ
+    const m = p.mk[dwSel], h = ksHandle(p, m);
+    if (Math.hypot(h.x - q.x, h.y - q.y) * views.note.s < 24) { gesture = { dw: 'size', k: dwSel, start: q, base: m.sz || 1, d0: Math.hypot(q.x - m.x, q.y - m.y) || 1, moved: false }; return; }
+  }
+  const hit = dwDraft ? null : dwPick(q, dwSeg(dwTool) || dwRect(dwTool) || dwTool === 'kz' || dwTool === 'kw');
   if (hit !== null) { gesture = { dw: 'move', start: q, k: hit, orig: JSON.stringify(p.mk[hit]), moved: false }; dwSel = hit; dwSelNew = false; dwPanel(); return; }
   gesture = { dw: 'tool', start: q, screen };
 }
@@ -9887,6 +10024,12 @@ function dwMove(screen) {
     if (!G.moved) { dwMark(p); G.moved = true; m.pts = dwPts(m); delete m.a; delete m.b; }
     const c = dwSnap ? dwCorner(p, q) : null;
     m.pts[G.vi] = c || q;
+    return;
+  }
+  if (G.dw === 'size') {
+    const m = p.mk[G.k];
+    if (!G.moved) { dwMark(p); G.moved = true; }
+    m.sz = ksSizeClamp(G.base * Math.hypot(q.x - m.x, q.y - m.y) / G.d0);
     return;
   }
   if (G.dw === 'move') {
@@ -9905,16 +10048,36 @@ function dwMove(screen) {
     const r = dwPolyPoint(p, q, dwDraft.pts); dwDraft.cur = r.pt; dwDraft.snapped = r.snapped;
     return;
   }
+  if (dwTool === 'kz') {   // なぞって塗る
+    if (!dwDraft || !dwDraft.pts) dwDraft = { pts: [G.start] };
+    const l = dwDraft.pts[dwDraft.pts.length - 1];
+    if (Math.hypot(q.x - l.x, q.y - l.y) * views.note.s >= 4) dwDraft.pts.push(q);
+    return;
+  }
+  if (dwTool === 'kb') { dwDraft = { a: G.start, b: q, drag: true }; return; }
+  if (dwTool === 'kw') {   // 部屋を四角に引っ張る(図面の角に吸い付く)
+    if (!dwDraft && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) < 8) return;
+    const a = dwDraft ? dwDraft.a : (dwSnap && p.mmpp ? dwCorner(p, G.start) : null) || G.start;
+    dwDraft = { a, b: (dwSnap && p.mmpp ? dwCorner(p, q) : null) || q, drag: true };
+    return;
+  }
+  if (dwTool === 'ks') {   // 置きながら引っ張って大きさを決める
+    if (!dwDraft && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) < 8) return;
+    dwDraft = { a: G.start, sz: ksDragSize(p, G.start, q), drag: true };
+    return;
+  }
   if ((dwSeg(dwTool) || dwRect(dwTool)) && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) >= 8) {
     const a = dwDraft && dwDraft.tap ? dwDraft.a : dwTool === 'ms' ? dwCorner(p, G.start) || G.start : G.start;
-    dwDraft = { a, b: dwTool === 'ms' ? dwRulerEnd(p, a, q) : dwTool === 'dl' ? dwStraight(a, q) : q, drag: true };
+    dwDraft = { a, b: dwTool === 'ms' ? dwRulerEnd(p, a, q) : dwTool === 'dl' || dwTool === 'kl' ? dwStraight(a, q) : q, drag: true };
+    if (dwTool === 'kl' && KS_LINES[ksLine].tape) Object.assign(dwDraft, yoSnap(p, dwDraft.a, dwDraft.b));
   }
 }
 function dwUp(screen, tap) {
   const G = gesture; gesture = null;
   const p = pages[cur], q = toWorld(screen, views.note);
-  if (G.dw === 'move' || G.dw === 'vert') { if (G.moved) save(); dwPanel(); return render(); }
+  if (G.dw === 'move' || G.dw === 'vert' || G.dw === 'size') { if (G.moved) save(); dwPanel(); return render(); }
   if (!dwTool) { dwSel = null; dwPanel(); return render(); }
+  if (dwTool === 'ks' || dwTool === 'kz' || dwTool === 'kb' || dwTool === 'kw') return ksUp(p, q, tap);
   if (dwRect(dwTool) && dwHow === 'poly') {
     const r = dwPolyPoint(p, q, dwDraft && dwDraft.poly ? dwDraft.pts : null);
     if (!dwDraft || !dwDraft.poly) dwDraft = { poly: true, pts: [] };
@@ -9934,14 +10097,14 @@ function dwUp(screen, tap) {
   if (dwSeg(dwTool) || dwRect(dwTool)) {
     let a, b;
     if (dwDraft && dwDraft.drag) { a = dwDraft.a; b = dwDraft.b; }
-    else if (tap && dwDraft && dwDraft.tap) { a = dwDraft.a; b = dwTool === 'ms' ? dwRulerEnd(p, a, q) : dwTool === 'dl' ? dwStraight(a, q) : q; }
+    else if (tap && dwDraft && dwDraft.tap) { a = dwDraft.a; b = dwTool === 'ms' ? dwRulerEnd(p, a, q) : dwTool === 'dl' || dwTool === 'kl' ? dwStraight(a, q) : q; }
     else if (tap) { dwDraft = { a: dwTool === 'ms' ? dwCorner(p, q) || q : q, tap: true }; dwPanel(); return render(); }
     else { dwDraft = null; return render(); }
     dwDraft = null;
     const small = Math.hypot(b.x - a.x, b.y - a.y) * views.note.s < 12;
     if (small || (dwRect(dwTool) && (Math.abs(b.x - a.x) * views.note.s < 8 || Math.abs(b.y - a.y) * views.note.s < 8))) { dwPanel(); return render(); }
     if (dwRect(dwTool)) return dwAddArea(p, { a, b });
-    dwMark(p); (p.mk = p.mk || []).push({ t: dwTool, a, b });
+    dwMark(p); (p.mk = p.mk || []).push(dwTool === 'kl' ? Object.assign({ t: 'kl', k: ksLine }, ksLine === 'masker' ? { mw: yoMw } : ksLine === 'kstage' ? { pl: yoPlank } : {}, KS_LINES[ksLine].tape ? Object.assign({ tw: yoTw }, yoSnap(p, a, b)) : { a, b }) : { t: dwTool, a, b });
     dwSel = p.mk.length - 1; save(); dwPanel(); return render();
   }
   if (!tap) return render();
@@ -10123,6 +10286,7 @@ function dwName(m) {
   if (m.t === 'da') return '撤去(範囲)';
   if (m.t === 'fa') return DW_FLOORS[m.f] || '床仕上げ';
   if (m.t === 'ma') return dwMaName(pages[cur], m);
+  if (ksType(m.t)) return ksName(m);
   if (m.t === 'ch') return '天井高';
   const t = dwCat(m);
   return t ? t.name : m.type;
@@ -10130,6 +10294,7 @@ function dwName(m) {
 function dwPanel() {
   const panel = $('#panel'), p = pages[cur];
   if (hiroi) return;
+  if (ksMode) return ksSelPanel();
   if (!dwView || (!dwTool && dwSel === null)) { panel.classList.remove('show'); return resize(); }
   const m = dwSel !== null && p.mk ? p.mk[dwSel] : null;
   const tools = { ms: '実測', dl: '撤去(壁)', da: '撤去(範囲)', fa: '床仕上げ(範囲)', ma: '面積', it: dwItem ? (dwCat(dwItem) || {}).name || '部材' : '部材', ch: '天井高(CH)' };
@@ -10319,6 +10484,902 @@ function initDrawon() {
   if (tag) tag.onclick = () => { if (dwTool) { dwTool = null; dwDraft = null; dwButtons(); } setHiroi("scale"); };
   dwButtons();
 }
+
+</script>
+<script>
+/* ---------- 仮設計画書 ----------
+   読み込んだ図面の上に、仮設のスタンプ・色の塗り分け・線・実測・吹き出しを書き、凡例つきの A3 PDF にする。
+   書き込みは図面のページの p.mk に入る(drawon.js の仕組み。動かす・角の✕・戻る がそのまま使える)
+   { t:'ks', s:スタンプ, x, y, sz } / { t:'kz', k:塗りの種類, pts } / { t:'kl', k:線の種類, a, b } / { t:'kb', a:指す点, x, y, text } */
+let ksMode = false;
+let ksStamp = 'cone', ksZone = 'sheet', ksLine = 'fence', ksSize = 1, ksTab = '安全';
+
+const KS_ZONES = {
+  sheet:   { name: 'ブルーシート', color: '#0288d1', fill: '#4fc3f780', eyelet: true, yojo: true },
+  genpan:  { name: '原反ロール',   color: '#37474f', fill: '#cfd8dccc', edge: 4, dash: [12, 7], yojo: true },
+  plaveni: { name: 'プラベニヤ',   color: '#006064', fill: '#c3e7ebdd', edge: 4, yojo: true },
+  aoveni:  { name: '青ベニヤ',     color: '#08215a', fill: '#14387fb8', yojo: true },
+  masker:  { name: 'マスカー',     color: '#2e9e44', fill: '#66bb6a38', edge: 9, yojo: true },
+  work:    { name: '作業範囲',     color: '#c2185b', fill: '#c2185b2e' },
+  yard:    { name: '資材置場',     color: '#c77700', fill: '#f9a82540' },
+  waste:   { name: '廃材置場',     color: '#7b1fa2', fill: '#7b1fa236' },
+  keep:    { name: '立入禁止',     color: '#d32f2f', fill: '#d32f2f30', hatch: true },
+  path:    { name: '通路',         color: '#827717', fill: '#c0ca3345' },
+  out:     { name: '工事対象外',   color: '#607d8b', fill: '#607d8b40' }
+};
+const KS_LINES = {
+  fence:  { name: '仮囲い',           color: '#d32f2f', w: 7 },
+  masker: { name: 'マスカー',         color: '#2e9e44', w: 7, film: 22 },
+  screen: { name: '養生シート(垂れ幕)', color: '#1565c0', w: 5, dash: [16, 9] },
+  carry:  { name: '搬入経路',         color: '#ef6c00', w: 6, arrow: true },
+  walk:   { name: '歩行者・避難経路',  color: '#2e7d32', w: 5, arrow: true, dash: [18, 10] }
+};
+// 仮設のスタンプ(足りないものはここで足す。絵は notetools.js の drawPic)
+[['worker', '作業員', 'pic', 'worker', '#1565c0'], ['extg', '消火器', 'pic', 'extg', '#d32f2f'], ['fireman', '火気監視員', 'pic', 'guard', '#ef6c00'],
+  ['tatsuuma', '立馬', 'pic', 'tatsuuma', '#455a64'], ['tower', 'ローリングタワー', 'pic', 'tower', '#455a64'],
+  ['lift', '高所作業車', 'pic', 'lift', '#455a64'], ['cart', '台車', 'pic', 'cart', '#455a64'],
+  ['lamp', '仮設照明', 'pic', 'lamp', '#f9a825'], ['vac', '集塵機', 'pic', 'vac', '#6d4c41'],
+  ['noentry', '立入禁止', 'ban', '', '#d32f2f'], ['nofire', '火気厳禁', 'ban', '', '#d32f2f'],
+  ['waste', '廃材置場', 'tag', '', '#7b1fa2'], ['partition', '仮設間仕切り', 'box', '', '#1565c0'],
+  ['elv', 'EV養生', 'box', '', '#1565c0'], ['stairs', '階段', 'box', '', '#37474f'],
+  ['exitway', '非常口', 'tag', '', '#2e7d32'], ['cure', '養生', 'tag', '', '#1565c0'], ['genpan', '原反ロール', 'pic', 'genpan', '#546e7a'], ['plaveni', 'プラベニヤ', 'pic', 'plaveni', '#00838f'],
+  ['aoveni', '青ベニヤ', 'pic', 'aoveni', '#0d3c8c'], ['masker', 'マスカー', 'pic', 'masker', '#2e7d32'], ['aid', '救急箱', 'tag', '', '#2e7d32']
+].forEach(([id, name, kind, glyph, color]) => { if (!STAMPS[id]) STAMPS[id] = { id, name, kind, glyph, color, cat: '仮設計画' }; });
+const KS_TABS = {
+  '人': ['worker', 'guard', 'fireman'],
+  '足場・機材': ['ladder', 'tatsuuma', 'tower', 'scaffold', 'lift', 'cart', 'vac', 'lamp', 'power'],
+  '安全': ['cone', 'conebar', 'barricade', 'noentry', 'nofire', 'extg', 'partition', 'aid'],
+  '搬入・置場': ['truck', 'car', 'parking', 'entry', 'yard', 'waste', 'bucket', 'wc'],
+  '養生・案内': ['sheet', 'genpan', 'plaveni', 'aoveni', 'masker', 'cure', 'elv', 'stairs', 'exitway', 'north']
+};
+const ksType = t => t === 'ks' || t === 'kz' || t === 'kl' || t === 'kb' || t === 'kw';
+const KS_S = 112;   // スタンプの大きさ(ページの長辺を2000としたときの高さ)
+// 中心から引っ張った長さを大きさにする
+const ksSizeClamp = v => Math.max(0.35, Math.min(8, v));
+const ksDragSize = (p, a, b) => ksSizeClamp(Math.hypot(b.x - a.x, b.y - a.y) / (KS_S * dwK(p) * 0.7));
+// 選んでいるスタンプの右下の丸(引っ張って大きさを変える)
+function ksHandle(p, m) {
+  const b = ksBox(p, m), k = dwK(p);
+  return { x: b.x + b.w + 5 * k, y: b.y + b.h + 5 * k };
+}
+function ksPaintHandle(g, p, m) {
+  const h = ksHandle(p, m), s = 1 / views.note.s;
+  g.save(); g.setLineDash([]);
+  g.fillStyle = '#ef6c00'; g.strokeStyle = '#fff'; g.lineWidth = 2.5 * s;
+  g.beginPath(); g.arc(h.x, h.y, 14 * s, 0, 7); g.fill(); g.stroke();
+  g.beginPath();
+  g.moveTo(h.x - 6 * s, h.y - 6 * s); g.lineTo(h.x + 6 * s, h.y + 6 * s);
+  g.moveTo(h.x - 6 * s, h.y - 1 * s); g.lineTo(h.x - 6 * s, h.y - 6 * s); g.lineTo(h.x - 1 * s, h.y - 6 * s);
+  g.moveTo(h.x + 6 * s, h.y + 1 * s); g.lineTo(h.x + 6 * s, h.y + 6 * s); g.lineTo(h.x + 1 * s, h.y + 6 * s);
+  g.stroke(); g.restore();
+}
+
+/* ---------- 描く ---------- */
+function ksArea(p, m) {
+  let a = 0;
+  m.pts.forEach((v, i) => { const w = m.pts[(i + 1) % m.pts.length]; a += v.x * w.y - w.x * v.y; });
+  return Math.abs(a) / 2 * p.mmpp * p.mmpp / 1e6;
+}
+function ksCenter(m) {
+  const xs = m.pts.map(v => v.x), ys = m.pts.map(v => v.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+const ksFont = h => `bold ${h}px "Hiragino Sans","Meiryo",sans-serif`;
+function ksTag(g, text, x, y, k, color) {
+  k *= 1.7; g.font = ksFont(17 * k); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = g.measureText(text).width + 12 * k;
+  g.fillStyle = '#fff'; g.fillRect(x - w / 2, y - 12 * k, w, 24 * k);
+  g.strokeStyle = color; g.lineWidth = 1.5 * k; g.setLineDash([]); g.strokeRect(x - w / 2, y - 12 * k, w, 24 * k);
+  g.fillStyle = color; g.fillText(text, x, y);
+}
+function ksFill(g, pts, z, k) {
+  const path = () => { g.beginPath(); pts.forEach((v, i) => i ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.closePath(); };
+  path(); g.fillStyle = z.fill; g.fill();
+  if (z.hatch) {   // 立入禁止だけは斜線
+    g.save(); g.clip();
+    const xs = pts.map(v => v.x), ys = pts.map(v => v.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    g.strokeStyle = z.color + 'a0'; g.lineWidth = 2 * k; g.setLineDash([]); g.beginPath();
+    for (let x = x0 - (y1 - y0); x < x1; x += 22 * k) { g.moveTo(x, y1); g.lineTo(x + (y1 - y0), y0); }
+    g.stroke(); g.restore(); path();
+  }
+  g.strokeStyle = z.color; g.lineWidth = (z.edge || 2.5) * k; g.setLineDash(z.dash ? z.dash.map(v => v * k) : []); g.stroke(); g.setLineDash([]);
+  // ブルーシートはハトメ(角と辺の丸い穴)
+  if (z.eyelet) pts.forEach((v, i) => {
+    const w = pts[(i + 1) % pts.length], n = Math.max(1, Math.round(Math.hypot(w.x - v.x, w.y - v.y) / (70 * k)));
+    for (let j = 0; j < n; j++) {
+      g.beginPath(); g.arc(v.x + (w.x - v.x) * j / n, v.y + (w.y - v.y) * j / n, 5 * k, 0, 7);
+      g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2 * k; g.strokeStyle = z.color; g.stroke();
+    }
+  });
+}
+function ksStroke(g, a, b, l, k) {
+  if (l.duct) return suDuct(g, a, b, k);
+  if (l.stage) return void suStage(g, null, a, b, 4, k * 0.6);
+  if (l.film) {   // テープの片側にフィルムが垂れる
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / len * l.film * k, ny = (b.x - a.x) / len * l.film * k;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(b.x + nx, b.y + ny); g.lineTo(a.x + nx, a.y + ny); g.closePath();
+    g.fillStyle = '#cfe8ef99'; g.fill(); g.strokeStyle = '#7fa8b4'; g.lineWidth = 1.5 * k; g.setLineDash([]); g.stroke();
+  }
+  g.strokeStyle = l.color; g.fillStyle = l.color; g.lineWidth = l.w * k; g.lineCap = 'butt';
+  g.setLineDash(l.dash ? l.dash.map(v => v * k) : []);
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  g.setLineDash([]);
+  if (l.arrow) {
+    const ang = Math.atan2(b.y - a.y, b.x - a.x), h = 24 * k;
+    g.beginPath(); g.moveTo(b.x + Math.cos(ang) * 6 * k, b.y + Math.sin(ang) * 6 * k);
+    for (const s of [2.65, -2.65]) g.lineTo(b.x + Math.cos(ang + s) * h, b.y + Math.sin(ang + s) * h);
+    g.closePath(); g.fill();
+  }
+}
+// 吹き出し: 指す点 a から線を出して、(x, y) に枠
+function ksBalloon(g, m, k) {
+  g.font = ksFont(26 * k);
+  const lines = String(m.text || 'コメント').split('\n'), w = Math.max(...lines.map(t => g.measureText(t).width)) + 22 * k, h = lines.length * 34 * k + 16 * k;
+  g.strokeStyle = '#c62828'; g.lineWidth = 2.5 * k; g.setLineDash([]);
+  g.beginPath(); g.moveTo(m.a.x, m.a.y); g.lineTo(m.x, m.y); g.stroke();
+  g.fillStyle = '#c62828'; g.beginPath(); g.arc(m.a.x, m.a.y, 5 * k, 0, 7); g.fill();
+  g.beginPath(); g.roundRect ? g.roundRect(m.x - w / 2, m.y - h / 2, w, h, 8 * k) : g.rect(m.x - w / 2, m.y - h / 2, w, h);
+  g.fillStyle = '#fff'; g.fill(); g.stroke();
+  g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((t, i) => g.fillText(t, m.x, m.y - h / 2 + 8 * k + 34 * k * (i + 0.5)));
+  return { w, h };
+}
+function ksPaint(g, p, m, k) {
+  if (m.t === 'ks') {
+    if (!STAMPS[m.s]) return;
+    drawStampAt(g, STAMPS[m.s], m.x, m.y, KS_S * k * (m.sz || 1));
+    if (yoRoll(m.s) && m.w) ksTag(g, (m.s === 'genpan' ? (m.col === 'blue' ? '水色 ' : '白 ') : '') + m.w, m.x, m.y + KS_S * k * (m.sz || 1) * 0.68, k * 0.55 * (m.sz || 1), yoZone(m.s, m.col).color);
+  }
+  else if (m.t === 'kw') yoPaintLayout(g, p, m, k);
+  else if (m.t === 'kz') {
+    const z = yoZone(m.k, m.col), c = ksCenter(m);
+    ksFill(g, m.pts, z, k);
+    ksTag(g, yoName(m.k, m.col, m.w) + (p.mmpp ? ` ${ksArea(p, m).toFixed(1)}㎡` : ''), c.x, c.y, k, z.color);
+  } else if (m.t === 'kl') {
+    const l = KS_LINES[m.k] || KS_LINES.fence;
+    if (l.stage) {
+      const st = suStage(g, p, m.a, m.b, m.pl || 4, k);
+      ksTag(g, '脚立足場' + (p.mmpp ? ` ${(dwMm(p, m.a, m.b) / 1000).toFixed(2)}m 脚立${st.ladders}台` : ''), (m.a.x + m.b.x) / 2, (m.a.y + m.b.y) / 2 - Math.max(p.mmpp ? 350 / p.mmpp : 0, 15 * k) - 22 * k, k * 0.85, l.color);
+      return;
+    }
+    if (l.tape) yoPaintTape(g, m.a, m.b, l, yoPx(p, m.tw || 50, k), k); else ksStroke(g, m.a, m.b, l, k);
+    if (!(l.tape && yoOnLayout(p, m))) ksTag(g, l.tape ? 'テープ' + (p.mmpp ? ` ${(dwMm(p, m.a, m.b) / 1000).toFixed(2)}m` : '') : l.name.replace('(垂れ幕)', ''), (m.a.x + m.b.x) / 2, (m.a.y + m.b.y) / 2 - 18 * k, k * 0.85, l.color);
+  } else if (m.t === 'kb') ksBalloon(g, m, k);
+}
+// 引いている途中
+function ksPaintDraft(g, p, d, k) {
+  g.save(); g.globalAlpha = 0.8;
+  if (dwTool === 'ks' && d.a) drawStampAt(g, STAMPS[ksStamp], d.a.x, d.a.y, KS_S * k * d.sz);
+  else if (dwTool === 'kz' && d.pts) {
+    const z = yoZone(ksZone, yoCol);
+    g.strokeStyle = z.color; g.fillStyle = z.fill; g.lineWidth = 3 * k;
+    g.beginPath(); d.pts.forEach((v, i) => i ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.fill(); g.stroke();
+  } else if (dwTool === 'kl' && d.b) { const l = KS_LINES[ksLine]; if (l.stage) suStage(g, p, d.a, d.b, yoPlank, k); else if (l.tape) yoPaintTape(g, d.a, d.b, l, yoPx(p, yoTw, k), k); else ksStroke(g, d.a, d.b, l, k); }
+  else if (dwTool === 'kw' && d.b && p.mmpp) { if (Math.abs(d.b.x - d.a.x) > 4 && Math.abs(d.b.y - d.a.y) > 4) yoPaintLayout(g, p, yoNew(dwPts({ a: d.a, b: d.b })), k); }
+  else if (dwTool === 'kb' && d.b) ksBalloon(g, { a: d.a, x: d.b.x, y: d.b.y, text: 'コメント' }, k);
+  g.restore();
+}
+function ksBox(p, m) {
+  const k = dwK(p);
+  if (m.t === 'ks') {
+    const S = KS_S * k * (m.sz || 1), w = STAMPS[m.s] ? stampW(STAMPS[m.s], S) : S;
+    return { x: m.x - w / 2, y: m.y - S / 2, w, h: S };
+  }
+  if (m.t === 'kz' || m.t === 'kw') {
+    const xs = m.pts.map(v => v.x), ys = m.pts.map(v => v.y), x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = ksFont(26 * k);
+  const lines = String(m.text || 'コメント').split('\n'), w = Math.max(...lines.map(t => c.measureText(t).width)) + 22 * k, h = lines.length * 34 * k + 16 * k;
+  return { x: m.x - w / 2, y: m.y - h / 2, w, h };
+}
+// 塗った面は、ふちか真ん中の名前をタップで選ぶ(中には続けてスタンプを押せる)
+function ksHit(p, m, q, drawing) {
+  const c = ksCenter(m), k = dwK(p), e = 10 / views.note.s;
+  if (Math.abs(q.x - c.x) < 70 * k && Math.abs(q.y - c.y) < 14 * k) return true;
+  return !drawing && m.pts.some((A, i) => {
+    const B = m.pts[(i + 1) % m.pts.length], dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy || 1;
+    const u = Math.max(0, Math.min(1, ((q.x - A.x) * dx + (q.y - A.y) * dy) / L2));
+    return Math.hypot(q.x - A.x - u * dx, q.y - A.y - u * dy) < e;
+  });
+}
+const ksName = m => m.t === 'ks' ? (STAMPS[m.s] || {}).name || 'スタンプ' : m.t === 'kz' ? (KS_ZONES[m.k] || {}).name : m.t === 'kl' ? (KS_LINES[m.k] || {}).name : m.t === 'kw' ? '養生の割付' : '吹き出し';
+
+/* ---------- ペンを離したとき(dwUp から) ---------- */
+function ksAdd(p, m) {
+  dwMark(p); (p.mk = p.mk || []).push(m);
+  dwSel = null; save(); dwPanel(); render();
+}
+function ksUp(p, q, tap) {
+  const d = dwDraft; dwDraft = null;
+  if (dwTool === 'kw') return yoUp(p, q, d, tap);
+  const size = id => yoRoll(id) ? { w: yoW, col: yoCol } : id === 'plank' || id === 'kstage' ? { pl: yoPlank } : {};
+  if (dwTool === 'ks') {
+    // タップは選んである大きさ。引っ張ったときは、引っ張った長さの大きさ
+    if (d && d.a) return ksAdd(p, Object.assign({ t: 'ks', s: ksStamp, x: d.a.x, y: d.a.y, sz: d.sz }, size(ksStamp)));
+    if (!tap) return render();
+    return ksAdd(p, Object.assign({ t: 'ks', s: ksStamp, x: q.x, y: q.y, sz: ksSize }, size(ksStamp)));
+  }
+  if (dwTool === 'kz') {
+    if (!d || !d.pts || d.pts.length < 3) { notice('塗りたい範囲を、ペンでぐるっとなぞってください'); return render(); }
+    const xs = d.pts.map(v => v.x), ys = d.pts.map(v => v.y), s = views.note.s;
+    if ((Math.max(...xs) - Math.min(...xs)) * s < 12 || (Math.max(...ys) - Math.min(...ys)) * s < 12) return render();
+    return ksAdd(p, Object.assign({ t: 'kz', k: ksZone, pts: ksSimplify(d.pts, 7 / s) }, size(ksZone)));
+  }
+  if (dwTool === 'kb') {
+    const k = dwK(p), a = d ? d.a : q, b = d && d.b ? d.b : { x: q.x + 90 * k, y: q.y - 70 * k };
+    ksAdd(p, { t: 'kb', a, x: b.x, y: b.y, text: '' });
+    dwSel = p.mk.length - 1; dwPanel(); render();
+    const inp = $('#kstext'); if (inp) inp.focus();
+  }
+}
+// なぞった線をまっすぐな辺にそろえる
+function ksSimplify(pts, tol) {
+  const far = (a, b, list) => {
+    let best = -1, max = tol;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    list.forEach((v, i) => {
+      const d = len < 2 ? Math.hypot(v.x - a.x, v.y - a.y) : Math.abs((v.x - a.x) * dy - (v.y - a.y) * dx) / len;
+      if (d > max) { max = d; best = i; }
+    });
+    return best;
+  };
+  const run = list => {
+    if (list.length < 3) return list;
+    const i = far(list[0], list[list.length - 1], list.slice(1, -1));
+    if (i < 0) return [list[0], list[list.length - 1]];
+    return run(list.slice(0, i + 2)).concat(run(list.slice(i + 1)).slice(1));
+  };
+  const out = run(pts.concat([pts[0]])).slice(0, -1);
+  return (out.length >= 3 ? out : pts).map(v => ({ x: v.x, y: v.y }));
+}
+
+/* ---------- 下の欄(選んだものを直す) ---------- */
+function ksSelPanel() {
+  const panel = $('#panel'), p = pages[cur], m = dwSel !== null && p.mk ? p.mk[dwSel] : null;
+  if (!m) { panel.classList.remove('show'); return resize(); }
+  const edit = fn => { dwMark(p); fn(); save(); dwPanel(); render(); };
+  if (m.t === 'kw') return yoPanel(p, m, edit);
+  const val = m.t === 'ms' ? `${dwMm(p, m.a, m.b).toLocaleString('ja-JP')}mm` : '';
+  panel.innerHTML = `<b>${flowEsc(m.t === 'ms' ? '実測' : ksName(m) || dwName(m))}</b> ${val}`
+    + (m.t === 'ks' ? ' <button id="kssmall">小さく</button><button id="ksbig">大きく</button>' : '')
+    + (m.t === 'kb' ? ` <label>コメント <input id="kstext" type="text" maxlength="40" value="${flowEsc(m.text || '')}" placeholder="例: 10時までに搬入"></label>` : '')
+    + (m.t === 'kz' && yoRoll(m.k) ? ' <button id="yo-make">この面を割付</button>' : '')
+    + ' <button id="dwdel" class="del">削除</button> <button class="main" id="dwend">完了</button>';
+  panel.classList.add('show');
+  if ($('#yo-make')) $('#yo-make').onclick = () => yoFromZone(p, dwSel);
+  if ($('#kssmall')) $('#kssmall').onclick = () => edit(() => { m.sz = Math.max(0.5, (m.sz || 1) * 0.8); });
+  if ($('#ksbig')) $('#ksbig').onclick = () => edit(() => { m.sz = Math.min(4, (m.sz || 1) * 1.25); });
+  if ($('#kstext')) $('#kstext').onchange = e => edit(() => { m.text = e.target.value.trim(); });
+  $('#dwdel').onclick = () => edit(() => { p.mk.splice(dwSel, 1); dwSel = null; });
+  $('#dwend').onclick = () => { dwSel = null; dwPanel(); render(); };
+  resize();
+}
+
+/* ---------- 上の道具の帯 ---------- */
+const KS_TOOLS = [['ks', 'スタンプ'], ['kz', '色を塗る'], ['kw', '割付'], ['tape', 'テープ'], ['kl', '線'], ['ms', '実測'], ['kb', '吹き出し'], ['', 'ペン']];
+const ksHasDrawing = () => pages.some(p => p.src);
+function ksIcon(id) {
+  const c = document.createElement('canvas'), st = STAMPS[id];
+  const S = 46, W = Math.max(S, stampW(st, S)) + 4;
+  c.width = W * 2; c.height = (S + 4) * 2; c.style.width = W + 'px'; c.style.height = S + 4 + 'px';
+  const g = c.getContext('2d'); g.scale(2, 2);
+  drawStampAt(g, st, W / 2, (S + 4) / 2, S);
+  return c;
+}
+function ksBar() {
+  const bar = $('#ksbar');
+  if (!ksMode) return;
+  bar.hidden = mode !== 'note';
+  if (!ksHasDrawing()) {
+    bar.innerHTML = '<div class="row"><b>仮設計画書</b><span>まず図面を読み込んでください</span>'
+      + ($('#dbxopen') && !$('#dbxopen').hidden ? '<button data-k="dbx">Dropboxから</button>' : '')
+      + '<button data-k="file">この端末から</button><button data-k="end" class="end">終了</button></div>';
+  } else {
+    let sub = '';
+    if (dwTool === 'ks') sub = '<div class="row tabs">' + Object.keys(KS_TABS).map(n => `<button data-tab="${n}"${n === ksTab ? ' class="on"' : ''}>${n}</button>`).join('')
+      + '<small>置くときに引っ張ると大きさが変わる</small><span class="gap"></span>大きさ' + [['小', 0.7], ['中', 1], ['大', 1.5]].map(([n, v]) => `<button data-size="${v}"${v === ksSize ? ' class="on"' : ''}>${n}</button>`).join('') + '</div><div class="row stamps"></div>' + (yoRoll(ksStamp) ? yoBarRow(ksStamp) : ksStamp === 'plank' || ksStamp === 'kstage' ? suPlankRow() : '');
+    else if (dwTool === 'kz') sub = [true, false].map(yojo => `<div class="row"><small>${yojo ? '養生' : '区画'}</small>` + Object.entries(KS_ZONES).filter(([, z]) => !!z.yojo === yojo).map(([id, z]) => `<button data-zone="${id}"${id === ksZone ? ' class="on"' : ''}><i style="background:${z.fill};border:2px solid ${z.color}"></i>${z.name}</button>`).join('') + (yojo ? '' : '<small>ぐるっとなぞる</small>') + '</div>').join('') + (yoRoll(ksZone) ? yoBarRow(ksZone) : '');
+    else if (dwTool === 'kw') sub = yoBarRow('kw');
+    else if (dwTool === 'kl' && KS_LINES[ksLine].tape) sub = yoBarRow('tape');
+    else if (dwTool === 'kl') sub = '<div class="row">' + Object.entries(KS_LINES).filter(([, l]) => !l.tape).map(([id, l]) => `<button data-line="${id}"${id === ksLine ? ' class="on"' : ''}><i style="background:${l.color}"></i>${l.name}</button>`).join('') + '<small>始点から終点へ引っ張る</small></div>' + (ksLine === 'kstage' ? suPlankRow() : '') + (ksLine === 'masker' ? '<div class="row"><small>マスカーの幅</small>' + [550, 1100, 1800, 2100].map(v => `<button data-mw="${v}"${v === yoMw ? ' class="on"' : ''}>${v}</button>`).join('') + '</div>' : '');
+    else if (dwTool === 'kb') sub = '<div class="row"><small>指したい所から、吹き出しを置きたい所へ引っ張る(タップでも置けます)</small></div>';
+    else if (dwTool === 'ms') sub = '<div class="row"><small>始点から引っ張ると寸法が出ます</small></div>';
+    bar.innerHTML = '<div class="row main"><button data-k="undo">↶ 戻る</button><button data-k="redo">↷ 進む</button>' + KS_TOOLS.map(([t, n]) => `<button data-tool="${t}"${(dwTool === 'kl' && KS_LINES[ksLine].tape ? 'tape' : dwTool || '') === t ? ' class="on"' : ''}>${n}</button>`).join('')
+      + '<span class="gap"></span><button data-k="su">数量表</button><button data-k="info">表題・注意事項</button><button data-k="pdf" class="pdf">A3のPDFを出す</button><button data-k="end" class="end">終了</button></div>' + sub;
+  }
+  const strip = bar.querySelector('.stamps');
+  if (strip) KS_TABS[ksTab].forEach(id => {
+    if (!STAMPS[id]) return;
+    const b = document.createElement('button');
+    b.title = STAMPS[id].name; b.setAttribute('aria-label', STAMPS[id].name);
+    if (id === ksStamp) b.className = 'on';
+    b.append(ksIcon(id)); b.onclick = () => { ksStamp = id; dwSel = null; ksBar(); dwPanel(); render(); };
+    strip.append(b);
+  });
+  yoBarBind(bar);
+  bar.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { yoPlank = +b.dataset.pl; ksBar(); resize(); });
+  bar.querySelectorAll('[data-mw]').forEach(b => b.onclick = () => { yoMw = +b.dataset.mw; ksBar(); resize(); });
+  bar.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { let t = b.dataset.tool; if (t === 'tape') { ksLine = yoTape; t = 'kl'; } else if (t === 'kl' && KS_LINES[ksLine].tape) ksLine = 'fence'; dwSetTool(t || null); if (!b.dataset.tool) { dwSel = null; dwPanel(); render(); } ksBar(); resize(); });
+  bar.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ksTab = b.dataset.tab; ksStamp = KS_TABS[ksTab][0]; ksBar(); });
+  bar.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { ksSize = +b.dataset.size; ksBar(); });
+  bar.querySelectorAll('[data-zone]').forEach(b => b.onclick = () => { ksZone = b.dataset.zone; ksBar(); });
+  bar.querySelectorAll('[data-line]').forEach(b => b.onclick = () => { ksLine = b.dataset.line; ksBar(); });
+  bar.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (k === 'undo') return stepBack();
+    if (k === 'redo') return stepForward();
+    if (k === 'dbx') return $('#dbxopen').click();
+    if (k === 'file') return $('#open').click();
+    if (k === 'info') return ksInfo();
+    if (k === 'su') return suTable();
+    if (k === 'pdf') return ksPdf();
+    ksStop(); flowEntrance();
+  });
+}
+function ksStart() {
+  ksMode = true;
+  flowSet(false);
+  document.body.classList.add('ks');
+  let bar = $('#ksbar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'ksbar'; $('#stage').before(bar); }
+  setMode('note');
+  if (ksHasDrawing() && !pages[cur].src) cur = pages.findIndex(p => p.src);
+  views.note = null;
+  pageChanged();
+  if (ksHasDrawing()) dwTool = 'ks';
+  ksBar(); resize();
+}
+function ksStop() {
+  if (!ksMode) return;
+  ksMode = false; dwTool = null; dwSel = null; dwDraft = null;
+  document.body.classList.remove('ks');
+  $('#ksbar').hidden = true;
+  $('#panel').classList.remove('show');
+  views.note = null; resize();
+}
+// 画面やページが変わったとき(dwSync から)
+let ksKey = '';
+function ksSync() {
+  if (!ksMode) return;
+  const key = `${mode}/${cur}/${ksHasDrawing()}/${dwTool}`;
+  if (key === ksKey && $('#ksbar').hidden === (mode !== 'note')) return;
+  ksKey = key;
+  if (ksHasDrawing() && pages[cur] && pages[cur].src && !dwTool) dwTool = 'ks';
+  ksBar();
+}
+
+/* ---------- 表題・注意事項 ---------- */
+const KS_NOTES = ['共用部・EVは養生してから搬入する', '搬入経路と時間は管理者の指示に従う', '感知器の養生は作業後に必ず外す',
+  '火気を使う作業は消火器を置く', '粉じんが出る作業は集塵機を使う', '廃材は指定の置場に分別する', '通路と避難口は物でふさがない',
+  '脚立足場は高さ2m未満・足場板は3点支持で固定する'];
+function ksInfoData() {
+  const d = pages[cur].ks || pages.map(p => p.ks).find(Boolean) || {};
+  return Object.assign({ title: siteName || '', period: '', hours: '', notes: '' }, d);
+}
+function ksInfo() {
+  const p = pages[cur], d = ksInfoData(), box = document.createElement('div');
+  box.id = 'ksinfo';
+  box.innerHTML = '<div class="card"><h3>表題と注意事項</h3>'
+    + `<label>工事名<input id="ksi-title" type="text" maxlength="40" value="${flowEsc(d.title)}"></label>`
+    + `<label>工期<input id="ksi-period" type="text" maxlength="30" value="${flowEsc(d.period)}"></label>`
+    + `<label>作業時間<input id="ksi-hours" type="text" maxlength="30" value="${flowEsc(d.hours)}"></label>`
+    + `<label>注意事項(1行に1つ)<textarea id="ksi-notes" rows="6">${flowEsc(d.notes)}</textarea></label>`
+    + '<div class="chips">' + KS_NOTES.map(t => `<button data-note="${t}">＋ ${t}</button>`).join('') + '</div>'
+    + '<div class="btns"><button id="ksi-cancel">キャンセル</button><button id="ksi-ok" class="main">保存</button></div></div>';
+  document.body.append(box);
+  const area = box.querySelector('#ksi-notes');
+  box.querySelectorAll('[data-note]').forEach(b => b.onclick = () => { area.value = (area.value.trim() ? area.value.trim() + '\n' : '') + b.dataset.note; });
+  box.querySelector('#ksi-cancel').onclick = () => box.remove();
+  box.querySelector('#ksi-ok').onclick = () => {
+    p.ks = { su: (p.ks || {}).su, title: box.querySelector('#ksi-title').value.trim(), period: box.querySelector('#ksi-period').value.trim(), hours: box.querySelector('#ksi-hours').value.trim(), notes: area.value.trim() };
+    save(); box.remove();
+  };
+}
+
+/* ---------- A3のPDF ---------- */
+function ksSheet(p) {
+  const c = document.createElement('canvas');
+  c.width = 2480; c.height = 1754;
+  const g = c.getContext('2d'), M = 40, SW = 640, DW = c.width - SW - M * 2 - 20, DH = c.height - M * 2;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  // 図面
+  const s = Math.min(DW / p.w, DH / p.h);
+  const page = document.createElement('canvas');
+  page.width = Math.round(p.w * s); page.height = Math.round(p.h * s);
+  const pg = page.getContext('2d'); pg.scale(s, s);
+  const keep = [dwSel, dwDraft]; dwSel = null; dwDraft = null;
+  paintPage(pg, p);
+  [dwSel, dwDraft] = keep;
+  g.drawImage(page, M + (DW - page.width) / 2, M + (DH - page.height) / 2);
+  g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(M, M, c.width - M * 2, DH);
+  const x = c.width - M - SW, W = SW;
+  g.beginPath(); g.moveTo(x, M); g.lineTo(x, M + DH); g.stroke();
+  const text = (t, tx, ty, size, color = '#111', bold = true) => { g.fillStyle = color; g.font = `${bold ? 'bold ' : ''}${size}px "Hiragino Sans","Meiryo",sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, tx, ty); };
+  const wrap = (t, width, size) => {
+    g.font = `${size}px "Hiragino Sans","Meiryo",sans-serif`;
+    const out = [''];
+    for (const ch of t) { if (g.measureText(out[out.length - 1] + ch).width > width) out.push(''); out[out.length - 1] += ch; }
+    return out;
+  };
+  const head = (t, y) => { g.fillStyle = '#17365d'; g.fillRect(x, y, W, 48); text(t, x + 18, y + 25, 27, '#fff'); return y + 48; };
+  let y = M;
+  g.fillStyle = '#17365d'; g.fillRect(x, y, W, 90);
+  text('仮設計画図', x + 18, y + 47, 48, '#fff'); y += 90;
+  const d = ksInfoData(), now = new Date();
+  [['工事名', d.title], ['工期', d.period], ['作業時間', d.hours], ['施工会社', 'オンソー有限会社'], ['作成日', `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`]].forEach(([k, v]) => {
+    const lines = wrap(v || '', W - 190, 25), h = Math.max(50, lines.length * 32 + 18);
+    text(k, x + 18, y + 27, 23, '#44546a');
+    lines.forEach((t, i) => text(t, x + 170, y + 27 + i * 32, 25, '#111', false));
+    y += h; g.strokeStyle = '#c9d1dc'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + W, y); g.stroke();
+  });
+  // 凡例: 使ったものだけ
+  y = head('凡例', y + 14) + 8;
+  const mk = p.mk || [], rows = [];
+  const zones = {}, lines = {}, stamps = {};
+  mk.forEach(m => {
+    if (m.t === 'kz' || m.t === 'kw') {
+      const id = m.t === 'kw' ? m.mat : m.k, name = yoName(id, m.col, m.w);
+      const z = zones[name] || (zones[name] = { style: yoZone(id, m.col), area: 0 });
+      z.area += p.mmpp ? ksArea(p, m) : 0;
+    }
+    if (m.t === 'kw' && p.mmpp) lines[m.tape] = (lines[m.tape] || 0) + yoLayout(p, m).tape;
+    if (m.t === 'kl' && !(KS_LINES[m.k] && KS_LINES[m.k].tape && yoOnLayout(p, m))) lines[m.k] = (lines[m.k] || 0) + (p.mmpp ? dwMm(p, m.a, m.b) / 1000 : 0);
+    if (m.t === 'ks' && STAMPS[m.s]) stamps[m.s] = (stamps[m.s] || 0) + 1;
+  });
+  Object.entries(zones).forEach(([name, v]) => rows.push({ name, val: v.area ? v.area.toFixed(1) + '㎡' : '', draw: cy => ksFill(g, [{ x: x + 20, y: cy - 15 }, { x: x + 100, y: cy - 15 }, { x: x + 100, y: cy + 15 }, { x: x + 20, y: cy + 15 }], v.style, 1) }));
+  Object.entries(lines).forEach(([id, v]) => rows.push({ name: KS_LINES[id].name, val: v ? v.toFixed(1) + 'm' : '', draw: cy => KS_LINES[id].tape ? yoPaintTape(g, { x: x + 20, y: cy }, { x: x + 92, y: cy }, KS_LINES[id], 14, 1) : ksStroke(g, { x: x + 20, y: cy }, { x: x + 92, y: cy }, KS_LINES[id], 1) }));
+  Object.entries(stamps).forEach(([id, n]) => rows.push({ name: STAMPS[id].name, val: n + 'か所', draw: cy => drawStampAt(g, STAMPS[id], x + 60, cy, Math.min(46, 100 * 46 / stampW(STAMPS[id], 46))) }));
+  const two = rows.length > 9, rh = two ? 50 : 54, cw = two ? W / 2 : W;
+  rows.forEach((r, i) => {
+    const col = two ? i % 2 : 0, cy = y + (two ? Math.floor(i / 2) : i) * rh + rh / 2;
+    g.save(); g.translate(col * cw, 0); r.draw(cy); g.restore();
+    text(r.name, x + col * cw + 116, two ? cy - 11 : cy, two ? 20 : 25);
+    if (r.val) { g.font = 'bold 22px sans-serif'; if (two) text(r.val, x + col * cw + 116, cy + 13, 19, '#44546a', false); else text(r.val, x + W - 20 - g.measureText(r.val).width, cy, 23, '#44546a'); }
+  });
+  y += (two ? Math.ceil(rows.length / 2) : rows.length) * rh + 14;
+  // 注意事項
+  const notes = d.notes.split('\n').map(t => t.trim()).filter(Boolean);
+  if (notes.length) {
+    y = head('注意事項', y) + 10;
+    notes.forEach((t, i) => wrap(`${i + 1}. ${t}`, W - 36, 24).forEach(line => { if (y < M + DH - 30) { text(line, x + 18, y + 18, 24, '#111', false); y += 36; } }));
+  }
+  return c;
+}
+function ksPdf() {
+  const list = pages.filter(p => p.src && (p.mk || []).some(m => ksType(m.t)));
+  if (!list.length) return say('まだ仮設の書き込みがありません。スタンプや色を置いてから出してください');
+  exportPdf(list.map(p => asPage(ksSheet(p))), 420);
+}
+
+</script>
+<script>
+/* ---------- 養生: 原反ロール・ブルーシートの幅と色、養生テープ、部屋寸からの割付 ----------
+   { t:'kw', pts, mat:'genpan'|'sheet', col:'white'|'blue', w:1800|900, lap, tape:'tapeG'|'tapeW', tw:50|25, dir:'h'|'v'|'' }
+   テープは線(t:'kl', k:'tapeG'|'tapeW', tw)。長さ方向は1本で敷く(原反は100m巻のため継がない) */
+let yoMat = 'genpan', yoW = 1800, yoCol = 'white', yoTape = 'tapeG', yoTw = 50, yoLap = 100, yoEdge = 'on';   // yoEdge: 周り(壁際)のテープ
+const YO_ROLL = 25;   // 養生テープ1巻(m)
+KS_LINES.tapeG = { name: '養生テープ 緑', color: '#2e9e44', edge: '#14591f', tape: true };
+KS_LINES.tapeW = { name: '養生テープ 白', color: '#ffffff', edge: '#37474f', tape: true };
+const yoRoll = id => id === 'genpan' || id === 'sheet';   // 幅を選ぶ材料
+function yoZone(id, col) {
+  const z = KS_ZONES[id] || KS_ZONES.sheet;
+  if (id === 'genpan' && col === 'blue') return Object.assign({}, z, { color: '#01579b', fill: '#b3e5fcdd' });
+  return z;
+}
+const yoName = (id, col, w) => (KS_ZONES[id] || KS_ZONES.sheet).name + (id === 'genpan' ? (col === 'blue' ? ' 水色' : ' 白') : '') + (yoRoll(id) && w ? ` ${w}` : '');
+
+/* ---------- テープ ---------- */
+function yoPaintTape(g, a, b, style, px, k) {
+  g.save(); g.setLineDash([]); g.lineCap = 'butt';
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+  g.strokeStyle = style.edge; g.lineWidth = px + 2.4 * k; g.stroke();
+  g.strokeStyle = style.color; g.lineWidth = px; g.stroke();
+  g.restore();
+}
+const yoPx = (p, tw, k) => Math.max(p.mmpp ? tw / p.mmpp : 0, 7 * k);
+// 継ぎ目や面の端の近くを引いたときは、その線にまっすぐ吸い付ける
+function yoSnap(p, a, b) {
+  const tol = 22 / views.note.s, edges = [];
+  (p.mk || []).forEach(m => {
+    if (m.t === 'kz' || m.t === 'kw') m.pts.forEach((v, i) => edges.push([v, m.pts[(i + 1) % m.pts.length]]));
+    if (m.t === 'kw' && p.mmpp) edges.push(...yoLayout(p, m).joints);
+  });
+  let best = null;
+  edges.forEach(([A, B]) => {
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const ux = dx / len, uy = dy / len;
+    const off = v => Math.abs((v.x - A.x) * uy - (v.y - A.y) * ux), at = v => (v.x - A.x) * ux + (v.y - A.y) * uy;
+    const d = Math.max(off(a), off(b));
+    if (d > tol || at(a) < -tol || at(a) > len + tol || at(b) < -tol || at(b) > len + tol) return;
+    const on = v => { let t = Math.max(0, Math.min(len, at(v))); if (t < tol) t = 0; if (len - t < tol) t = len; return { x: A.x + ux * t, y: A.y + uy * t }; };
+    if (!best || d < best.d) best = { d, a: on(a), b: on(b) };
+  });
+  return best ? { a: best.a, b: best.b } : { a, b };
+}
+
+// 割付のテープの上に重ねて引いた分は、長さを二重に数えない
+function yoOnLayout(p, t) {
+  const tol = 6 / views.note.s;
+  return (p.mk || []).some(m => {
+    if (m.t !== 'kw' || m.tape !== t.k || !p.mmpp) return false;
+    const L = yoLayout(p, m);
+    return L.taped.some(([A, B]) => {
+      const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
+      return [t.a, t.b].every(v => {
+        const at = ((v.x - A.x) * dx + (v.y - A.y) * dy) / len;
+        return Math.abs((v.x - A.x) * dy - (v.y - A.y) * dx) / len < tol && at > -tol && at < len + tol;
+      });
+    });
+  });
+}
+
+/* ---------- 割付 ---------- */
+// 部屋の形(pts)を、幅wの材料で lap ずつ重ねて敷く。u=敷く向き、v=幅の向き
+function yoLayout(p, m) {
+  const xs = m.pts.map(v => v.x), ys = m.pts.map(v => v.y);
+  const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+  const h = m.dir ? m.dir === 'h' : bw >= bh;   // 指定がなければ長い方へ敷く(継ぎ目が少ない)
+  const q = m.pts.map(v => h ? { u: v.x, v: v.y } : { u: v.y, v: v.x });
+  const back = (u, v) => h ? { x: u, y: v } : { x: v, y: u };
+  const v0 = Math.min(...q.map(t => t.v)), v1 = Math.max(...q.map(t => t.v));
+  const S = (v1 - v0) * p.mmpp, pitch = (m.w - m.lap) / p.mmpp;
+  const n = S <= m.w + 5 ? 1 : Math.ceil((S - m.lap - 5) / (m.w - m.lap));
+  const cut = v => {   // 高さ v で形を切った区間
+    const us = [];
+    q.forEach((A, i) => { const B = q[(i + 1) % q.length]; if ((A.v > v) !== (B.v > v)) us.push(A.u + (B.u - A.u) * (v - A.v) / (B.v - A.v)); });
+    us.sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i + 1 < us.length; i += 2) out.push([us[i], us[i + 1]]);
+    return out;
+  };
+  const merge = list => list.sort((a, b) => a[0] - b[0]).reduce((out, s) => {
+    const l = out[out.length - 1];
+    if (l && s[0] <= l[1]) l[1] = Math.max(l[1], s[1]); else out.push(s.slice());
+    return out;
+  }, []);
+  const strips = [], joints = [];
+  for (let i = 0; i < n; i++) {
+    const a = v0 + i * pitch, b = i === n - 1 ? v1 : Math.min(a + m.w / p.mmpp, v1), e = (b - a) * 0.002;
+    const levels = [a + e, (a + b) / 2, b - e].concat(q.map(t => t.v).filter(v => v > a && v < b).flatMap(v => [v - e, v + e]));
+    const segs = merge(levels.flatMap(cut));
+    strips.push({ a, b, segs, len: segs.reduce((s, [c, d]) => s + d - c, 0) * p.mmpp / 1000, width: Math.round((b - a) * p.mmpp / 10) * 10 });
+    if (i) cut(a + 0.01).forEach(([c, d]) => joints.push([back(c, a), back(d, a)]));
+  }
+  const len = ([A, B]) => Math.hypot(B.x - A.x, B.y - A.y) * p.mmpp / 1000;
+  const edges = m.pts.map((v, i) => [v, m.pts[(i + 1) % m.pts.length]]);
+  const taped = (m.edge === 'off' ? [] : edges).concat(joints);
+  const tape = taped.reduce((s, e) => s + len(e), 0);
+  return { h, back, strips, joints, edges, taped, tape, total: strips.reduce((s, t) => s + t.len, 0) };
+}
+function yoPaintLayout(g, p, m, k) {
+  if (!p.mmpp) return;
+  const L = yoLayout(p, m), z = yoZone(m.mat, m.col), tape = KS_LINES[m.tape] || KS_LINES.tapeG;
+  const path = () => { g.beginPath(); m.pts.forEach((v, i) => i ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.closePath(); };
+  g.save(); path(); g.fillStyle = z.fill; g.fill();
+  if (m.edge === 'off') { g.strokeStyle = z.color; g.lineWidth = 2 * k; g.stroke(); }
+  g.clip();
+  // 重ね代は少し濃く
+  g.fillStyle = z.color + '33';
+  L.strips.forEach((s, i) => {
+    if (!i) return;
+    const a = L.back(-1e5, s.a), b = L.back(1e5, s.a + m.lap / p.mmpp);
+    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  });
+  g.restore();
+  const px = yoPx(p, m.tw || 50, k);
+  L.taped.forEach(([a, b]) => yoPaintTape(g, a, b, tape, px, k));
+  // 1枚ごとの幅と長さ
+  L.strips.forEach((s, i) => {
+    if (!s.segs.length) return;
+    const [c, d] = s.segs.reduce((x, y) => y[1] - y[0] > x[1] - x[0] ? y : x);
+    const at = L.back(c + (d - c) * 0.2, (s.a + s.b) / 2);
+    g.save(); g.translate(at.x, at.y); if (!L.h) g.rotate(-Math.PI / 2);   // 縦に敷いたときは文字も縦
+    ksTag(g, `${'①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'[i] || i + 1} 幅${s.width}×${s.len.toFixed(2)}m`, 0, 0, k * 0.75, z.color);
+    g.restore();
+  });
+  // まとめの札は面の上の外側(1枚ごとの札と重ねない)
+  ksTag(g, `${yoName(m.mat, m.col, m.w)}  テープ${L.tape.toFixed(1)}m`, dwCenter({ pts: m.pts }).x, Math.min(...m.pts.map(v => v.y)) - 26 * k, k * 0.9, z.color);
+}
+function yoNew(pts) {
+  return { t: 'kw', pts, mat: yoMat, col: yoCol, w: yoW, lap: yoLap, tape: yoTape, tw: yoTw, edge: yoEdge, dir: '' };
+}
+// ペンを離したとき: 引っ張れば四角、塗った面の中をタップすればその形
+function yoUp(p, q, d, tap) {
+  if (!p.mmpp) { notice('割付には縮尺が必要です。先に「縮尺合わせ」をしてください'); return render(); }
+  let pts = null;
+  if (d && d.a && d.b) {
+    const s = views.note.s;
+    if (Math.abs(d.b.x - d.a.x) * s < 20 || Math.abs(d.b.y - d.a.y) * s < 20) return render();
+    pts = dwPts({ a: d.a, b: d.b });
+  } else if (tap) {
+    const area = [...(p.mk || [])].reverse().find(m => m.t === 'kz' && dwInside(m.pts, q));
+    if (area) pts = area.pts.map(v => ({ x: v.x, y: v.y }));
+  }
+  if (!pts) { notice('部屋の角から対角へ引っ張ってください(塗った面の中をタップすると、その形で割付します)'); return render(); }
+  ksAdd(p, yoNew(pts));
+  dwSel = p.mk.length - 1; dwPanel(); render();
+}
+// 塗った原反・ブルーシートの面を、そのまま割付にする
+function yoFromZone(p, i) {
+  const m = p.mk[i];
+  dwMark(p);
+  p.mk[i] = Object.assign(yoNew(m.pts), { mat: m.k, col: m.col || yoCol, w: m.w || yoW });
+  save(); dwPanel(); render();
+}
+
+/* ---------- 選んだ割付の下の欄 ---------- */
+const yoRect = m => m.pts.length === 4 && new Set(m.pts.map(v => Math.round(v.x))).size === 2 && new Set(m.pts.map(v => Math.round(v.y))).size === 2;
+const yoPick = (label, key, list, cur) => `<span class="yopick">${label}${list.map(([v, n]) => `<button data-yo="${key}" data-v="${v}"${String(cur) === String(v) ? ' class="on"' : ''}>${n}</button>`).join('')}</span>`;
+function yoPanel(p, m, edit) {
+  const panel = $('#panel'), L = p.mmpp ? yoLayout(p, m) : null;
+  const xs = m.pts.map(v => v.x), ys = m.pts.map(v => v.y), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const W = p.mmpp ? Math.round((Math.max(...xs) - x0) * p.mmpp) : 0, H = p.mmpp ? Math.round((Math.max(...ys) - y0) * p.mmpp) : 0;
+  panel.innerHTML = `<b>養生の割付</b> ${L ? `${L.strips.length}枚 / 敷く長さ${L.total.toFixed(1)}m / テープ${L.tape.toFixed(1)}m(${YO_ROLL}m巻${Math.ceil(L.tape / YO_ROLL)}巻)` : ''}`
+    + (yoRect(m) ? ` <label>部屋寸 <input id="yo-w" type="number" inputmode="numeric" value="${W}"> × <input id="yo-h" type="number" inputmode="numeric" value="${H}">mm</label>` : '')
+    + yoPick('材料', 'mat', [['genpan', '原反'], ['sheet', 'ブルーシート']], m.mat)
+    + yoPick('幅', 'w', [[1800, '1800'], [900, '900']], m.w)
+    + (m.mat === 'genpan' ? yoPick('色', 'col', [['white', '白'], ['blue', '水色']], m.col) : '')
+    + yoPick('テープ', 'tape', [['tapeG', '緑'], ['tapeW', '白']], m.tape)
+    + yoPick('', 'tw', [[50, '50'], [25, '25']], m.tw)
+    + yoPick('周り', 'edge', [['on', 'あり'], ['off', 'なし']], m.edge || 'on')
+    + yoPick('重ね', 'lap', [[50, '50'], [100, '100'], [150, '150']], m.lap)
+    + ` <button id="yo-dir">向きを変える</button> <button id="dwdel" class="del">削除</button> <button class="main" id="dwend">完了</button>`;
+  panel.classList.add('show');
+  panel.querySelectorAll('[data-yo]').forEach(b => b.onclick = () => edit(() => {
+    const key = b.dataset.yo, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
+    m[key] = v;
+    // 次に置く分も同じ指定にする
+    if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') yoTape = v; else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
+    ksBar();
+  }));
+  for (const [id, horiz] of [['#yo-w', true], ['#yo-h', false]]) if ($(id)) $(id).onchange = e => {
+    const v = +e.target.value;
+    if (!(v >= 300 && v <= 200000)) { notice('部屋寸は300〜200,000mmで入れてください'); return dwPanel(); }
+    edit(() => {
+      const max = horiz ? Math.max(...xs) : Math.max(...ys), at = (horiz ? x0 : y0) + v / p.mmpp;
+      m.pts = m.pts.map(q => horiz ? { x: Math.round(q.x) === Math.round(max) ? at : q.x, y: q.y } : { x: q.x, y: Math.round(q.y) === Math.round(max) ? at : q.y });
+    });
+  };
+  $('#yo-dir').onclick = () => edit(() => { m.dir = yoLayout(p, m).h ? 'v' : 'h'; });
+  $('#dwdel').onclick = () => edit(() => { p.mk.splice(dwSel, 1); dwSel = null; });
+  $('#dwend').onclick = () => { dwSel = null; dwPanel(); render(); };
+  resize();
+}
+// 上の帯の下の段(幅・色・テープ)
+function yoBarRow(kind) {
+  const btn = (key, list, cur) => list.map(([v, n]) => `<button data-yb="${key}" data-v="${v}"${String(cur) === String(v) ? ' class="on"' : ''}>${n}</button>`).join('');
+  const size = mat => '<small>幅</small>' + btn('w', [[1800, '1800'], [900, '900']], yoW) + (mat === 'genpan' ? '<small>色</small>' + btn('col', [['white', '白'], ['blue', '水色']], yoCol) : '');
+  const tape = '<small>テープ</small>' + btn('tape', [['tapeG', '緑'], ['tapeW', '白']], yoTape) + btn('tw', [[50, '50mm'], [25, '25mm']], yoTw);
+  if (kind === 'kw') return '<div class="row"><small>材料</small>' + btn('mat', [['genpan', '原反ロール'], ['sheet', 'ブルーシート']], yoMat) + size(yoMat) + '</div>'
+    + '<div class="row">' + tape + '<small>周りのテープ</small>' + btn('edge', [['on', 'あり'], ['off', 'なし']], yoEdge) + '<small>重ね</small>' + btn('lap', [[50, '50'], [100, '100'], [150, '150mm']], yoLap) + '<small>部屋の角から対角へ引っ張る</small></div>';
+  if (kind === 'tape') return '<div class="row">' + tape + '<small>引っ張るとテープが出ます。継ぎ目や端の近くは吸い付きます</small></div>';
+  return '<div class="row">' + size(kind) + '</div>';
+}
+function yoBarBind(bar) {
+  bar.querySelectorAll('[data-yb]').forEach(b => b.onclick = () => {
+    const key = b.dataset.yb, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
+    if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') { yoTape = v; if (dwTool === 'kl') ksLine = v; } else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
+    ksBar(); resize();
+  });
+}
+
+</script>
+<script>
+/* ---------- 仮設・養生の数量表(置いた物を全ページ分まとめて数える) ----------
+   巻きの長さ・板の寸法は通販の掲載で調べた一般的な値(目安)。現場で使う品で違うことがある */
+let yoMw = 550;   // マスカーの幅
+const SU_SPEC = {   // 養生材の一般的な規格
+  genpan: '幅900・1800 × 100m巻', sheet: '幅900・1800 × 100m巻',
+  masker: '幅550・1100・1800・2100 × 25m巻', plaveni: '910×1820 厚2.5ほか', aoveni: '900×1800(910×1820)厚3', tape: '幅25・50 × 25m巻(50mmは1箱30巻)'
+};
+const SU_ROLL = { sheet: 100, genpan: 100, masker: 25, tape: 25 };
+const SU_BOARD = { plaveni: [910, 1820], aoveni: [900, 1800] };
+const SU_STAMP = {   // 仮設材の単位と規格
+  worker: ['人'], guard: ['人'], fireman: ['人'],
+  ladder: ['台'], tatsuuma: ['台'], tower: ['台'], scaffold: ['か所'], lift: ['台'], cart: ['台'], vac: ['台'], lamp: ['台'], power: ['か所'],
+  blower: ['台', 'φ200・φ300'], reel: ['台', '10・20・30・50m'],
+  cone: ['本'], conebar: ['本'], barricade: ['台'], extg: ['本'], truck: ['台'], car: ['台'], bucket: ['個']
+};
+const suF = (v, n = 1) => v.toFixed(n);
+// 手配のときに決める規格(選んだものは現場と一緒に保存)。脚立・立馬の高さは目安の呼び方
+const SU_CHOICE = {
+  ladder: ['3尺', '4尺', '5尺', '6尺', '7尺', '8尺', '10尺'], tatsuuma: ['高さ0.6m前後', '高さ0.9m前後', '高さ1.2m前後'],
+  reel: ['10m', '20m', '30m', '50m'], blower: ['φ200', 'φ300'], duct: ['φ200 長さ5m', 'φ300 長さ5m'],
+  cart: ['平台車', 'かご台車', 'ボード台車'],
+  plaveni: ['910×1820 厚2.5', '910×1820 厚3', '910×1820 厚4', '910×1820 厚5'],
+  aoveni: ['900×1800 厚3', '910×1820 厚3', '910×1820 厚4']
+};
+const suHome = () => pages[0];
+const suSet = () => (suHome().ks || {}).su || {};
+function suSave(patch) {
+  const p = suHome(); p.ks = p.ks || {};
+  p.ks.su = Object.assign({}, p.ks.su, patch); save();
+}
+
+// 表の行。{ group, name, spec, qty, unit, note }
+function suRows() {
+  const zone = {}, tape = {}, line = {}, stamp = {}, board = {}, add = (o, k, init) => o[k] || (o[k] = init);
+  const planks = {}; let stageLadders = 0;
+  const addPlank = (pl, n) => { planks[pl] = (planks[pl] || 0) + n; };
+  pages.filter(p => p.src).forEach(p => (p.mk || []).forEach(m => {
+    if (m.t === 'ks' && STAMPS[m.s]) {
+      if (m.s === 'plank') return addPlank(m.pl || 4, 1);
+      if (m.s === 'kstage') { stageLadders += 2; return addPlank(m.pl || 4, 1); }
+      const roll = yoRoll(m.s) && m.w, key = roll ? `${m.s}|${m.col}|${m.w}` : m.s;
+      add(stamp, key, { id: m.s, name: roll ? yoName(m.s, m.col, m.w) : STAMPS[m.s].name, n: 0 }).n++;
+      return;
+    }
+    if (!p.mmpp) return;
+    if (m.t === 'kz' || m.t === 'kw') {
+      const id = m.t === 'kw' ? m.mat : m.k, w = yoRoll(id) ? m.w || 1800 : 0, name = yoName(id, m.col, w);
+      const z = add(zone, name, { id, name, w, area: 0, len: 0, sheets: 0 });
+      z.area += ksArea(p, m);
+      if (yoRoll(id)) z.len += yoLayout(p, m.t === 'kw' ? m : { pts: m.pts, mat: id, w, lap: yoLap, edge: 'off', dir: '' }).total;
+      if (SU_BOARD[id]) {
+        const [a, b] = (suSet()[id] || '').startsWith('910') ? [910, 1820] : SU_BOARD[id];
+        if (yoRect(m)) {   // 四角は敷き並べた枚数(向きは少ない方)
+          const xs = m.pts.map(v => v.x), ys = m.pts.map(v => v.y), W = (Math.max(...xs) - Math.min(...xs)) * p.mmpp - 5, H = (Math.max(...ys) - Math.min(...ys)) * p.mmpp - 5;
+          z.sheets += Math.min(Math.ceil(W / a) * Math.ceil(H / b), Math.ceil(W / b) * Math.ceil(H / a));
+        } else z.sheets += Math.ceil(ksArea(p, m) / (a * b / 1e6));
+      }
+      if (m.t === 'kw') add(tape, `${m.tape}|${m.tw || 50}`, { k: m.tape, tw: m.tw || 50, len: 0 }).len += yoLayout(p, m).tape;
+    }
+    if (m.t === 'kl' && KS_LINES[m.k]) {
+      const l = KS_LINES[m.k], len = dwMm(p, m.a, m.b) / 1000;
+      if (l.tape) { if (!yoOnLayout(p, m)) add(tape, `${m.k}|${m.tw || 50}`, { k: m.k, tw: m.tw || 50, len: 0 }).len += len; return; }
+      if (l.stage) { const st = suStagePlan(len * 1000, m.pl || 4); stageLadders += st.ladders; addPlank(m.pl || 4, st.planks); return; }
+      const mw = m.k === 'masker' ? m.mw || 550 : 0;
+      add(line, `${m.k}|${mw}`, { k: m.k, mw, len: 0 }).len += len;
+    }
+  }));
+  const set = suSet(), more = 1 + (set.rate || 0) / 100;   // 予備は巻物と板だけに足す
+  const rows = [], row = (group, name, spec, qty, unit, order = '', note = '', key = '') => rows.push({ group, name, spec: key && SU_CHOICE[key] ? set[key] || '未指定' : spec, qty, unit, order, note, key: SU_CHOICE[key] ? key : '' });
+  const rolls = (len, roll, u) => `${Math.ceil(len * more / roll - 1e-6)}${u}`;
+  Object.values(zone).filter(z => KS_ZONES[z.id].yojo).forEach(z => {
+    if (yoRoll(z.id)) row('養生材', z.name, `幅${z.w} × ${SU_ROLL[z.id]}m巻`, suF(z.len), 'm', rolls(z.len, SU_ROLL[z.id], '本'), `面積${suF(z.area)}㎡`);
+    else if (SU_BOARD[z.id]) row('養生材', z.name, '', String(z.sheets), '枚', `${Math.ceil(z.sheets * more - 1e-6)}枚`, `面積${suF(z.area)}㎡`, z.id);
+    else row('養生材', z.name + '(面)', SU_SPEC[z.id] || '', suF(z.area), '㎡');
+  });
+  Object.values(line).filter(l => l.k === 'masker').forEach(l => row('養生材', 'マスカー(線)', `幅${l.mw} × 25m巻`, suF(l.len), 'm', rolls(l.len, 25, '巻')));
+  Object.values(tape).forEach(t => row('養生材', KS_LINES[t.k].name, `幅${t.tw} × 25m巻`, suF(t.len), 'm', rolls(t.len, 25, '巻')));
+  // 送風ダクトは、引いた長さ(5mで1本)と置いたスタンプを1行にまとめる
+  const ductLen = (line['duct|0'] || { len: 0 }).len, ductN = (stamp.duct || { n: 0 }).n;
+  if (ductLen || ductN) { const n = Math.ceil(ductLen / 5) + ductN; row('仮設材', '送風ダクト', '', String(n), '本', `${n}本`, ductLen ? `引いた長さ${suF(ductLen)}m` : '', 'duct'); }
+  delete stamp.duct;
+  Object.values(line).filter(l => l.k !== 'masker' && l.k !== 'duct').forEach(l => {
+    const name = KS_LINES[l.k].name.replace('(垂れ幕)', '');
+    row(l.k === 'carry' || l.k === 'walk' ? '区画・動線' : '仮設材', name, '', suF(l.len), 'm');
+  });
+  if (stageLadders) add(stamp, 'ladder', { id: 'ladder', name: STAMPS.ladder.name, n: 0 }).n += stageLadders;
+  Object.entries(planks).forEach(([pl, n]) => row('仮設材', '足場板', `幅240 長さ${pl}m`, String(n), '枚', `${n}枚`, 'ゴムバンド等で固定'));
+  Object.values(stamp).forEach(s => {
+    const [unit, spec] = SU_STAMP[s.id] || ['か所'], person = unit === '人', label = !SU_STAMP[s.id];
+    row(person ? '人員' : label ? '表示・案内' : '仮設材', s.name, spec || '', String(s.n), unit, label || person ? '' : `${s.n}${unit}`, s.id === 'ladder' && stageLadders ? `うち脚立足場${stageLadders}台` : '', s.id);
+  });
+  Object.values(zone).filter(z => !KS_ZONES[z.id].yojo).forEach(z => row('区画・動線', z.name, '', suF(z.area), '㎡'));
+  const order = ['養生材', '仮設材', '人員', '表示・案内', '区画・動線'];
+  return rows.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+}
+
+const suNote = () => (pages.some(p => (p.mk || []).some(m => m.k === 'kstage' || m.s === 'kstage')) ? SU_STAGE_NOTE + '。' : '') + `巻きの長さ・板の寸法は一般的な規格(目安)。手配数の予備は${suSet().rate ? `巻物と板に${suSet().rate}%を足しています` : '含みません'}`;
+function suTable() {
+  const rows = suRows(), box = document.createElement('div');
+  box.id = 'ksinfo';
+  box.innerHTML = '<div class="card su"><h3>仮設・養生の数量表</h3>'
+    + '<div class="surate">手配の予備(巻物・板)' + [[0, 'なし'], [5, '5%'], [10, '10%']].map(([v, n]) => `<button data-rate="${v}"${(suSet().rate || 0) === v ? ' class="on"' : ''}>${n}</button>`).join('') + '</div>'
+    + (rows.length ? '<table><tr><th>分類</th><th>名称</th><th>規格</th><th>拾い数量</th><th>単位</th><th>手配数</th><th>備考</th></tr>'
+      + rows.map((r, i) => `<tr${i && rows[i - 1].group === r.group ? '' : ' class="top"'}><td>${i && rows[i - 1].group === r.group ? '' : r.group}</td><td>${flowEsc(r.name)}</td><td>${r.key ? `<select data-spec="${r.key}"><option value="">未指定</option>${SU_CHOICE[r.key].map(v => `<option${v === r.spec ? ' selected' : ''}>${v}</option>`).join('')}</select>` : r.spec}</td><td class="n">${r.qty}</td><td>${r.unit}</td><td class="n o">${r.order}</td><td>${r.note}</td></tr>`).join('') + '</table>'
+      : '<p>まだ何も置かれていません。スタンプ・色・割付・テープを置くと、ここに数が出ます</p>')
+    + `<p class="small">${suNote()}</p>`
+    + '<details><summary>養生材の一般的な規格</summary><table>'
+    + [['原反ロール', SU_SPEC.genpan], ['ブルーシート原反', SU_SPEC.sheet], ['マスカー', SU_SPEC.masker], ['プラベニヤ', SU_SPEC.plaveni], ['青ベニヤ', SU_SPEC.aoveni], ['養生テープ(パイオラン)', SU_SPEC.tape]].map(([n, v]) => `<tr><td>${n}</td><td>${v}</td></tr>`).join('')
+    + '</table></details>'
+    + `<div class="btns"><button id="su-close">閉じる</button>${rows.length ? '<button id="su-pdf" class="main">数量表をPDF</button>' : ''}</div></div>`;
+  document.body.append(box);
+  const again = () => { const at = box.querySelector('.card').scrollTop; box.remove(); suTable(); document.querySelector('#ksinfo .card').scrollTop = at; };
+  box.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => { suSave({ rate: +b.dataset.rate }); again(); });
+  box.querySelectorAll('[data-spec]').forEach(e => e.onchange = () => { suSave({ [e.dataset.spec]: e.value }); again(); });
+  box.querySelector('#su-close').onclick = () => box.remove();
+  if (rows.length) box.querySelector('#su-pdf').onclick = () => { box.remove(); suPdf(rows); };
+}
+// A3横の表(長いときは次のページへ)
+function suPdf(rows) {
+  const out = [], per = 24, cols = [['分類', 240], ['名称', 560], ['規格', 500], ['拾い数量', 220], ['単位', 120], ['手配数', 220], ['備考', 440]];
+  const title = ksInfoData().title;
+  for (let s = 0; s < rows.length; s += per) {
+    const c = document.createElement('canvas'); c.width = 2480; c.height = 1754;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    const text = (t, x, y, size, color = '#111', align = 'left', bold = false) => { g.fillStyle = color; g.font = `${bold ? 'bold ' : ''}${size}px "Hiragino Sans","Meiryo",sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+    g.fillStyle = '#17365d'; g.fillRect(90, 80, 2300, 100);
+    text('仮設・養生 数量表', 120, 132, 46, '#fff', 'left', true);
+    text([title, 'オンソー有限会社'].filter(Boolean).join('　'), 2360, 132, 28, '#fff', 'right');
+    let y = 200, x = 90;
+    g.fillStyle = '#d9e1f2'; g.fillRect(90, y, 2300, 56);
+    cols.forEach(([n, w]) => { text(n, x + 16, y + 29, 28, '#17365d', 'left', true); x += w; });
+    y += 56;
+    rows.slice(s, s + per).forEach((r, i) => {
+      const first = !i || rows[s + i - 1].group !== r.group;
+      x = 90;
+      g.strokeStyle = first ? '#64748b' : '#cbd5e1'; g.lineWidth = first ? 2.5 : 1.5;
+      g.beginPath(); g.moveTo(first ? 90 : 330, y); g.lineTo(2390, y); g.stroke();
+      [first ? r.group : '', r.name, r.spec, r.qty, r.unit, r.order, r.note].forEach((v, j) => {
+        const w = cols[j][1];
+        if (j === 3 || j === 5) text(v, x + w - 24, y + 28, 32, '#111', 'right', true); else text(v, x + 16, y + 28, 28, '#111', 'left', j === 0);
+        x += w;
+      });
+      y += 56;
+    });
+    g.strokeStyle = '#64748b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(90, y); g.lineTo(2390, y); g.stroke();
+    text(suNote(), 90, 1690, 24, '#475569');
+    out.push(c);
+  }
+  exportPdf(out.map(c => asPage(c)), 420);
+}
+
+/* ---------- 送風機・ダクト・コードリール ---------- */
+KS_LINES.duct = { name: '送風ダクト', color: '#f9a825', duct: true, w: 14 };
+function suDuct(g, a, b, k) {   // 蛇腹
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, r = 10 * k;
+  g.save(); g.setLineDash([]); g.lineCap = 'butt';
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+  g.strokeStyle = '#8d6e00'; g.lineWidth = r * 2 + 3 * k; g.stroke();
+  g.strokeStyle = '#ffd54f'; g.lineWidth = r * 2; g.stroke();
+  g.strokeStyle = '#8d6e00'; g.lineWidth = 2 * k; g.beginPath();
+  for (let t = 9 * k; t < len; t += 9 * k) { g.moveTo(a.x + ux * t - uy * r, a.y + uy * t + ux * r); g.lineTo(a.x + ux * t + uy * r, a.y + uy * t - ux * r); }
+  g.stroke(); g.restore();
+}
+[['blower', '送風機', 'blower', '#455a64'], ['duct', '送風ダクト', 'duct', '#8d6e00'], ['reel', 'コードリール', 'reel', '#1565c0']]
+  .forEach(([id, name, glyph, color]) => { STAMPS[id] = { id, name, kind: 'pic', glyph, color, cat: '仮設計画' }; });
+/* ---------- 足場板・脚立足場 ----------
+   板1枚ごとに3点支持、支点の間隔は1.8m以下、端の出は10cm以上で長さの1/18以下、継ぎ目は脚立の上で20cm以上重ねる
+   (脚立・足場板のメーカーや団体の注意書きの値。並べ方は目安) */
+let yoPlank = 4;   // 足場板の長さ(m)
+function suStagePlan(mm, pl) {   // 引いた長さ(mm)から、板の枚数と脚立の位置(端からmm)
+  const over = Math.min(150, Math.max(100, pl * 1000 / 18));
+  const planks = mm <= pl * 1000 + 5 ? 1 : Math.ceil((mm - 200) / (pl * 1000 - 200) - 1e-6);
+  const joints = [];
+  for (let i = 1; i < planks; i++) joints.push(mm * i / planks);
+  const ends = [over].concat(joints, [mm - over]), at = [over];
+  for (let i = 1; i < ends.length; i++) {
+    const a = ends[i - 1], b = ends[i], n = Math.max(2, Math.ceil((b - a) / 1800 - 1e-6));   // 2区間以上=3点支持
+    for (let q = 1; q <= n; q++) at.push(a + (b - a) * q / n);
+  }
+  return { over, planks, joints, at, ladders: at.length };
+}
+const SU_STAGE_NOTE = '脚立足場は高さ2m未満で使う。足場板は3点支持で固定し、継ぎ目は脚立の上で20cm以上重ねる';
+KS_LINES.kstage = { name: '脚立足場', color: '#5d6d7e', stage: true, w: 12 };
+// 上から見た脚立足場: 足場板の帯と、下の脚立
+function suStage(g, p, a, b, pl, k) {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, mmpp = p && p.mmpp;
+  const st = suStagePlan(mmpp ? len * mmpp : 3600, pl);
+  const W = Math.max(mmpp ? 240 / mmpp : 0, 12 * k), D = Math.max(mmpp ? 700 / mmpp : 0, 30 * k), T = Math.max(mmpp ? 300 / mmpp : 0, 12 * k);
+  const scale = mmpp ? 1 / mmpp : len / 3600;
+  g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x)); g.setLineDash([]); g.lineWidth = 2 * k;
+  g.strokeStyle = '#34495e';
+  for (const mm of st.at) {
+    const x = mm * scale;
+    g.fillStyle = '#eef2f6'; g.fillRect(x - T / 2, -D / 2, T, D); g.strokeRect(x - T / 2, -D / 2, T, D);
+    g.beginPath(); for (const y of [-D * 0.32, D * 0.32]) { g.moveTo(x - T / 2, y); g.lineTo(x + T / 2, y); } g.stroke();
+  }
+  g.fillStyle = '#d5b98c'; g.fillRect(0, -W / 2, len, W); g.strokeRect(0, -W / 2, len, W);
+  g.lineWidth = 1 * k; g.beginPath(); g.moveTo(0, -W / 6); g.lineTo(len, -W / 6); g.moveTo(0, W / 6); g.lineTo(len, W / 6); g.stroke();
+  // 継ぎ目の重ね(20cm)
+  g.fillStyle = '#a9885c';
+  for (const mm of st.joints) g.fillRect(mm * scale - 100 * scale, -W / 2, 200 * scale, W);
+  // ゴムバンドで結ぶ所
+  g.strokeStyle = '#c62828'; g.lineWidth = 3 * k; g.beginPath();
+  for (const x of [st.over, ...st.joints, (len / scale) - st.over].map((v, i, a) => v * scale)) { g.moveTo(x, -W / 2 - 3 * k); g.lineTo(x, W / 2 + 3 * k); }
+  g.stroke(); g.restore();
+  return st;
+}
+[['plank', '足場板', 'plank', '#8d6e63'], ['kstage', '脚立足場', 'kstage', '#455a64']]
+  .forEach(([id, name, glyph, color]) => { STAMPS[id] = { id, name, kind: 'pic', glyph, color, cat: '仮設計画' }; });
+const suPlankRow = () => '<div class="row"><small>足場板の長さ</small>' + [2, 3, 4].map(v => `<button data-pl="${v}"${v === yoPlank ? ' class="on"' : ''}>${v}m</button>`).join('') + (dwTool === 'kl' ? '<small>置きたい所を引っ張ると、脚立が1.8m以内で並びます</small>' : '') + '</div>';
+KS_TABS['足場・機材'] = ['ladder', 'kstage', 'plank', 'tatsuuma', 'tower', 'scaffold', 'lift', 'cart', 'vac', 'blower', 'duct', 'reel', 'lamp', 'power'];
 
 </script>
 <script>
@@ -10836,12 +11897,15 @@ function sideBar() {
 // 「順番に進める」画面。今までの画面(全機能)の上にかぶせるだけで、データと道具は同じものを使う
 // 現場一覧(測って描く／図面をもらって拾う／続きから) → ①現調 → ②図面 → ③数量・出力
 let flowOn = false, flowStep = 1, flowKind = 'measure', flowMore = false;
+let flowWant = null;   // 入口で「積算・拾い出し」を選んだら、現場を開いたとき②の図面読取から
 const FLOW_HOUSE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-5h4v5"/></svg>';
 const FLOW_LOGO = '<svg viewBox="0 0 60 80" aria-hidden="true"><path fill="#4fd1b5" d="M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"/><path fill="#2f86d6" d="M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"/></svg>';
 
 /* ---------- 入口(ホーム) ---------- */
 function flowEntranceBind(e) {
-  e.querySelector('#enter').onclick = () => flowLeave(e, true);
+  e.querySelector('#enter').onclick = () => { flowWant = null; flowLeave(e, true); };
+  e.querySelector('#enterseki').onclick = () => { flowWant = 'seki'; flowLeave(e, true); };
+  e.querySelector('#enterks').onclick = () => { e.style.opacity = 0; setTimeout(() => { e.hidden = true; }, 350); ksStart(); };
   e.querySelector('#enterfull').onclick = () => flowLeave(e, false);
 }
 function flowLeave(e, guide) {
@@ -10849,11 +11913,12 @@ function flowLeave(e, guide) {
   flowSet(guide);
 }
 function flowEntrance() {
+  ksStop();
   let e = $('#entrance');
   if (!e) {
     e = document.createElement('div');
     e.id = 'entrance';
-    e.innerHTML = FLOW_LOGO + '<h1>現調ノート</h1><p>オンソー有限会社</p><button id="enter">順番に進める<small>現調 → 図面 → 数量</small></button><button id="enterfull">全機能で開く<small>今までと同じ画面</small></button>';
+    e.innerHTML = FLOW_LOGO + '<h1>現調ノート</h1><p>オンソー有限会社</p><div class="doors"><button id="enter">現調<small>写真・野帳・平面図</small></button><button id="enterks">仮設計画書<small>スタンプと色分け → A3のPDF</small></button><button id="enterseki">積算・拾い出し・指示書<small>図面を読み込んで数量を拾う</small></button><button id="enterfull">全機能<small>すべての道具を使う</small></button></div>';
     document.body.append(e);
     flowEntranceBind(e);
   }
@@ -11134,6 +12199,7 @@ async function flowKeep() {
   return saveAs(`名前なし ${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`);
 }
 function flowEnter(kind, step) {
+  if (flowWant === 'seki') { kind = 'pdf'; step = 2; }
   flowKind = kind; flowStep = step; flowMore = false;
   $('#flowhome').hidden = true; $('#flowqty').hidden = true;
   window.dispatchEvent(new Event('resize'));
@@ -11377,7 +12443,7 @@ function openDb() {
   });
 }
 function stateData() {
-  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq, kind: p.kind, mk: p.mk })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet, minutes };
+  return { pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq, kind: p.kind, mk: p.mk, ks: p.ks })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet, minutes };
 }
 function save() {
   clearTimeout(saveTimer);
