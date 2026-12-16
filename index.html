@@ -479,7 +479,7 @@ body.ks #bar-note{display:none}
 #ksbar .stamps{flex-wrap:nowrap;overflow-x:auto}
 #ksbar .stamps button{flex:none;padding:3px 4px;min-width:60px;display:flex;justify-content:center}
 #ksbar .stamps .ksrecent{display:flex;gap:6px}#ksbar .stamps #ks-stmenu{min-width:150px;align-items:center;gap:8px;border-color:#1769c2;color:#1769c2;font-size:15px}.ksmenu .menu-side{overflow-y:auto}.ksmenu{max-width:460px}.ksmenu .menu-side button{font-size:16px;font-weight:bold}.ksmenu .menu-body{min-width:240px;padding-top:56px}.ksmenu .menu-body button{min-height:54px}.ksmenu .menu-body button.on{background:#e3f0ff;border-color:#1565c0}.menu-x{position:absolute;top:8px;right:8px;padding:6px 12px;font-weight:bold}.kshead{position:sticky;top:-18px;z-index:2;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:-18px;padding:18px 0 8px}.kshead h3{margin:0}#ksinfo .ksback{flex:none;font-size:15px;font-weight:bold;padding:10px 16px}
-#ksbar .stamps button.on{background:#e3f0ff;border-color:#1565c0;border-width:3px}
+#ksbar .stamps button.on{background:#e3f0ff;border-color:#1565c0;border-width:3px;color:#14213d}
 #ksinfo{position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:center;justify-content:center}
 #ksinfo .card{background:#fff;color:#14213d;border-radius:14px;padding:18px;width:min(560px,94vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
 #ksinfo label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:bold}
@@ -11177,6 +11177,7 @@ function ksIcon(id, bare) {
 function ksBar() {
   const bar = $('#ksbar');
   if (!ksMode) return;
+  ksKey = ksState();   // 帯に今出している内容を覚える
   bar.hidden = mode !== 'note';
   if (!ksHasDrawing()) {
     bar.innerHTML = '<div class="row"><b>仮設計画書</b><span>まず図面を読み込んでください</span>'
@@ -11254,13 +11255,12 @@ function ksStop() {
 }
 // 画面やページが変わったとき(dwSync から)
 let ksKey = '';
+const ksState = () => `${mode}/${cur}/${ksHasDrawing()}/${dwTool}`;
 function ksSync() {
   if (!ksMode) return;
-  const key = `${mode}/${cur}/${ksHasDrawing()}/${dwTool}`;
-  if (key === ksKey && $('#ksbar').hidden === (mode !== 'note')) return;
-  ksKey = key;
+  if (ksState() === ksKey && $('#ksbar').hidden === (mode !== 'note')) return;
   if (ksHasDrawing() && pages[cur] && pages[cur].src && !dwTool) dwTool = 'ks';
-  ksBar();
+  ksBar(); resize();
 }
 
 /* ---------- 表題・注意事項 ---------- */
@@ -12618,7 +12618,7 @@ async function flowHome() {
   const stepOf = name => (info[name] || {}).step || 1;
   let rows = list.map(s => row(s.name, new Date(s.time).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + ' に更新', stepOf(s.name), s.name === siteName, s.id)).join('');
   if (!siteName && flowHasWork()) rows = row('', '今の画面の内容', model ? 2 : 1, true) + rows;
-  home.innerHTML = '<div class="top"><button id="flowtop" title="ホーム(入口の画面)">' + FLOW_HOUSE + '</button><b>現調ノート|${AREAS[area]}</b><button id="flowfull">全機能の画面へ</button></div><div class="body">'
+  home.innerHTML = '<div class="top"><button id="flowtop" title="ホーム(入口の画面)">' + FLOW_HOUSE + '</button><b>現調ノート|' + AREAS[area] + '</b><button id="flowfull">全機能の画面へ</button></div><div class="body">'
     + '<h1>新しい現場を始める</h1><div class="two">'
     + '<button class="big" data-new="measure"><b>測って描く</b><span>図面がない現場。写真とメモを取り、手描きで平面図を作ります。</span></button>'
     + '<button class="big" data-new="pdf"><b>図面をもらって拾う</b><span>元請から図面が届いている現場。読み込んで、書き足して数量を拾います。</span></button>'
@@ -13107,7 +13107,7 @@ function addPages(list) {
   cur = pages.length;
   pages.push(...list);
   views.note = null;
-  save(); render();
+  save(); pageChanged();   // 図面の道具と仮設の帯も切り替える
 }
 function buildPdf(list = pages, long = 297, suffix = '') {
   if (!window.jspdf) return say('書き出しの部品を読み込めていません。通信できる場所でもう一度開いてください。');
