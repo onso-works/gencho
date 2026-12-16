@@ -458,6 +458,10 @@ body.focus #flowfoot{display:none}
 #minbox textarea{width:100%;font:inherit;font-size:19px;font-weight:normal;line-height:1.9;padding:8px 10px;border:1px solid #c5ced9;border-radius:10px;resize:vertical;flex:none;-webkit-user-select:text;user-select:text}
 #minbox .foot{position:sticky;bottom:-16px;background:#fff;padding:8px 0;border-top:1px solid #e3e8ef;flex:none}
 #minbox .memos{font-size:13px;line-height:1.8;color:#334}
+.grp .measurebtn{border-color:#c5ced9;color:#17365d;font-weight:bold}
+.grp .measurebtn.on{background:#17365d;border-color:#17365d;color:#fff}
+#selx{position:absolute;z-index:6;width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;border:3px solid #fff;background:#d32f2f;color:#fff;font-size:20px;font-weight:bold;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#selx[hidden]{display:none}
 /* 面積の色選び */
 .dwcolors{display:inline-flex;align-items:center;gap:6px}
 #panel .dwcolors button{width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #aab4c2}
@@ -505,7 +509,7 @@ body.focus #flowfoot{display:none}
 </div>
 
 <div class="bar" id="bar-plan">
-  <button id="measurebtn">実測</button>
+  <button id="measurebtn" class="measurebtn">実測</button>
   <button id="demobtn" style="display:none">撤去</button>
   <button data-wd="lgs">造作壁</button><button data-wd="ranma">造作壁ランマオープン</button><button data-wd="steel">パーテーション</button><button data-wd="glass">ガラスパーテーション</button>
   <button data-wn="lgs">造作壁</button><button data-wn="ranma">造作壁ランマオープン</button><button data-wn="steel">パーテーション</button><button data-wn="glass">ガラスパーテーション</button>
@@ -542,6 +546,7 @@ body.focus #flowfoot{display:none}
 <div class="bar" id="bar-elev">
   <span class="seg"><button data-elevmode="sketch">写真から作図</button><button data-elevmode="photo">写真を下敷き</button></span>
   <label>天井高 CH <input id="ch" class="chin" type="number" inputmode="numeric" value="2500"> mm</label>
+  <button id="measureelev" class="measurebtn">実測</button>
   <button id="memoelev" data-ex="memo">文字メモ</button>
   <button id="elevfit">全体表示</button>
   <button id="elevpage" class="main">野帳へ転記</button>
@@ -590,6 +595,7 @@ body.focus #flowfoot{display:none}
 
 <div class="bar" id="bar-ceil">
   <label>天井目地 <select id="ceilgrid"><option value="none">なし</option><option value="600x600">600×600</option><option value="455x910">455×910</option><option value="910x455">910×455</option></select></label>
+  <button id="measureceil" class="measurebtn">実測</button>
   <button id="memoceil" data-ex="memo">文字メモ</button>
   <button id="beambtn" data-ex="beam">梁型</button>
   <button id="lowbtn" data-ex="low">下がり天井</button>
@@ -607,6 +613,7 @@ body.focus #flowfoot{display:none}
   <button id="layrot">張り方向 90°</button>
   <span class="nudge">目地調整 <button data-layshift="-50,0">←</button><button data-layshift="50,0">→</button><button data-layshift="0,-50">↑</button><button data-layshift="0,50">↓</button></span>
   <button id="layclear">割付解除</button>
+  <button id="measurelay" class="measurebtn">実測</button>
   <button id="laycount">数量一覧</button>
   <button id="lgsbtn">軽鉄下地</button>
   <label>張り方法 <select id="lgsmethod"><option value="direct">直張り</option><option value="under">捨て張り+仕上げ</option></select></label>
@@ -1835,6 +1842,7 @@ function paintCeil(g, px, forPrint) {
     if (d.down !== null) dim(g, c, { x, y: y + d.down }, -1, 0, 0.01, fmt(d.down), px * 1.15, col);
     paintCeilGuides(g, px, box, selCeil);
   }
+  paintMeasures(g, px, forPrint, 'ceil');
   paintMemos(g, px, 'ceil', forPrint);
 }
 
@@ -4002,10 +4010,28 @@ function initSaves() {
 let measures = [];        // { x1, y1, x2, y2 } 部屋の左上が基準(mm)
 let measureMode = false, measureDraft = null;
 
-// 測るときに吸い付く線(壁・間仕切りの面・什器の辺)
+// 実測できる画面。平面図のほかは measures に on を付けて持つ
+const MEASURE_MODES = ['plan', 'elev', 'ceil', 'lay'];
+const MEASURE_BTNS = ['#measurebtn', '#measureelev', '#measureceil', '#measurelay'];
+// 線を覚える基準(展開図は面の左上、ほかは部屋の左上)
+function measureBase(on, face) {
+  if (on === 'elev') { const x = elevLayout().boxes[face]; return x ? [x.x, x.y] : [0, 0]; }
+  return bounds();
+}
+
+// 測るときに吸い付く線(壁・間仕切りの面・什器の辺。展開図は面の枠と開口)
 function measureSegments() {
-  const out = [], b = bounds(), p = Geo.outline(model);
+  const out = [];
+  const rect = (x0, y0, x1, y1) => out.push([{ x: x0, y: y0 }, { x: x1, y: y0 }], [{ x: x1, y: y0 }, { x: x1, y: y1 }], [{ x: x1, y: y1 }, { x: x0, y: y1 }], [{ x: x0, y: y1 }, { x: x0, y: y0 }]);
+  if (mode === 'elev') {
+    const boxes = elevLayout().boxes;
+    boxes.forEach(x => rect(x.x, x.y, x.x + x.w, x.y + x.h));
+    openings.forEach(o => { const x = boxes[o.face]; if (x) rect(x.x + o.x, x.y + x.h - o.y - o.h, x.x + o.x + o.w, x.y + x.h - o.y); });
+    return out;
+  }
+  const b = bounds(), p = Geo.outline(model);
   p.forEach((a, i) => out.push([a, p[(i + 1) % p.length]]));
+  if (mode !== 'plan') return out;
   partitions.forEach(w => {
     const a = { x: b[0] + w.x1, y: b[1] + w.y1 }, c = { x: b[0] + w.x2, y: b[1] + w.y2 };
     const l = Math.hypot(c.x - a.x, c.y - a.y) || 1;
@@ -4038,13 +4064,13 @@ function snapToLine(q, near) {
   return corner || best || { x: q.x, y: q.y, dir: null };
 }
 function startMeasure(screen, time) {
-  const v = views.plan, q = toWorld(screen, v), s = snapToLine(q, 18 / v.s);
+  const v = views[mode], q = toWorld(screen, v), s = snapToLine(q, 18 / v.s);
   measureDraft = { x: s.x, y: s.y, wall: s.dir, ux: 1, uy: 0, raw: 0, len: 0 };
   $('#panel').classList.remove('show');
   gesture = { measure: true, start: screen, last: screen, time };
 }
 function moveMeasure(screen, time) {
-  const g = gesture, d = measureDraft, v = views.plan, q = toWorld(screen, v);
+  const g = gesture, d = measureDraft, v = views[mode], q = toWorld(screen, v);
   const dx = screen.x - g.last.x, dy = screen.y - g.last.y;
   const slow = Math.hypot(dx, dy) / Math.max(1, time - g.time) < 0.05;
   g.last = screen; g.time = time;
@@ -4074,16 +4100,24 @@ function moveMeasure(screen, time) {
   d.raw = len; d.len = Math.round(len);
 }
 function endMeasure() {
-  const d = measureDraft, tapAt = gesture.start, v = views.plan;
+  const d = measureDraft, tapAt = gesture.start, v = views[mode];
   measureDraft = null; gesture = null;
   if (d.len * v.s < 8) {   // 引いてある線をタップしたら消す
     const k = pickMeasure(tapAt);
-    if (k !== null) return removeMeasure(k);
+    if (k !== null) { selMeasure = k; return resize(); }
     return resize();
   }
-  const b = bounds();
+  let face;
+  if (mode === 'elev') {   // 始点に一番近い面に付ける
+    let near = Infinity;
+    elevLayout().boxes.forEach((x, i) => { const gap = Math.hypot(Math.max(x.x - d.x, 0, d.x - x.x - x.w), Math.max(x.y - d.y, 0, d.y - x.y - x.h)); if (gap < near) { near = gap; face = i; } });
+  }
+  const b = measureBase(mode, face);
   snapshot();
-  measures.push({ x1: d.x - b[0], y1: d.y - b[1], x2: d.x + d.ux * d.len - b[0], y2: d.y + d.uy * d.len - b[1] });
+  const item = { x1: d.x - b[0], y1: d.y - b[1], x2: d.x + d.ux * d.len - b[0], y2: d.y + d.uy * d.len - b[1] };
+  if (mode !== 'plan') item.on = mode;
+  if (mode === 'elev') item.face = face;
+  measures.push(item);
   save(); resize();
 }
 function removeMeasure(k) {
@@ -4091,9 +4125,11 @@ function removeMeasure(k) {
   $('#hint').textContent = '消しました(上の「戻る」で戻せます)';
 }
 function pickMeasure(screen) {
-  const v = views.plan, q = toWorld(screen, v), b = bounds(), near = 16 / v.s;
+  const v = views[mode], q = toWorld(screen, v), near = 16 / v.s;
   for (let k = measures.length - 1; k >= 0; k--) {
     const m = measures[k];
+    if ((m.on || 'plan') !== mode) continue;
+    const b = measureBase(mode, m.face);
     const ax = b[0] + m.x1, ay = b[1] + m.y1, dx = m.x2 - m.x1, dy = m.y2 - m.y1;
     const t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / (dx * dx + dy * dy || 1)));
     if (Math.hypot(ax + dx * t - q.x, ay + dy * t - q.y) < near) return k;
@@ -4101,7 +4137,7 @@ function pickMeasure(screen) {
   return null;
 }
 // 寸法線: 両端に直角の線と矢印、まん中に数字
-function paintMeasure(g, a, b, px, color) {
+function paintMeasure(g, a, b, px, color, label) {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   if (len < 1) return;
   const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, nx = -uy, ny = ux;
@@ -4122,25 +4158,28 @@ function paintMeasure(g, a, b, px, color) {
   if (angle > Math.PI / 2 + 0.01 || angle <= -Math.PI / 2 + 0.01) angle += Math.PI;   // 縦は下から読む
   g.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
   g.rotate(angle);
-  const text = Math.round(len).toLocaleString('ja-JP');
+  const text = label || Math.round(len).toLocaleString('ja-JP');
   g.font = `bold ${14 * px}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = g.measureText(text).width + 10 * px;
   g.fillStyle = '#fff'; g.fillRect(-w / 2, -22 * px, w, 18 * px);
   g.fillStyle = color; g.fillText(text, 0, -13 * px);
   g.restore();
 }
-function paintMeasures(g, px, forPrint) {
-  const b = bounds(), at = (x, y) => ({ x: b[0] + x, y: b[1] + y });
-  measures.forEach(m => paintMeasure(g, at(m.x1, m.y1), at(m.x2, m.y2), px, '#0b7a4b'));
+function paintMeasures(g, px, forPrint, on = 'plan', only) {
+  measures.forEach(m => {
+    if ((m.on || 'plan') !== on || (only !== undefined && m.face !== only)) return;
+    const b = measureBase(on, m.face);
+    paintMeasure(g, { x: b[0] + m.x1, y: b[1] + m.y1 }, { x: b[0] + m.x2, y: b[1] + m.y2 }, px, '#0b7a4b');
+  });
   const d = measureDraft;
-  if (!forPrint && d) paintMeasure(g, { x: d.x, y: d.y }, { x: d.x + d.ux * d.len, y: d.y + d.uy * d.len }, px, '#e8590c');
+  if (!forPrint && d && mode === on) paintMeasure(g, { x: d.x, y: d.y }, { x: d.x + d.ux * d.len, y: d.y + d.uy * d.len }, px, '#e8590c');
 }
 function setMeasureMode(on) {
   measureMode = on; measureDraft = null;
-  $('#measurebtn').classList.toggle('on', on);
+  MEASURE_BTNS.forEach(id => $(id).classList.toggle('on', on));
 }
 function initMeasure() {
-  $('#measurebtn').onclick = () => {
+  const start = () => {
     if (!model) return say('先に部屋の形を描いてください');
     const on = !measureMode;
     setPlacing(null); setPlacingFurn(null); setPartMode(false); setDemoMode(false); setPinMode(false);
@@ -4149,11 +4188,95 @@ function initMeasure() {
     setMeasureMode(on);
     resize();
   };
+  MEASURE_BTNS.forEach(id => { $(id).onclick = start; });
   // ほかのボタンを押したら計測は終わり(全体表示は除く)
-  $('#bar-plan').addEventListener('click', e => {
+  ['#bar-plan', '#bar-elev', '#bar-ceil', '#bar-lay'].forEach(bar => $(bar).addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (measureMode && b && b.id !== 'measurebtn' && b.id !== 'fit') { setMeasureMode(false); $('#panel').classList.remove('show'); resize(); }
-  }, true);
+    if (measureMode && b && !b.classList.contains('measurebtn') && b.id !== 'fit') { setMeasureMode(false); $('#panel').classList.remove('show'); resize(); }
+  }, true));
+}
+
+</script>
+<script>
+/* ---------- 選んだ物の角に出る✕(どの画面も同じ) ----------
+   タップして選んだ物(動かせる状態)の右上に✕を出す。押すとその1つだけ消える(「戻る」で戻せる)。
+   消し方そのものは、下の欄の「削除」ボタンをそのまま使う */
+let selMeasure = null;            // タップで選んだ実測の線
+let selxTap = { x: 0, y: 0 };     // 角が分からない物(LGS)は、触った所に出す
+const SELX_DEL = '#dwdel, #hwdel, #pdel, #remove';
+
+// 今えらんでいる物の右上(図面の座標)。何もなければ null
+function selxPoint() {
+  const faceAt = (face, x, up) => { const b = elevLayout().boxes[face]; return b ? { x: b.x + x, y: b.y + b.h - up } : null; };
+  const roomAt = (x, y) => { const b = bounds(); return { x: b[0] + x, y: b[1] + y }; };
+  if (mode === 'note') {
+    const p = pages[cur];
+    if (dwView && dwSel !== null && p.mk && p.mk[dwSel]) {
+      const m = p.mk[dwSel];
+      if (m.t === 'ms' || m.t === 'dl') return m.a.x > m.b.x || (m.a.x === m.b.x && m.a.y < m.b.y) ? m.a : m.b;
+      const b = dwBox(p, m);
+      return { x: b.x + b.w, y: b.y };
+    }
+    return hiroi && hwSel !== null && p.hw && p.hw[hwSel] ? toWorld(selxTap, views.note) : null;
+  }
+  if (!model) return null;
+  if (selMeasure !== null && measures[selMeasure] && (measures[selMeasure].on || 'plan') === mode) {
+    const m = measures[selMeasure], b = measureBase(mode, m.face), first = m.x1 > m.x2 || (m.x1 === m.x2 && m.y1 < m.y2);
+    return { x: b[0] + (first ? m.x1 : m.x2), y: b[1] + (first ? m.y1 : m.y2) };
+  }
+  if ((mode === 'plan' || mode === 'elev' || mode === 'ceil') && selMemo !== null && memos[selMemo] && memos[selMemo].view === mode) {
+    const m = memos[selMemo], o = exOrigin(m.view, m.face);
+    return o ? { x: o.x + m.x, y: o.y + m.y } : null;
+  }
+  if (mode === 'ceil') {
+    if (selDrop !== null && drops[selDrop]) { const c = dropCorners(drops[selDrop]); return roomAt(Math.max(...c.map(v => v[0])), Math.min(...c.map(v => v[1]))); }
+    const it = selCeil !== null ? ceilItems[selCeil] : null;
+    return it ? roomAt(it.x + CEIL[it.type].w / 2, it.y - CEIL[it.type].h / 2) : null;
+  }
+  if (mode === 'plan') {
+    if (selPF) { const w = partitions[selPF.k], o = w && (w.fits || [])[selPF.i]; if (o) { const f = pfFrame(w), s = o.x + o.w; return { x: f.a.x + f.u.x * s, y: f.a.y + f.u.y * s }; } }
+    if (selFit !== null && openings[selFit]) { const o = openings[selFit], w = wallFrame(o.face), s = o.x + o.w; return { x: w.a.x + w.u.x * s, y: w.a.y + w.u.y * s }; }
+    if (selFurn !== null && furniture[selFurn]) { const it = furniture[selFurn], s = furnSize(it); return roomAt(it.x + s.w / 2, it.y - s.h / 2); }
+    if (selPart !== null && partitions[selPart]) { const w = partitions[selPart]; return w.x2 >= w.x1 ? roomAt(w.x2, w.y2) : roomAt(w.x1, w.y1); }
+    return null;
+  }
+  if (mode === 'elev') {
+    const o = selElevFit !== null ? openings[selElevFit] : null, t = selShape !== null ? sketchShapes[selShape] : null, d = selDev !== null ? devices[selDev] : null;
+    if (o) return faceAt(o.face, o.x + o.w, o.y + o.h);
+    if (t) return faceAt(t.face, t.x + t.w, t.y + t.h);
+    if (d) return faceAt(d.face, d.x, d.y);
+  }
+  return null;
+}
+function selxUpdate() {
+  const x = $('#selx');
+  if (!x) return;
+  const v = views[mode], q = v && selxPoint();
+  const del = mode === 'plan' || mode === 'elev' || mode === 'ceil' || mode === 'lay' ? selMeasure !== null : false;
+  if (!q || (!del && !($('#panel').classList.contains('show') && $('#panel').querySelector(SELX_DEL)))) { x.hidden = true; return; }
+  const c = cv.getBoundingClientRect(), s = $('#stage').getBoundingClientRect();
+  const px = q.x * v.s + v.tx, py = q.y * v.s + v.ty;
+  if (px < -20 || py < -20 || px > c.width + 20 || py > c.height + 20) { x.hidden = true; return; }
+  // 角の持ち手と重ならないように、右上へ少し離す
+  x.style.left = Math.max(4, Math.min(c.width - 48, px + 8)) + c.left - s.left + 'px';
+  x.style.top = Math.max(4, Math.min(c.height - 48, py - 52)) + c.top - s.top + 'px';
+  x.hidden = false;
+}
+function selxDelete() {
+  if (selMeasure !== null && mode !== 'note') { const k = selMeasure; selMeasure = null; return removeMeasure(k); }
+  const b = $('#panel').querySelector(SELX_DEL);
+  if (b) b.click();
+  notice('消しました(「戻る」で戻せます)');
+  render();
+}
+function initSelX() {
+  const x = document.createElement('button');
+  x.id = 'selx'; x.hidden = true; x.title = 'これを消す'; x.setAttribute('aria-label', 'これを消す');
+  x.textContent = '✕';
+  x.onclick = e => { e.stopPropagation(); selxDelete(); x.hidden = true; };
+  $('#stage').append(x);
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); selxTap = { x: e.clientX - r.left, y: e.clientY - r.top }; selMeasure = null; }, true);
+  new MutationObserver(() => requestAnimationFrame(selxUpdate)).observe($('#panel'), { childList: true, attributes: true, attributeFilter: ['class'] });
 }
 
 </script>
@@ -6465,6 +6588,7 @@ function loadPlanState(json) {
   if (JSON.stringify(model) !== shape) { views.plan = null; views.elev = null; views.ceil = null; views.lay = null; }
   sel = null; selFit = null; selFace = null; selDev = null; selElevFit = null; selCeil = null; selPart = null; selFurn = null; selShape = null; selMemo = null; selDrop = null;
   cancelPartition();
+  selMeasure = null;
   $('#panel').classList.remove('show');
 }
 
@@ -6733,6 +6857,7 @@ function renderLay() {
   const v = views.lay;
   ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s);
   paintLayout(ctx, 1 / v.s, laySurface, false);
+  paintMeasures(ctx, 1 / views.lay.s, false, 'lay');
   ctx.restore();
   if (!layouts[laySurface]) $('#hint').textContent = '図面をタップすると割り付けます';
   else if (!MATERIALS[laySurface][layouts[laySurface].mat].roll) $('#hint').textContent = '矢印のボタンで目地をずらせます';
@@ -8250,7 +8375,7 @@ const TOOLBARS = {
     ['新設', [$('#hlgs'), $('#dwfa')]],
     ['部材配置', [$('#dwitem')]],
     ['天井高', [$('#dwch')]],
-    ['計測', [$('#hscale'), $('#dwma'), $('#hcount')]],
+    ['計測', [$('#hscale'), $('#dwms'), $('#dwma'), $('#hcount')]],
     ['消す', [$('#noteclear')]]
   ],
   '#bar-plan': () => [
@@ -8266,7 +8391,7 @@ const TOOLBARS = {
   '#bar-elev': () => [
     ['戻す', []],
     ['作図方法', [$('#bar-elev .seg')]],
-    ['現況調査', [menuButton('fe'), $('#basebtn'), $('#memoelev')]],
+    ['現況調査', [$('#measureelev'), menuButton('fe'), $('#basebtn'), $('#memoelev')]],
     ['部材配置', [menuButton('dev')]],
     ['天井高', [labelOf('#ch')]],
     ['図面', [$('#elevpage')]],
@@ -8274,7 +8399,7 @@ const TOOLBARS = {
   ],
   '#bar-ceil': () => [
     ['戻す', []],
-    ['現況調査', [menuButton('fc'), $('#memoceil')]],
+    ['現況調査', [$('#measureceil'), menuButton('fc'), $('#memoceil')]],
     ['梁・段差', [$('#beambtn'), $('#lowbtn'), $('#smokebtn')]],
     ['部材配置', [menuButton('ceil'), labelOf('#ceilgrid')]],
     ['天井高', [labelOf('#chceil')]],
@@ -8292,6 +8417,7 @@ const TOOLBARS = {
     ['部位', [$('#bar-lay .seg')]],
     ['仕様', [labelOf('#laymat'), labelOf('#laybond')]],
     ['割付調整', [popMenu('基準・向き', [labelOf('#layfrom'), $('#layrot')]), $('#bar-lay .nudge')]],
+    ['計測', [$('#measurelay')]],
     ['軽鉄下地', [$('#lgsbtn'), labelOf('#lgsmethod'), labelOf('#lgspitch'), labelOf('#lgstype'), labelOf('#lgsdepth'), $('#lgsturn')]],
     ['図面', [$('#laycount'), $('#laypage')]],
     ['消す', [$('#layclear')]]
@@ -9463,16 +9589,17 @@ function dwButtons() {
   show($('#dwkind'), !!v && !flowOn);
   $$('#dwkind button').forEach(b => b.classList.toggle('on', b.dataset.kind === v));
   show($('#dwdl'), !!v && v !== 'floor'); show($('#dwda'), !!v); show($('#dwfa'), v === 'floor');
-  show($('#dwitem'), !!v && v !== 'floor'); show($('#dwch'), !!v && v !== 'floor'); show($('#dwma'), !!v);
+  show($('#dwitem'), !!v && v !== 'floor'); show($('#dwch'), !!v && v !== 'floor'); show($('#dwma'), !!v); show($('#dwms'), !!v); show($('#hscale'), !v);   // 図面のページは左上の縮尺の札で合わせる
   if ($('#dwitem')) $('#dwitem').textContent = v ? (v === 'plan' ? '建具・什器' : v === 'ceil' ? '天井設備' : '器具・設備') + ' ▾' : '';
   show($('#hlgs'), !v || v === 'plan');
-  [['#dwdl', 'dl'], ['#dwda', 'da'], ['#dwfa', 'fa'], ['#dwma', 'ma'], ['#dwitem', 'it'], ['#dwch', 'ch']].forEach(([id, t]) => $(id) && $(id).classList.toggle('on', dwTool === t));
+  [['#dwdl', 'dl'], ['#dwda', 'da'], ['#dwfa', 'fa'], ['#dwma', 'ma'], ['#dwms', 'ms'], ['#dwitem', 'it'], ['#dwch', 'ch']].forEach(([id, t]) => $(id) && $(id).classList.toggle('on', dwTool === t));
 }
 function dwSetKind(k) {
   const p = pages[cur];
   if (!p || !p.src) return;
   p.kind = k; dwPen = false; save(); dwSync(); render();
 }
+const dwSeg = t => t === 'dl' || t === 'ms';   // 2点の線(撤去・実測)
 function dwSetTool(t, item) {
   const p = pages[cur];
   if (t && !p.mmpp) {
@@ -9499,6 +9626,7 @@ function paintDrawon(g, p) {
   p.mk.forEach((m, i) => {
     g.save();
     if (m.t === 'dl') dwPaintLine(g, p, m.a, m.b, k);
+    else if (m.t === 'ms') dwPaintRuler(g, p, m.a, m.b, k);
     else if (m.t === 'da') dwPaintArea(g, p, m, k);
     else if (m.t === 'fa') dwPaintFloor(g, p, m, k);
     else if (m.t === 'ma') dwPaintMeasure(g, p, m, k);
@@ -9521,7 +9649,7 @@ function paintDrawon(g, p) {
   else if (onPage && dwDraft && dwDraft.b) {
     g.save(); g.globalAlpha = 0.75;
     const dm = { t: dwTool, a: dwDraft.a, b: dwDraft.b, f: dwFloor, n: '', c: dwColor[dwTool] };
-    if (dwTool === 'dl') dwPaintLine(g, p, dwDraft.a, dwDraft.b, k); else if (dwTool === 'fa') dwPaintFloor(g, p, dm, k); else if (dwTool === 'ma') dwPaintMeasure(g, p, dm, k); else dwPaintArea(g, p, dm, k);
+    if (dwTool === 'ms') dwPaintRuler(g, p, dwDraft.a, dwDraft.b, k); else if (dwTool === 'dl') dwPaintLine(g, p, dwDraft.a, dwDraft.b, k); else if (dwTool === 'fa') dwPaintFloor(g, p, dm, k); else if (dwTool === 'ma') dwPaintMeasure(g, p, dm, k); else dwPaintArea(g, p, dm, k);
     g.restore();
   } else if (onPage && dwDraft) {
     g.fillStyle = DW_RED; g.beginPath(); g.arc(dwDraft.a.x, dwDraft.a.y, 5 / views.note.s, 0, 7); g.fill();
@@ -9570,6 +9698,18 @@ function dwCenter(m) {
   return best ? { x: (best[0] + best[1]) / 2, y } : q[0];
 }
 function dwPath(g, q) { g.beginPath(); q.forEach((v, i) => i ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.closePath(); }
+// 実測: 寸法線と実寸(mm)
+const dwMm = (p, a, b) => Math.round(Math.hypot(b.x - a.x, b.y - a.y) * p.mmpp);
+function dwPaintRuler(g, p, a, b, k) {
+  paintMeasure(g, a, b, k * 2, '#0b7a4b', dwMm(p, a, b).toLocaleString('ja-JP'));
+}
+// 実測の端: まっすぐに寄せてから、図面の線の交わる所に合わせる
+function dwRulerEnd(p, a, q) {
+  const b = dwStraight(a, q), c = dwCorner(p, q);
+  if (!c) return b;
+  if (b === q) return c;
+  return b.y === a.y ? { x: c.x, y: a.y } : { x: a.x, y: c.y };
+}
 // 撤去の線(壁): 赤い帯に斜線
 function dwPaintLine(g, p, a, b, k) {
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
@@ -9678,8 +9818,8 @@ function dwBox(p, m) {
     const q = dwPts(m), xs = q.map(v => v.x), ys = q.map(v => v.y), x = Math.min(...xs), y = Math.min(...ys);
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
-  if (m.t === 'dl') {
-    const T = m.t === 'dl' ? Math.max(7 * k, 120 / p.mmpp) / 2 : 0;
+  if (dwSeg(m.t)) {
+    const T = m.t === 'dl' ? Math.max(7 * k, 120 / p.mmpp) / 2 : 6 * k;
     return { x: Math.min(m.a.x, m.b.x) - T, y: Math.min(m.a.y, m.b.y) - T, w: Math.abs(m.b.x - m.a.x) + 2 * T, h: Math.abs(m.b.y - m.a.y) + 2 * T };
   }
   if (m.t === 'ch') return { x: m.x - 40 * k, y: m.y - 10 * k, w: 80 * k, h: 20 * k };
@@ -9695,7 +9835,7 @@ function dwPick(q, drawing) {
   const p = pages[cur], s = 1 / views.note.s;
   for (let i = (p.mk || []).length - 1; i >= 0; i--) {
     const m = p.mk[i];
-    if (m.t === 'dl') {
+    if (dwSeg(m.t)) {
       if (drawing) continue;
       const dx = m.b.x - m.a.x, dy = m.b.y - m.a.y, L2 = dx * dx + dy * dy || 1;
       const u = Math.max(0, Math.min(1, ((q.x - m.a.x) * dx + (q.y - m.a.y) * dy) / L2));
@@ -9735,7 +9875,7 @@ function dwDown(screen) {
     const vs = dwPts(p.mk[dwSel]), vi = vs.findIndex(v => Math.hypot(v.x - q.x, v.y - q.y) * views.note.s < 16);
     if (vi >= 0) { gesture = { dw: 'vert', k: dwSel, vi, start: q, orig: JSON.stringify(p.mk[dwSel]), moved: false }; return; }
   }
-  const hit = dwDraft ? null : dwPick(q, dwTool === 'dl' || dwRect(dwTool));
+  const hit = dwDraft ? null : dwPick(q, dwSeg(dwTool) || dwRect(dwTool));
   if (hit !== null) { gesture = { dw: 'move', start: q, k: hit, orig: JSON.stringify(p.mk[hit]), moved: false }; dwSel = hit; dwSelNew = false; dwPanel(); return; }
   gesture = { dw: 'tool', start: q, screen };
 }
@@ -9755,7 +9895,7 @@ function dwMove(screen) {
     if (!G.moved) { dwMark(p); G.moved = true; }
     const o = JSON.parse(G.orig), m = p.mk[G.k];
     if (o.pts) m.pts = o.pts.map(v => ({ x: v.x + dx, y: v.y + dy }));
-    else if (m.t === 'dl' || dwRect(m.t)) { m.a = { x: o.a.x + dx, y: o.a.y + dy }; m.b = { x: o.b.x + dx, y: o.b.y + dy }; }
+    else if (dwSeg(m.t) || dwRect(m.t)) { m.a = { x: o.a.x + dx, y: o.a.y + dy }; m.b = { x: o.b.x + dx, y: o.b.y + dy }; }
     else { m.x = o.x + dx; m.y = o.y + dy; }
     return;
   }
@@ -9765,9 +9905,9 @@ function dwMove(screen) {
     const r = dwPolyPoint(p, q, dwDraft.pts); dwDraft.cur = r.pt; dwDraft.snapped = r.snapped;
     return;
   }
-  if ((dwTool === 'dl' || dwRect(dwTool)) && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) >= 8) {
-    const a = dwDraft && dwDraft.tap ? dwDraft.a : G.start;
-    dwDraft = { a, b: dwTool === 'dl' ? dwStraight(a, q) : q, drag: true };
+  if ((dwSeg(dwTool) || dwRect(dwTool)) && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) >= 8) {
+    const a = dwDraft && dwDraft.tap ? dwDraft.a : dwTool === 'ms' ? dwCorner(p, G.start) || G.start : G.start;
+    dwDraft = { a, b: dwTool === 'ms' ? dwRulerEnd(p, a, q) : dwTool === 'dl' ? dwStraight(a, q) : q, drag: true };
   }
 }
 function dwUp(screen, tap) {
@@ -9791,11 +9931,11 @@ function dwUp(screen, tap) {
     if (res.err) { say(res.err); dwPanel(); return render(); }
     return dwAddArea(p, { pts: res.pts });
   }
-  if (dwTool === 'dl' || dwRect(dwTool)) {
+  if (dwSeg(dwTool) || dwRect(dwTool)) {
     let a, b;
     if (dwDraft && dwDraft.drag) { a = dwDraft.a; b = dwDraft.b; }
-    else if (tap && dwDraft && dwDraft.tap) { a = dwDraft.a; b = dwTool === 'dl' ? dwStraight(a, q) : q; }
-    else if (tap) { dwDraft = { a: q, tap: true }; dwPanel(); return render(); }
+    else if (tap && dwDraft && dwDraft.tap) { a = dwDraft.a; b = dwTool === 'ms' ? dwRulerEnd(p, a, q) : dwTool === 'dl' ? dwStraight(a, q) : q; }
+    else if (tap) { dwDraft = { a: dwTool === 'ms' ? dwCorner(p, q) || q : q, tap: true }; dwPanel(); return render(); }
     else { dwDraft = null; return render(); }
     dwDraft = null;
     const small = Math.hypot(b.x - a.x, b.y - a.y) * views.note.s < 12;
@@ -9829,6 +9969,10 @@ function dwAreaHint() {
 function dwAddArea(p, geom) {
   dwDraft = null;
   const m = Object.assign({ t: dwTool }, geom);
+  // 同じ所をもう一度タップしたときは、重ねて作らず前の範囲を選ぶ
+  const c = dwCenter(m), area = dwAreaOf(p, m);
+  const same = (p.mk || []).findIndex(o => o.t === m.t && !o.neg && Math.abs(dwAreaOf(p, o) - area) < area * 0.02 && Math.hypot(dwCenter(o).x - c.x, dwCenter(o).y - c.y) * views.note.s < 12);
+  if (same >= 0) { dwSel = same; dwSelNew = true; notice('この範囲はもう測ってあります。消すときは角の✕を押してください'); dwPanel(); return render(); }
   if (dwTool === 'fa') m.f = dwFloor;
   if (dwTool === 'ma') m.n = '';
   if (dwColor[dwTool]) m.c = dwColor[dwTool];
@@ -9974,6 +10118,7 @@ function dwAutoRoom(p, q) {
 
 /* ---------- 下の欄(パネル) ---------- */
 function dwName(m) {
+  if (m.t === 'ms') return '実測';
   if (m.t === 'dl') return '撤去(壁)';
   if (m.t === 'da') return '撤去(範囲)';
   if (m.t === 'fa') return DW_FLOORS[m.f] || '床仕上げ';
@@ -9987,8 +10132,9 @@ function dwPanel() {
   if (hiroi) return;
   if (!dwView || (!dwTool && dwSel === null)) { panel.classList.remove('show'); return resize(); }
   const m = dwSel !== null && p.mk ? p.mk[dwSel] : null;
-  const tools = { dl: '撤去(壁)', da: '撤去(範囲)', fa: '床仕上げ(範囲)', ma: '面積', it: dwItem ? (dwCat(dwItem) || {}).name || '部材' : '部材', ch: '天井高(CH)' };
+  const tools = { ms: '実測', dl: '撤去(壁)', da: '撤去(範囲)', fa: '床仕上げ(範囲)', ma: '面積', it: dwItem ? (dwCat(dwItem) || {}).name || '部材' : '部材', ch: '天井高(CH)' };
   const hint = {
+    ms: dwDraft && dwDraft.tap ? '終点をタップ' : '始点から引っ張る(または2点タップ)。寸法が出ます',
     dl: dwDraft && dwDraft.tap ? '終点をタップ' : '壁の始点から終点へ引っ張る(または2点タップ)',
     da: dwAreaHint(), fa: dwAreaHint(), ma: dwAreaHint(),
     it: '置く場所をタップ(置いた後は指で動かせます)',
@@ -9996,7 +10142,7 @@ function dwPanel() {
   }[dwTool] || '';
   let sel = '';
   if (m) {
-    const val = m.t === 'dl' ? `L=${fmt(dwLen(p, m.a, m.b))}` : dwRect(m.t) ? `${m.neg ? '−' : ''}${dwAreaOf(p, m).toFixed(2)}㎡(周長 ${dwPerim(p, m).toFixed(2)}m)・角を引っ張ると直せます` : '';
+    const val = m.t === 'ms' ? `${dwMm(p, m.a, m.b).toLocaleString('ja-JP')}mm` : m.t === 'dl' ? `L=${fmt(dwLen(p, m.a, m.b))}` : dwRect(m.t) ? `${m.neg ? '−' : ''}${dwAreaOf(p, m).toFixed(2)}㎡(周長 ${dwPerim(p, m).toFixed(2)}m)・角を引っ張ると直せます` : '';
     sel = `<span class="dwsel"><b>${flowEsc(dwName(m))}</b>${val ? ' ' + val : ''}`
       + (m.t === 'ch' ? ` <label>CH <input id="dwchv" type="number" inputmode="numeric" min="1000" max="10000" step="10" value="${m.v}"> mm</label>` : '')
       + (m.t === 'ma' ? ` <label class="dwsnap"><input type="checkbox" id="dwneg"${m.neg ? ' checked' : ''}> 差し引く(柱・PS・吹抜け)</label>` : '')
@@ -10004,7 +10150,7 @@ function dwPanel() {
       + (m.t === 'fa' ? ` <select id="dwfsel">${Object.entries(DW_FLOORS).map(([k, n]) => `<option value="${k}"${k === m.f ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '')
       + (m.t === 'it' ? ' <button id="dwrot">回転</button>' : '')
       + (m.t === 'it' && m.a === 'fit' ? '<button id="dwflip">左右反転</button>' : '')
-      + ' <button id="dwdel" class="del">削除</button></span>';
+      + ` <button id="dwdel" class="del">${m.t === 'ms' ? 'この線を削除' : dwRect(m.t) ? 'この面積を削除' : '削除'}</button></span>`;
   }
   const fpick = dwTool === 'fa' && !m ? ` <select id="dwfnew">${Object.entries(DW_FLOORS).map(([k, n]) => `<option value="${k}"${k === dwFloor ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '';
   const how = dwRect(dwTool) ? ` <span class="seg" id="dwhow">${[['auto', '部屋をタップ'], ['poly', '角をタップ'], ['rect', '四角']].map(([k, n]) => `<button data-how="${k}"${k === dwHow ? ' class="on"' : ''}>${n}</button>`).join('')}</span>`
@@ -10017,6 +10163,7 @@ function dwPanel() {
     <span class="scalebadge${p.scaleBy ? ' auto' : p.mmpp ? '' : ' none'}">${scaleText(p)}</span><button id="dwscale">縮尺合わせ</button>
     <button id="dwcount">数量表</button><button ${dwDraft && dwDraft.poly ? '' : 'class="main" '}id="dwend">完了</button>`;
   panel.classList.add('show');
+  if (ct === 'ms') ['#dwscale', '#dwcount'].forEach(id => { $(id).style.display = 'none'; });   // 実測中は、測る操作だけにする
   const edit = fn => { dwMark(p); fn(); save(); dwPanel(); render(); };
   $$('.dwcolors button').forEach(b => b.onclick = () => {
     dwColor[ct] = b.dataset.col;
@@ -10156,6 +10303,8 @@ function initDrawon() {
   fa.onclick = () => dwSetTool(dwTool === 'fa' ? null : 'fa');
   const ma = mk('dwma', '面積', '面積を測る(部屋の中をタップ/角をタップ/四角)');
   ma.onclick = () => dwSetTool(dwTool === 'ma' ? null : 'ma');
+  const ms = mk('dwms', '実測', '始点から引っ張って長さを測る');
+  ms.onclick = () => dwSetTool(dwTool === 'ms' ? null : 'ms');
   const item = mk('dwitem', '建具・什器 ▾');
   const chb = mk('dwch', 'CH', '天井高を書く');
   dl.onclick = () => dwSetTool(dwTool === 'dl' ? null : 'dl');
@@ -10164,7 +10313,7 @@ function initDrawon() {
   item.onclick = e => { e.stopPropagation(); dwOpenMenu(item); };
   const hold = document.createElement('div');
   hold.hidden = true; hold.id = 'dwhold';
-  hold.append(kind, dl, da, fa, ma, item, chb);
+  hold.append(kind, dl, da, fa, ms, ma, item, chb);
   document.body.append(hold);
   const tag = $("#scaletag");
   if (tag) tag.onclick = () => { if (dwTool) { dwTool = null; dwDraft = null; dwButtons(); } setHiroi("scale"); };
@@ -11322,6 +11471,8 @@ function render() {
   if (mode !== 'plan' || sel === null) edgePadHide();
   else { const ep = $("#edgepop"); if (!ep || ep.hidden || +ep.dataset.sel !== sel) edgePad(); }   // 選んだ辺が変わったら小窓も合わせる
   sideBar();
+  selxUpdate();
+  if (measureMode && model && mode !== 'plan' && mode !== 'note') $('#hint').textContent = measureDraft && measureDraft.len ? `${fmt(measureDraft.len)} mm` : '線や枠をタッチして、そのまま引っ張ってください。引いた線はタップすると✕が出ます';
   if (finishPick && model && mode !== 'note') $('#hint').textContent = finishHint();
   else if (basePick && model && (mode === 'elev' || mode === 'plan')) $('#hint').textContent = '巾木: 入れたい面(壁)をタップしてください。終わるときは「閉じる」';
   if (mode !== 'note' && mode !== 'sheet' && model) $('#sum').innerHTML = mode === 'ceil' ? ceilSummary() : mode === 'lay' ? laySummary() : summary();
@@ -12140,6 +12291,7 @@ function paintElev(g, px, forPrint, only) {
       g.restore();
     }
   }
+  paintMeasures(g, px, forPrint, 'elev', only);
   paintMemos(g, px, 'elev', forPrint, only);
   return L;
 }
@@ -12340,8 +12492,8 @@ cv.addEventListener('pointerdown', e => {
   if (exTool && model && !finger && exStart(p)) { render(); return; }
   if (mode === 'plan' && model && demoMode && !finger) { startDemo(p); render(); return; }
   if (mode === 'plan' && model && !measureMode && !demoMode && !partMode && !placing && !placingFurn && (pinMode || pickPin(p) !== null)) { gesture = { pan: p, pinTap: true }; return; }
-  if (mode === 'plan' && model && measureMode) { startMeasure(p, e.timeStamp); render(); return; }
-  if (mode === 'plan' && model && !placing && !partMode && !placingFurn && !demoMode) {
+  if (MEASURE_MODES.includes(mode) && model && measureMode && !(finger && mode !== 'plan')) { startMeasure(p, e.timeStamp); render(); return; }
+  if (MEASURE_MODES.includes(mode) && model && !finger && !placing && !partMode && !placingFurn && !demoMode && !placingDev && !placingCeil) {
     const m = pickMeasure(p);
     if (m !== null) { gesture = { tapMeasure: m }; return; }
   }
@@ -12434,7 +12586,7 @@ function end(e) {
   if (gesture && gesture.dw) return dwUp(p, tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) < 8);
   if (gesture && gesture.hw) return hiroiUp(p, tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) < 8);
   const tap = tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) < 8;
-  const placingNow = (gesture && gesture.finTap) || (mode === 'plan' && (placing || placingFurn || measureMode || demoMode || pinMode || (gesture && gesture.pinTap) || (gesture && gesture.tapMeasure !== undefined))) || (mode === 'elev' && placingDev) || (mode === 'ceil' && placingCeil);
+  const placingNow = (gesture && gesture.finTap) || (measureMode && mode !== 'note') || (gesture && gesture.tapMeasure !== undefined) || (mode === 'plan' && (placing || placingFurn || demoMode || pinMode || (gesture && gesture.pinTap))) || (mode === 'elev' && placingDev) || (mode === 'ceil' && placingCeil);
   // ペンで点を2つ打つときは戻さない
   if (tap && !placingNow && !(mode === 'note' && e.pointerType === 'pen')) {
     const hadDot = lastTap.dot;
@@ -12466,7 +12618,8 @@ function end(e) {
   if (gesture && gesture.tapMeasure !== undefined) {
     const k = gesture.tapMeasure;
     gesture = null;
-    return tap ? removeMeasure(k) : render();
+    if (tap) selMeasure = k;
+    return render();
   }
   if (gesture && gesture.trace) return endTrace();
   if (drawing && drawing.tool === 'shape' && !shapeFinish(drawing)) { drawing = null; render(); }
@@ -12595,10 +12748,15 @@ armTwice($('#redraw'), () => { if (!model) { sidesClear(); return render(); } re
 $('#redraw').title = '平面図・展開図・天井伏図・割付図の内容を消して、部屋を描き直します';
 armTwice($('#noteclear'), () => {
   const p = pages[cur];
-  if (!p.strokes.length) return;
-  noteMark(p); p.strokes = []; save(); resize();
+  const mk = p.mk && p.mk.length, hw = p.hw && p.hw.length;
+  if (!p.strokes.length && !mk && !hw) return;
+  if (p.strokes.length) { noteMark(p); p.strokes = []; }
+  if (mk) { dwMark(p); p.mk = []; }
+  if (hw) { hwMark(p); p.hw = []; }
+  dwSel = null; dwDraft = null; hwSel = null; dwPanel(); if (hiroi) showHiroiPanel();
+  save(); resize();
 });
-$('#noteclear').title = 'このページの書き込みを全部消します(下の図面・写真は残ります)';
+$('#noteclear').title = 'このページの線・面積・撤去・実測・部材・LGSを全部消します(下の図面は残ります。「戻る」で戻せます)';
 armTwice($('#elevclear'), () => {
   if (!model) return;
   snapshot(); future = [];
@@ -12642,6 +12800,7 @@ initPhoto();
 initSketch();
 initSaves();
 initMeasure();
+initSelX();
 initSolid();
 initDemo();
 initPins();
