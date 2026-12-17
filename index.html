@@ -476,6 +476,17 @@ body.ks #bar-note{display:none}
 .yopick{display:inline-flex;align-items:center;gap:4px;color:#5a6b80;font-size:13px}.yopick button{min-width:44px}.yopick button.on{background:#17365d;border-color:#17365d;color:#fff}#yo-w,#yo-h{width:84px}
 #ksinfo .card.su{width:min(920px,96vw);max-width:96vw;max-height:88vh;overflow:auto}.surate{display:flex;gap:6px;align-items:center;font-size:13px;color:#5a6b80;margin-bottom:8px}#ksinfo .surate button{flex:none;min-width:56px;min-height:36px;border:1.5px solid #b8c4d4;border-radius:8px;background:#fff}#ksinfo .surate button.on{background:#17365d;border-color:#17365d;color:#fff}.su td select{font-size:14px;padding:4px;max-width:170px}.su td.o{color:#0b7a4b}.su table{width:100%;border-collapse:collapse;font-size:14px}.su th{background:#17365d;color:#fff;text-align:left;padding:6px 8px}.su td{padding:6px 8px;border-bottom:1px solid #dbe2ec}.su tr.top td{border-top:2px solid #94a3b8}.su td.n{text-align:right;font-weight:bold;font-size:16px}.su .small{color:#5a6b80;font-size:12px}.su summary{cursor:pointer;color:#17365d;font-weight:bold;margin:6px 0}
 #ksbar small{color:#5a6b80}
+#ksbar .optbtn{display:inline-flex;align-items:center;gap:8px;border-color:#1769c2;color:#1769c2;font-size:15px;max-width:100%;text-align:left}
+#ksbar .optbtn i,.ksopt button i{display:inline-block;width:18px;height:18px;border-radius:4px;flex:none}
+.ksopt{flex-direction:column;padding:12px 14px;gap:10px;max-width:min(560px,calc(100vw - 16px));overflow-y:auto}
+.ksopt .oh .menu-x{position:static;margin:0}
+.ksopt .oh{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#fff;padding-bottom:2px}
+.ksopt .og{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ksopt{gap:14px}
+.ksopt .oh .menu-x{min-height:48px;min-width:112px;font-size:16px;font-weight:bold;border:1.5px solid #b8c4d4;border-radius:10px;background:#fff;color:#14213d}
+.ksopt .og>small{min-width:96px;color:#34475c;font-size:15px;font-weight:bold}
+.ksopt .og button{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 16px;border:1.5px solid #b8c4d4;border-radius:10px;background:#fff;color:#14213d;font-size:15px;font-weight:bold}
+.ksopt .og button.on{background:#17365d;border-color:#17365d;color:#fff}
 #ksbar .stamps{flex-wrap:nowrap;overflow-x:auto}
 #ksbar .stamps button{flex:none;padding:3px 4px;min-width:60px;display:flex;justify-content:center}
 #ksbar .stamps .ksrecent{display:flex;gap:6px}#ksbar .stamps #ks-stmenu{min-width:150px;align-items:center;gap:8px;border-color:#1769c2;color:#1769c2;font-size:15px}.ksmenu .menu-side{overflow-y:auto}.ksmenu{max-width:460px}.ksmenu .menu-side button{font-size:16px;font-weight:bold}.ksmenu .menu-body{min-width:240px;padding-top:56px}.ksmenu .menu-body button{min-height:54px}.ksmenu .menu-body button.on{background:#e3f0ff;border-color:#1565c0}.menu-x{position:absolute;top:8px;right:8px;padding:6px 12px;font-weight:bold}.kshead{position:sticky;top:-18px;z-index:2;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:-18px;padding:18px 0 8px}.kshead h3{margin:0}#ksinfo .ksback{flex:none;font-size:15px;font-weight:bold;padding:10px 16px}
@@ -3908,12 +3919,13 @@ async function enterArea(a) {
   if (db) await dbWrite(store => store.put(stateData(), stateKey())); else areaMem[area] = stateData();
   await bkFlush();
   clearTimeout(saveTimer); clearTimeout(bk.localTimer); bk.localTimer = null; bk.localSince = 0;
-  area = a;
-  let data = db ? await dbGet(stateKey()) : areaMem[area];
-  if (!data && area === 'ks') {   // はじめて入る時: 前に仮設の書き込みをしていれば、写して引き継ぐ(元は消さない)
+  const key = a ? 'state:' + a : 'state';
+  let data = db ? await dbGet(key) : areaMem[a];
+  if (!data && a === 'ks') {   // はじめて入る時: 前に仮設の書き込みをしていれば、写して引き継ぐ(元は消さない)
     const old = db ? await dbGet('state') : areaMem[''];
     if (old && (old.pages || []).some(p => (p.mk || []).some(m => ksType(m.t)))) data = drawingFrom(old, 'ks');
   }
+  area = a;   // 読み込みの直前に切り替える(途中で保存が走っても、前の入口の中身を新しい入口の場所に書かない)
   await loadState(data || blankState());
   areaTitle();
 }
@@ -10899,6 +10911,51 @@ function ksPick(id) {
   try { localStorage.setItem('gencho-ks-recent', JSON.stringify(ksRecent)); } catch (e) {}
   ksBar(); dwPanel(); resize(); render();
 }
+/* 設定ボタン: 今の設定を1つの文にして出し、押すと選択肢の一覧(押すたびに反映) */
+let ksOptFns = [];
+function ksOptBtn(fn) {
+  ksOptFns.push(fn);
+  const r = fn();
+  return `<button class="optbtn" data-opt="${ksOptFns.length - 1}">${r.icon || ''}<span>${flowEsc(r.summary)}</span> ▾</button>`;
+}
+function ksOptMenu(i) {
+  const old = document.querySelector('.ksopt');
+  if (old) old.remove();
+  const btn = document.querySelector(`#ksbar [data-opt="${i}"]`);
+  if (!btn || !ksOptFns[i]) return;
+  const r = ksOptFns[i]();
+  const pop = document.createElement('div'); pop.className = 'menu ksopt'; pop.dataset.i = i;
+  const head = document.createElement('div'); head.className = 'oh';
+  head.innerHTML = `<b>${flowEsc(r.title)}</b>`;
+  const x = document.createElement('button'); x.className = 'menu-x'; x.textContent = '✕ 閉じる'; x.onclick = () => { pop.remove(); openMenu = null; };
+  head.append(x); pop.append(head);
+  r.groups.forEach(g => {
+    const row = document.createElement('div'); row.className = 'og';
+    const lab = document.createElement('small'); lab.textContent = g.label; row.append(lab);
+    g.items.forEach(it => {
+      const b = document.createElement('button');
+      if (it.on) b.className = 'on';
+      b.innerHTML = it.icon || ''; b.append(document.createTextNode(it.n));
+      b.onclick = () => { it.set(); ksBar(); resize(); ksOptMenu(i); };
+      row.append(b);
+    });
+    pop.append(row);
+  });
+  document.body.append(pop);
+  openMenu = { pop, open: btn };
+  // 一覧の外(図面)を押して閉じるときは、その押した分を図面に書かせない
+  const guard = e => {
+    if (!pop.isConnected) return document.removeEventListener('pointerdown', guard, true);
+    if (pop.contains(e.target) || btn.contains(e.target)) return;
+    pop.remove(); openMenu = null; document.removeEventListener('pointerdown', guard, true);
+    if (e.target.closest && e.target.closest('#stage')) { e.stopPropagation(); e.preventDefault(); }
+  };
+  setTimeout(() => document.addEventListener('pointerdown', guard, true), 0);
+  const b = btn.getBoundingClientRect();
+  pop.style.top = b.bottom + 6 + 'px';
+  pop.style.left = Math.max(8, Math.min(b.left, innerWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.maxHeight = innerHeight - b.bottom - 20 + 'px';
+}
 function ksStampMenu(open) {
   const old = document.querySelector('.ksmenu');
   if (old) { const shown = !old.hidden; old.remove(); openMenu = null; if (shown) return; }
@@ -11185,13 +11242,25 @@ function ksBar() {
       + '<button data-k="file">この端末から</button><button data-k="bring">現調の図面を持ってくる</button><button data-k="end" class="end">終了</button></div>';
   } else {
     let sub = '';
+    ksOptFns = [];
     if (dwTool === 'ks') sub = '<div class="row stamps"><button id="ks-stmenu"></button><small>よく使う</small><span class="ksrecent"></span>'
       + '<small>引っ張ると大きさが変わる</small><span class="gap"></span>大きさ' + [['小', 0.7], ['中', 1], ['大', 1.5]].map(([n, v]) => `<button data-size="${v}"${v === ksSize ? ' class="on"' : ''}>${n}</button>`).join('') + '</div>' + (yoRoll(ksStamp) ? yoBarRow(ksStamp) : ksStamp === 'plank' || ksStamp === 'kstage' ? suPlankRow() : '');
-    else if (dwTool === 'kz') sub = [true, false].map(yojo => `<div class="row"><small>${yojo ? '養生' : '区画'}</small>` + Object.entries(KS_ZONES).filter(([, z]) => !!z.yojo === yojo).map(([id, z]) => `<button data-zone="${id}"${id === ksZone ? ' class="on"' : ''}><i style="background:${z.fill};border:2px solid ${z.color}"></i>${z.name}</button>`).join('') + (yojo ? '' : '<small>ぐるっとなぞる</small>') + '</div>').join('') + (yoRoll(ksZone) ? yoBarRow(ksZone) : '');
+    else if (dwTool === 'kz') {
+      const zi = z => `<i style="background:${z.fill};border:2px solid ${z.color}"></i>`;
+      const zones = () => ({ title: '色を塗る・養生の種類', icon: zi(KS_ZONES[ksZone]), summary: KS_ZONES[ksZone].name,
+        groups: [true, false].map(yojo => ({ label: yojo ? '養生' : '区画', items: Object.entries(KS_ZONES).filter(([, z]) => !!z.yojo === yojo).map(([id, z]) => ({ n: z.name, icon: zi(z), on: id === ksZone, set: () => { ksZone = id; } })) })) });
+      sub = '<div class="row">' + ksOptBtn(zones) + (yoRoll(ksZone) ? ksOptBtn(yoOpt(ksZone)) : '') + '<small>ぐるっとなぞる(養生は囲んだ範囲、区画は色を塗ります)</small></div>';
+    }
     else if (dwTool === 'kw') sub = yoBarRow('kw');
     else if (dwTool === 'kl' && KS_LINES[ksLine].tape) sub = yoBarRow('tape');
-    else if (dwTool === 'kl') sub = '<div class="row">' + Object.entries(KS_LINES).filter(([, l]) => !l.tape).map(([id, l]) => `<button data-line="${id}"${id === ksLine ? ' class="on"' : ''}><i style="background:${l.color}"></i>${l.name}</button>`).join('') + '<small>始点から終点へ引っ張る</small></div>'
-      + (ksLine === 'fence' ? '<div class="row"><small>扉を付ける</small>' + Object.entries(KS_DOORS).map(([id, t]) => `<button data-door="${id}"${ksDoor === id ? ' class="on"' : ''}>${t.name}</button>`).join('') + `<small>${ksDoor ? '仮囲いの線をタップした所に付きます' : 'ボタンを選んでから仮囲いをタップ。付けた扉は引っ張って動かせます'}</small></div>` : '') + (ksLine === 'kstage' ? suPlankRow() : '') + (ksLine === 'masker' ? '<div class="row"><small>マスカーの幅</small>' + [550, 1100, 1800, 2100].map(v => `<button data-mw="${v}"${v === yoMw ? ' class="on"' : ''}>${v}</button>`).join('') + '</div>' : '');
+    else if (dwTool === 'kl') {
+      const lines = () => { const l = KS_LINES[ksLine];
+        return { title: '線の種類', icon: `<i style="background:${l.color}"></i>`, summary: l.name + (ksLine === 'kstage' ? ` ${yoPlank}m` : ksLine === 'masker' ? ` 幅${yoMw}mm` : ''),
+          groups: [{ label: '線', items: Object.entries(KS_LINES).filter(([, l]) => !l.tape).map(([id, l]) => ({ n: l.name, icon: `<i style="background:${l.color}"></i>`, on: id === ksLine, set: () => { ksLine = id; ksDoor = null; } })) }]
+            .concat(ksLine === 'kstage' ? [{ label: '足場板の長さ', items: [2, 3, 4].map(v => ({ n: v + 'm', on: v === yoPlank, set: () => { yoPlank = v; } })) }] : [], ksLine === 'masker' ? [{ label: 'マスカーの幅', items: [550, 1100, 1800, 2100].map(v => ({ n: v + 'mm', on: v === yoMw, set: () => { yoMw = v; } })) }] : []) }; };
+      sub = '<div class="row">' + ksOptBtn(lines)
+        + (ksLine === 'fence' ? '<small>扉を付ける</small>' + Object.entries(KS_DOORS).map(([id, t]) => `<button data-door="${id}"${ksDoor === id ? ' class="on"' : ''}>${t.name}</button>`).join('') + `<small>${ksDoor ? '仮囲いの線をタップした所に付きます(付けた扉は引っ張って動かせます)' : '選んでから仮囲いをタップ'}</small>` : '<small>始点から終点へ引っ張る</small>') + '</div>';
+    }
     else if (dwTool === 'kb') sub = '<div class="row"><small>指したい所から、吹き出しを置きたい所へ引っ張る(タップでも置けます)</small></div>';
     else if (dwTool === 'ms') sub = '<div class="row"><small>始点から引っ張ると寸法が出ます</small></div>';
     bar.innerHTML = '<div class="row main"><button data-k="undo">↶ 戻る</button><button data-k="redo">↷ 進む</button>' + KS_TOOLS.map(([t, n]) => `<button data-tool="${t}"${(dwTool === 'kl' && KS_LINES[ksLine].tape ? 'tape' : dwTool || '') === t ? ' class="on"' : ''}>${n}</button>`).join('')
@@ -11212,6 +11281,11 @@ function ksBar() {
   }
   bar.querySelectorAll('[data-door]').forEach(b => b.onclick = () => { ksDoor = ksDoor === b.dataset.door ? null : b.dataset.door; ksBar(); resize(); });
   yoBarBind(bar);
+  bar.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => {
+    const was = document.querySelector('.ksopt');
+    if (was && !was.hidden && was.dataset.i === b.dataset.opt) { was.remove(); openMenu = null; return; }
+    ksOptMenu(+b.dataset.opt);
+  });
   bar.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { yoPlank = +b.dataset.pl; ksBar(); resize(); });
   bar.querySelectorAll('[data-mw]').forEach(b => b.onclick = () => { yoMw = +b.dataset.mw; ksBar(); resize(); });
   bar.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { let t = b.dataset.tool; ksDoor = null; if (t === 'tape') { ksLine = yoTape; t = 'kl'; } else if (t === 'kl' && KS_LINES[ksLine].tape) ksLine = 'fence'; dwSetTool(t || null); if (!b.dataset.tool) { dwSel = null; dwPanel(); render(); } ksBar(); resize(); });
@@ -11605,20 +11679,29 @@ function yoPanel(p, m, edit) {
 }
 // 上の帯の下の段(幅・色・テープ)
 function yoBarRow(kind) {
-  const btn = (key, list, cur) => list.map(([v, n]) => `<button data-yb="${key}" data-v="${v}"${String(cur) === String(v) ? ' class="on"' : ''}>${n}</button>`).join('');
-  const size = mat => '<small>幅</small>' + btn('w', [[1800, '1800'], [900, '900']], yoW) + (mat === 'genpan' ? '<small>色</small>' + btn('col', [['white', '白'], ['blue', '水色']], yoCol) : '');
-  const tape = '<small>テープ</small>' + btn('tape', [['tapeG', '緑'], ['tapeW', '白']], yoTape) + btn('tw', [[50, '50mm'], [25, '25mm']], yoTw);
-  if (kind === 'kw') return '<div class="row"><small>材料</small>' + btn('mat', [['genpan', '原反ロール'], ['sheet', 'ブルーシート']], yoMat) + size(yoMat) + '</div>'
-    + '<div class="row">' + tape + '<small>周りのテープ</small>' + btn('edge', [['on', 'あり'], ['off', 'なし']], yoEdge) + '<small>重ね</small>' + btn('lap', [[50, '50'], [100, '100'], [150, '150mm']], yoLap) + '<small>部屋の中をタップ(自動)/角から対角へ引っ張る</small></div>';
-  if (kind === 'tape') return '<div class="row">' + tape + '<small>引っ張るとテープが出ます。継ぎ目や端の近くは吸い付きます</small></div>';
-  return '<div class="row">' + size(kind) + '</div>';
+  const hint = kind === 'kw' ? '部屋の中をタップ(自動) / 角から対角へ引っ張る' : kind === 'tape' ? '引っ張るとテープが出ます。継ぎ目や端の近くは吸い付きます' : '';
+  return '<div class="row">' + ksOptBtn(yoOpt(kind)) + (hint ? '<small>' + hint + '</small>' : '') + '</div>';
+}
+function yoApply(key, v) {
+  if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') { yoTape = v; if (dwTool === 'kl') ksLine = v; } else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
 }
 function yoBarBind(bar) {
   bar.querySelectorAll('[data-yb]').forEach(b => b.onclick = () => {
-    const key = b.dataset.yb, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
-    if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') { yoTape = v; if (dwTool === 'kl') ksLine = v; } else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
+    yoApply(b.dataset.yb, /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v);
     ksBar(); resize();
   });
+}
+// 設定の一覧(ボタンには要約だけ出し、押すと全部の選択肢が出る)
+const YO_MAT = { genpan: '原反ロール', sheet: 'ブルーシート' }, YO_COL = { white: '白', blue: '水色' }, YO_TAPE = { tapeG: '緑', tapeW: '白' };
+const yoG = (label, key, list, cur) => ({ label, items: list.map(([v, n]) => ({ n, on: String(cur) === String(v), set: () => yoApply(key, v) })) });
+function yoOpt(kind) {
+  const tape = [yoG('テープの色', 'tape', [['tapeG', '緑'], ['tapeW', '白']], yoTape), yoG('テープの幅', 'tw', [[50, '50mm'], [25, '25mm']], yoTw)];
+  const size = mat => [yoG('幅', 'w', [[1800, '1800mm'], [900, '900mm']], yoW)].concat(mat === 'genpan' ? [yoG('色', 'col', [['white', '白'], ['blue', '水色']], yoCol)] : []);
+  if (kind === 'kw') return () => ({ title: '割付の設定',
+    summary: `${YO_MAT[yoMat]}${yoMat === 'genpan' ? ' ' + YO_COL[yoCol] : ''} ${yoW}mm ｜ テープ ${YO_TAPE[yoTape]} ${yoTw}mm ｜ 周り${yoEdge === 'on' ? 'あり' : 'なし'} ｜ 重ね代 ${yoLap}mm`,
+    groups: [yoG('材料', 'mat', [['genpan', '原反ロール'], ['sheet', 'ブルーシート']], yoMat)].concat(size(yoMat), tape, [yoG('周りのテープ', 'edge', [['on', 'あり'], ['off', 'なし']], yoEdge), yoG('重ね代', 'lap', [[50, '50mm'], [100, '100mm'], [150, '150mm']], yoLap)]) });
+  if (kind === 'tape') return () => ({ title: 'テープの設定', summary: `テープ ${YO_TAPE[yoTape]} ${yoTw}mm`, groups: tape });
+  return () => ({ title: '幅・色の設定', summary: `${kind === 'genpan' ? YO_COL[yoCol] + ' ' : ''}幅 ${yoW}mm`, groups: size(kind) });
 }
 
 </script>
