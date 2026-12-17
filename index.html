@@ -476,6 +476,9 @@ body.ks #bar-note{display:none}
 .yopick{display:inline-flex;align-items:center;gap:4px;color:#5a6b80;font-size:13px}.yopick button{min-width:44px}.yopick button.on{background:#17365d;border-color:#17365d;color:#fff}#yo-w,#yo-h{width:84px}
 #ksinfo .card.su{width:min(920px,96vw);max-width:96vw;max-height:88vh;overflow:auto}.surate{display:flex;gap:6px;align-items:center;font-size:13px;color:#5a6b80;margin-bottom:8px}#ksinfo .surate button{flex:none;min-width:56px;min-height:36px;border:1.5px solid #b8c4d4;border-radius:8px;background:#fff}#ksinfo .surate button.on{background:#17365d;border-color:#17365d;color:#fff}.su td select{font-size:14px;padding:4px;max-width:170px}.su td.o{color:#0b7a4b}.su table{width:100%;border-collapse:collapse;font-size:14px}.su th{background:#17365d;color:#fff;text-align:left;padding:6px 8px}.su td{padding:6px 8px;border-bottom:1px solid #dbe2ec}.su tr.top td{border-top:2px solid #94a3b8}.su td.n{text-align:right;font-weight:bold;font-size:16px}.su .small{color:#5a6b80;font-size:12px}.su summary{cursor:pointer;color:#17365d;font-weight:bold;margin:6px 0}
 #ksbar small{color:#5a6b80}
+.reord{outline:3px solid #1769c2;outline-offset:1px;border-radius:10px;box-shadow:0 6px 16px #0006;transform:scale(1.06);position:relative;z-index:5}
+.reording,.reording *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.bar,#ksbar{-webkit-touch-callout:none}
 #ksbar .optbtn{display:inline-flex;align-items:center;gap:8px;border-color:#1769c2;color:#1769c2;font-size:15px;max-width:100%;text-align:left}
 #ksbar .optbtn i,.ksopt button i{display:inline-block;width:18px;height:18px;border-radius:4px;flex:none}
 .ksopt{flex-direction:column;padding:12px 14px;gap:10px;max-width:min(560px,calc(100vw - 16px));overflow-y:auto}
@@ -8771,6 +8774,70 @@ function noteSetApply() {
 // 帯から外したボタン(機能は残す。ほかの場所から押す)
 const BAR_HIDDEN = ['#fit', '#elevfit', '#ceilfit', '#layfit', '#sheetfit', '#sheetpdf', '#export'];
 
+/* ---------- 長押しで並べ替え(2026-12-18 本人「この列の一覧長押ししたら左とか右とか配置変えれる。全部の画面で」) ----------
+   ボタンを約0.5秒押したまま横へ動かすと入れ替わり、指をはなすと決まる。並びは端末に覚える。
+   pick(e) = 動かす物を返す / keyOf = 物の名前 / name = 覚える名前 */
+function orderApply(items, name, keyOf) {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('gencho-order:' + name) || '[]'); } catch (e) { saved = []; }
+  if (!saved.length || items.length < 2) return;
+  const rank = el => { const i = saved.indexOf(keyOf(el)); return i < 0 ? 1e6 + items.indexOf(el) : i; };
+  const sorted = items.slice().sort((a, b) => rank(a) - rank(b));
+  if (sorted.every((el, i) => el === items[i])) return;
+  const mark = document.createComment('');
+  items[0].before(mark); sorted.forEach(el => mark.before(el)); mark.remove();
+}
+function reorderable(box, pick, siblings, keyOf, name) {
+  let st = null, justDragged = 0, draggedEl = null;
+  box.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button) return;
+    const el = pick(e);
+    if (!el) return;
+    st = { el, x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
+    st.t = setTimeout(() => { if (!st) return; st.on = true; el.classList.add('reord'); box.classList.add('reording'); notice('ならべかえ中。左右へ動かして、指をはなすと決まります'); }, 500);
+  });
+  box.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    if (!st.on) { if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) { clearTimeout(st.t); st = null; } return; }
+    e.preventDefault();
+    const list = siblings(st.el), over = list.find(o => { if (o === st.el) return false; const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6; });
+    if (!over) return;
+    // 相手の真ん中をこえたときだけ入れ替える(大きさがちがうと行ったり来たりするため)
+    const ro = over.getBoundingClientRect(), mid = ro.left + ro.width / 2, fwd = st.el.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (fwd ? e.clientX < mid : e.clientX > mid) return;
+    if (fwd) over.after(st.el); else over.before(st.el);
+  });
+  box.addEventListener('touchmove', e => { if (st && st.on) e.preventDefault(); }, { passive: false });
+  const end = e => {
+    if (!st || (e.pointerId !== undefined && e.pointerId !== st.id)) return;
+    clearTimeout(st.t);
+    if (st.on) {
+      st.el.classList.remove('reord'); box.classList.remove('reording');
+      localStorage.setItem('gencho-order:' + (typeof name === 'function' ? name(st.el) : name), JSON.stringify(siblings(st.el).map(keyOf)));
+      justDragged = Date.now(); draggedEl = st.el; notice('並び順を保存しました');
+    }
+    st = null;
+  };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('click', e => { if (Date.now() - justDragged < 450 && draggedEl && draggedEl.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);   // 並べ替えたあとのボタンは押さない
+  box.addEventListener('contextmenu', e => { if (st && st.on) e.preventDefault(); });
+}
+const orderKey = el => (el.dataset && el.dataset.okey) || el.id || (el.dataset && (el.dataset.tool !== undefined ? 'tool:' + el.dataset.tool : el.dataset.k && 'k:' + el.dataset.k)) || 't:' + (el.firstChild && el.firstChild.nodeType === 1 && el.firstChild.tagName === 'SMALL' ? el.firstChild.textContent : (el.textContent || '').trim().slice(0, 20));
+function orderResetAll() { Object.keys(localStorage).filter(k => k.startsWith('gencho-order:')).forEach(k => localStorage.removeItem(k)); notice('ボタンの並びを初期に戻しました'); }
+function setupReorder() {
+  for (const bar of Object.keys(TOOLBARS)) {
+    const box = $(bar);
+    if (!box) continue;
+    box.querySelectorAll(':scope > .grp > div > *').forEach(el => { if (!el.dataset.okey) el.dataset.okey = orderKey(el) + '#' + [...el.parentNode.children].indexOf(el); });   // 名前が途中で変わるボタンのため、最初の名前で覚える
+    const groups = () => [...box.querySelectorAll(':scope > .grp:not(.g-undo):not(.g-danger)')];
+    orderApply(groups(), bar + ':groups', g => g.firstChild.textContent);
+    reorderable(box, e => { const h = e.target.closest('.grp > small'); const g = h && h.parentNode; return g && g.parentNode === box && !g.classList.contains('g-undo') && !g.classList.contains('g-danger') ? g : null; }, () => groups(), g => g.firstChild.textContent, bar + ':groups');
+    // グループの中のボタン
+    const itemsOf = el => [...el.parentNode.children].filter(c => !c.hidden && c.id !== 'backbtn' && c.id !== 'nextbtn');
+    box.querySelectorAll(':scope > .grp:not(.g-undo):not(.g-danger)').forEach(g => { const f = g.lastChild.firstElementChild; if (f) orderApply(itemsOf(f), bar + ':' + g.firstChild.textContent, orderKey); });
+    reorderable(box, e => { const el = e.target.closest('.grp > div > *'); return el && !el.closest('.g-undo') && !el.closest('.g-danger') && el.parentNode.parentNode.parentNode === box ? el : null; }, el => itemsOf(el), orderKey, el => bar + ':' + el.closest('.grp').firstChild.textContent);
+  }
+}
 function arrangeBars() {
   if ($("#pinbtn")) $("#pinbtn").innerHTML = CAMERA_ICON + "<span>現況写真</span>";
   for (const [bar, groups] of Object.entries(TOOLBARS)) {
@@ -8815,6 +8882,7 @@ function arrangeBars() {
   });
   $$('.bar').forEach(b => b.addEventListener('scroll', fits, { passive: true }));
   window.addEventListener('resize', fits); setInterval(fits, 700); fits();
+  setupReorder();
   setupFocus();
   setupHover();
   setupFitFab();
@@ -10212,6 +10280,10 @@ function dwDown(screen) {
   if (ksMode && ksDoor && dwTool === 'kl') { gesture = { dw: 'doorNew', start: q, moved: false }; return; }
   const door = ksMode && !dwDraft ? ksDoorHit(p, q) : null;
   if (door) { gesture = { dw: 'door', k: door.k, i: door.i, start: q, moved: false }; dwSel = door.k; ksDoorSel = door; dwPanel(); return; }
+  if (!dwDraft && ksMode && dwSel !== null && p.mk && p.mk[dwSel] && p.mk[dwSel].t === 'kb') {   // 選んだ吹き出しの枠の中: ペンで手書き(ふちは動かす)
+    const m = p.mk[dwSel], b = ksBox(p, m), e = 22 / views.note.s;   // ふちは広めに(手書きと動かすの間違いを減らす)
+    if (q.x > b.x + e && q.x < b.x + b.w - e && q.y > b.y + e && q.y < b.y + b.h - e) { gesture = { dw: 'ink', k: dwSel, start: q, moved: false }; return; }
+  }
   const hit = dwDraft ? null : dwPick(q, dwSeg(dwTool) || dwRect(dwTool) || dwTool === 'kz' || dwTool === 'kw');
   if (hit !== null) { ksDoorSel = null; gesture = { dw: 'move', start: q, k: hit, orig: JSON.stringify(p.mk[hit]), moved: false }; dwSel = hit; dwSelNew = false; dwPanel(); return; }
   gesture = { dw: 'tool', start: q, screen };
@@ -10230,6 +10302,17 @@ function dwMove(screen) {
     if (!G.moved) { dwMark(p); G.moved = true; m.pts = dwPts(m); delete m.a; delete m.b; }
     const c = dwSnap ? dwCorner(p, q) : null;
     m.pts[G.vi] = c || q;
+    return;
+  }
+  if (G.dw === 'ink') {
+    const m = p.mk[G.k], k = dwK(p);
+    if (!G.moved) {
+      dwMark(p); G.moved = true;
+      if (!m.bw) { const b = ksBox(p, m); m.bw = Math.round(b.w / k); m.bh = Math.round(b.h / k); }
+      m.ink = m.ink || []; m.ink.push([]);
+    }
+    const s = m.ink[m.ink.length - 1], pt = [+((q.x - m.x) / k).toFixed(2), +((q.y - m.y) / k).toFixed(2)], l = s[s.length - 1];
+    if (!l || Math.hypot(pt[0] - l[0], pt[1] - l[1]) * k * views.note.s >= 1.5) s.push(pt);
     return;
   }
   if (G.dw === 'size') {
@@ -10282,7 +10365,7 @@ function dwUp(screen, tap) {
   const G = gesture; gesture = null;
   const p = pages[cur], q = toWorld(screen, views.note);
   if (G.dw === 'doorNew') return ksDoorTap(p, q);
-  if (G.dw === 'move' || G.dw === 'vert' || G.dw === 'size' || G.dw === 'door') { if (G.moved) save(); dwPanel(); return render(); }
+  if (G.dw === 'move' || G.dw === 'vert' || G.dw === 'size' || G.dw === 'door' || G.dw === 'ink') { if (G.moved) save(); dwPanel(); return render(); }
   if (!dwTool) { dwSel = null; dwPanel(); return render(); }
   if (dwTool === 'ks' || dwTool === 'kz' || dwTool === 'kb' || dwTool === 'kw') return ksUp(p, q, tap);
   if (dwRect(dwTool) && dwHow === 'poly') {
@@ -11071,27 +11154,38 @@ function ksStroke(g, a, b, l, k, p) {
 // 吹き出し: 指す点 a から線を出して、(x, y) に枠
 function ksBalloon(g, m, k) {
   g.font = ksFont(26 * k);
-  const lines = String(m.text || 'コメント').split('\n'), w = Math.max(...lines.map(t => g.measureText(t).width)) + 22 * k, h = lines.length * 34 * k + 16 * k;
+  const empty = !m.text && !(m.ink && m.ink.length), lines = String(m.text || (empty ? 'コメント' : '')).split('\n'), tw = Math.max(...lines.map(t => g.measureText(t).width)) + 22 * k, th = lines.length * 34 * k + 16 * k;
+  const w = m.bw ? Math.max(m.text ? tw : 0, m.bw * k) : tw, h = m.bw ? Math.max(m.text ? th : 0, m.bh * k) : th;   // 手書き用の枠は大きさを決めてある
   g.strokeStyle = '#c62828'; g.lineWidth = 2.5 * k; g.setLineDash([]);
   g.beginPath(); g.moveTo(m.a.x, m.a.y); g.lineTo(m.x, m.y); g.stroke();
   g.fillStyle = '#c62828'; g.beginPath(); g.arc(m.a.x, m.a.y, 5 * k, 0, 7); g.fill();
   g.beginPath(); g.roundRect ? g.roundRect(m.x - w / 2, m.y - h / 2, w, h, 8 * k) : g.rect(m.x - w / 2, m.y - h / 2, w, h);
   g.fillStyle = '#fff'; g.fill(); g.stroke();
-  g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  lines.forEach((t, i) => g.fillText(t, m.x, m.y - h / 2 + 8 * k + 34 * k * (i + 0.5)));
+  g.fillStyle = empty ? '#999' : '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (m.text || empty) lines.forEach((t, i) => g.fillText(t, m.x, m.bw && m.text ? m.y - th / 2 + 8 * k + 34 * k * (i + 0.5) - (h - th) / 2 + 0 : m.y - h / 2 + 8 * k + 34 * k * (i + 0.5)));
+  if (m.ink && m.ink.length) {   // 枠の中の手書き(枠の中心からの位置で持つ)
+    g.save(); g.strokeStyle = '#111'; g.lineWidth = 2.4 * k; g.lineCap = g.lineJoin = 'round';
+    m.ink.forEach(s => {
+      if (!s.length) return;
+      g.beginPath(); g.moveTo(m.x + s[0][0] * k, m.y + s[0][1] * k);
+      if (s.length === 1) g.lineTo(m.x + s[0][0] * k + 0.1, m.y + s[0][1] * k); else for (let i = 1; i < s.length; i++) g.lineTo(m.x + s[i][0] * k, m.y + s[i][1] * k);
+      g.stroke();
+    });
+    g.restore();
+  }
   return { w, h };
 }
 function ksPaint(g, p, m, k) {
   if (m.t === 'ks') {
     if (!STAMPS[m.s]) return;
     drawStampAt(g, STAMPS[m.s], m.x, m.y, KS_S * k * (m.sz || 1), m);
-    if (yoRoll(m.s) && m.w) ksTag(g, (m.s === 'genpan' ? (m.col === 'blue' ? '水色 ' : '白 ') : '') + m.w, m.x, m.y + KS_S * k * (m.sz || 1) * 0.68, k * 0.55 * (m.sz || 1), yoZone(m.s, m.col).color);
+    if (yoRoll(m.s) && m.w) ksTag(g, (m.s === 'genpan' ? (m.col === 'blue' ? '水色 ' : '白 ') : '') + (m.s === 'sheet' && m.ss ? yoSsName(m.ss) : m.w), m.x, m.y + KS_S * k * (m.sz || 1) * 0.68, k * 0.55 * (m.sz || 1), yoZone(m.s, m.col).color);
   }
   else if (m.t === 'kw') yoPaintLayout(g, p, m, k);
   else if (m.t === 'kz') {
     const z = yoZone(m.k, m.col), c = ksCenter(m);
     ksFill(g, m.pts, z, k);
-    ksTag(g, yoName(m.k, m.col, m.w) + (p.mmpp ? ` ${ksArea(p, m).toFixed(1)}㎡` : ''), c.x, c.y, k, z.color);
+    ksTag(g, yoName(m.k, m.col, m.w, m.ss) + (p.mmpp ? ` ${ksArea(p, m).toFixed(1)}㎡` : ''), c.x, c.y, k, z.color);
   } else if (m.t === 'kl') {
     const l = KS_LINES[m.k] || KS_LINES.fence;
     if (l.stage) {
@@ -11130,7 +11224,8 @@ function ksBox(p, m) {
   }
   const c = document.createElement('canvas').getContext('2d');
   c.font = ksFont(26 * k);
-  const lines = String(m.text || 'コメント').split('\n'), w = Math.max(...lines.map(t => c.measureText(t).width)) + 22 * k, h = lines.length * 34 * k + 16 * k;
+  const lines = String(m.text || (m.ink && m.ink.length ? '' : 'コメント')).split('\n'), tw = Math.max(...lines.map(t => c.measureText(t).width)) + 22 * k, th = lines.length * 34 * k + 16 * k;
+  const w = m.bw ? Math.max(m.text ? tw : 0, m.bw * k) : tw, h = m.bw ? Math.max(m.text ? th : 0, m.bh * k) : th;
   return { x: m.x - w / 2, y: m.y - h / 2, w, h };
 }
 // 塗った面は、ふちか真ん中の名前をタップで選ぶ(中には続けてスタンプを押せる)
@@ -11153,7 +11248,7 @@ function ksAdd(p, m) {
 function ksUp(p, q, tap) {
   const d = dwDraft; dwDraft = null;
   if (dwTool === 'kw') return yoUp(p, q, d, tap);
-  const size = id => yoRoll(id) ? { w: yoW, col: yoCol } : id === 'plank' || id === 'kstage' ? { pl: yoPlank } : {};
+  const size = id => id === 'sheet' ? Object.assign({ col: yoCol }, yoSsFields(yoSs)) : yoRoll(id) ? { w: yoW, col: yoCol } : id === 'plank' || id === 'kstage' ? { pl: yoPlank } : {};
   if (dwTool === 'ks') {
     // タップは選んである大きさ。引っ張ったときは、引っ張った長さの大きさ
     if (d && d.a) return ksAdd(p, Object.assign({ t: 'ks', s: ksStamp, x: d.a.x, y: d.a.y, sz: d.sz }, size(ksStamp)));
@@ -11168,7 +11263,7 @@ function ksUp(p, q, tap) {
   }
   if (dwTool === 'kb') {
     const k = dwK(p), a = d ? d.a : q, b = d && d.b ? d.b : { x: q.x + 90 * k, y: q.y - 70 * k };
-    ksAdd(p, { t: 'kb', a, x: b.x, y: b.y, text: '' });
+    ksAdd(p, { t: 'kb', a, x: b.x, y: b.y, text: '', bw: 300, bh: 150, ink: [] });
     dwSel = p.mk.length - 1; dwPanel(); render();
     const inp = $('#kstext'); if (inp) inp.focus();
   }
@@ -11205,7 +11300,7 @@ function ksSelPanel() {
   panel.innerHTML = `<b>${flowEsc(m.t === 'ms' ? '実測' : ksName(m) || dwName(m))}</b> ${val}`
     + (m.t === 'ks' ? ' <button id="kssmall">小さく</button><button id="ksbig">大きく</button>' : '')
     + (m.t === 'ks' && (STAMPS[m.s] || {}).kind === 'pic' ? ' <button id="ksflip">左右反転</button><button id="ksrot">90°回す</button>' : '')
-    + (m.t === 'kb' ? ` <label>コメント <input id="kstext" type="text" maxlength="40" value="${flowEsc(m.text || '')}" placeholder="例: 10時までに搬入"></label>` : '')
+    + (m.t === 'kb' ? ` <label>コメント <input id="kstext" type="text" maxlength="40" value="${flowEsc(m.text || '')}" placeholder="例: 10時までに搬入"></label> <small>枠の中=手書き / ふち=動かす</small> <button id="kbbig">枠を大きく</button><button id="kbsmall">枠を小さく</button><button id="kbundo">1画消す</button><button id="kbclr">手書きを全部消す</button>` : '')
     + (m.t === 'kz' && yoRoll(m.k) ? ' <button id="yo-make">この面を割付</button>' : '')
     + ' <button id="dwdel" class="del">削除</button> <button class="main" id="dwend">完了</button>';
   panel.classList.add('show');
@@ -11214,6 +11309,14 @@ function ksSelPanel() {
   if ($('#ksbig')) $('#ksbig').onclick = () => edit(() => { m.sz = Math.min(4, (m.sz || 1) * 1.25); });
   if ($('#ksflip')) $('#ksflip').onclick = () => edit(() => { m.flip = !m.flip; });
   if ($('#ksrot')) $('#ksrot').onclick = () => edit(() => { m.rot = ((m.rot || 0) + 90) % 360; });
+  const kbFix = () => { if (!m.bw) { const b = ksBox(p, m), k = dwK(p); m.bw = Math.round(b.w / k); m.bh = Math.round(b.h / k); } };
+  if ($('#kbbig')) $('#kbbig').onclick = () => edit(() => { kbFix(); m.bw = Math.min(1200, Math.round(m.bw * 1.25)); m.bh = Math.min(800, Math.round(m.bh * 1.25)); });
+  if ($('#kbsmall')) $('#kbsmall').onclick = () => edit(() => { kbFix(); m.bw = Math.max(120, Math.round(m.bw * 0.8)); m.bh = Math.max(60, Math.round(m.bh * 0.8)); });
+  if ($('#kbundo')) $('#kbundo').onclick = () => edit(() => { if (m.ink) m.ink.pop(); });
+  if ($('#kbclr')) { let armed = 0; $('#kbclr').onclick = () => {   // 消す系は2回押し
+    if (!armed) { armed = 1; $('#kbclr').textContent = 'もう一度押すと全部消えます'; $('#kbclr').classList.add('del'); setTimeout(() => { armed = 0; if ($('#kbclr')) { $('#kbclr').textContent = '手書きを全部消す'; $('#kbclr').classList.remove('del'); } }, 4000); return; }
+    edit(() => { m.ink = []; });
+  }; }
   if ($('#kstext')) $('#kstext').onchange = e => edit(() => { m.text = e.target.value.trim(); });
   $('#dwdel').onclick = () => edit(() => { p.mk.splice(dwSel, 1); dwSel = null; });
   $('#dwend').onclick = () => { dwSel = null; dwPanel(); render(); };
@@ -11261,11 +11364,13 @@ function ksBar() {
       sub = '<div class="row">' + ksOptBtn(lines)
         + (ksLine === 'fence' ? '<small>扉を付ける</small>' + Object.entries(KS_DOORS).map(([id, t]) => `<button data-door="${id}"${ksDoor === id ? ' class="on"' : ''}>${t.name}</button>`).join('') + `<small>${ksDoor ? '仮囲いの線をタップした所に付きます(付けた扉は引っ張って動かせます)' : '選んでから仮囲いをタップ'}</small>` : '<small>始点から終点へ引っ張る</small>') + '</div>';
     }
-    else if (dwTool === 'kb') sub = '<div class="row"><small>指したい所から、吹き出しを置きたい所へ引っ張る(タップでも置けます)</small></div>';
+    else if (dwTool === 'kb') sub = '<div class="row"><small>指したい所から、吹き出しを置きたい所へ引っ張る(タップでも置けます)。置いたあと、枠の中をなぞると手書きできます(枠のふちを持つと動かせます)</small></div>';
     else if (dwTool === 'ms') sub = '<div class="row"><small>始点から引っ張ると寸法が出ます</small></div>';
     bar.innerHTML = '<div class="row main"><button data-k="undo">↶ 戻る</button><button data-k="redo">↷ 進む</button>' + KS_TOOLS.map(([t, n]) => `<button data-tool="${t}"${(dwTool === 'kl' && KS_LINES[ksLine].tape ? 'tape' : dwTool || '') === t ? ' class="on"' : ''}>${n}</button>`).join('')
       + '<span class="gap"></span><button data-k="su">数量表</button><button data-k="info">表題・注意事項</button><button data-k="pdf" class="pdf">A3のPDFを出す</button><button data-k="end" class="end">終了</button></div>' + sub;
   }
+  if (!bar.dataset.reorder) { bar.dataset.reorder = '1'; reorderable(bar, e => e.target.closest('.row.main > button[data-tool]'), el => [...bar.querySelectorAll('.row.main > button[data-tool]')], orderKey, 'ksbar:tools'); }
+  orderApply([...bar.querySelectorAll('.row.main > button[data-tool]')], 'ksbar:tools', orderKey);
   const opener = bar.querySelector('#ks-stmenu');
   if (opener && STAMPS[ksStamp]) {
     opener.append(ksIcon(ksStamp, true), document.createTextNode(`スタンプ一覧 ▾`));
@@ -11421,7 +11526,7 @@ function ksSheet(p) {
   const zones = {}, lines = {}, stamps = {};
   mk.forEach(m => {
     if (m.t === 'kz' || m.t === 'kw') {
-      const id = m.t === 'kw' ? m.mat : m.k, name = yoName(id, m.col, m.w);
+      const id = m.t === 'kw' ? m.mat : m.k, name = yoName(id, m.col, m.w, m.ss);
       const z = zones[name] || (zones[name] = { style: yoZone(id, m.col), area: 0 });
       z.area += p.mmpp ? ksArea(p, m) : 0;
     }
@@ -11485,12 +11590,20 @@ const YO_ROLL = 25;   // 養生テープ1巻(m)
 KS_LINES.tapeG = { name: '養生テープ 緑', color: '#2e9e44', edge: '#14591f', tape: true };
 KS_LINES.tapeW = { name: '養生テープ 白', color: '#ffffff', edge: '#37474f', tape: true };
 const yoRoll = id => id === 'genpan' || id === 'sheet';   // 幅を選ぶ材料
+// ブルーシートの規格(呼び寸法 m)。通販・メーカーの掲載で確認: 1.8×1.8(仕上がり1.71×1.71)・2.7×3.6(2.57×3.44)など。仕上がりは呼びより5%ほど小さい(3.6×5.4・5.4×7.2は目安)
+const YO_SHEETS = [[1800, 1800], [1800, 2700], [2700, 3600], [3600, 3600], [3600, 5400], [5400, 5400], [5400, 7200], [7200, 7200], [7200, 10800]];
+const yoFin = n => ({ 1800: 1710, 2700: 2570, 3600: 3440 })[n] || Math.round(n * 0.955 / 10) * 10;
+const yoSsName = ss => { const [a, b] = String(ss).split('x').map(Number); return `${a / 1000}×${b / 1000}m`; };
+const yoSsFields = ss => { const [a, b] = String(ss).split('x').map(Number); return { w: yoFin(a), sl: yoFin(b), ss }; };
+let yoSs = '3600x5400';
 function yoZone(id, col) {
   const z = KS_ZONES[id] || KS_ZONES.sheet;
   if (id === 'genpan' && col === 'blue') return Object.assign({}, z, { color: '#01579b', fill: '#b3e5fcdd' });
   return z;
 }
-const yoName = (id, col, w) => (KS_ZONES[id] || KS_ZONES.sheet).name + (id === 'genpan' ? (col === 'blue' ? ' 水色' : ' 白') : '') + (yoRoll(id) && w ? ` ${w}` : '');
+const yoName = (id, col, w, ss) => (KS_ZONES[id] || KS_ZONES.sheet).name + (id === 'genpan' ? (col === 'blue' ? ' 水色' : ' 白') : '') + (id === 'sheet' && ss ? ` ${yoSsName(ss)}` : yoRoll(id) && w ? ` ${w}` : '');
+// ブルーシートを割付したとき、1列に何枚つなぐか(重ね代ぶん長さが減る)
+const yoPcs = (len, m) => Math.max(1, Math.ceil((len * 1000 - (m.lap || 100)) / ((m.sl || 5160) - (m.lap || 100)) - 1e-6));
 
 /* ---------- テープ ---------- */
 function yoPaintTape(g, a, b, style, px, k) {
@@ -11599,14 +11712,14 @@ function yoPaintLayout(g, p, m, k) {
     const [c, d] = s.segs.reduce((x, y) => y[1] - y[0] > x[1] - x[0] ? y : x);
     const at = L.back(c + (d - c) * 0.2, (s.a + s.b) / 2);
     g.save(); g.translate(at.x, at.y); if (!L.h) g.rotate(-Math.PI / 2);   // 縦に敷いたときは文字も縦
-    ksTag(g, `${'①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'[i] || i + 1} 幅${s.width}×${s.len.toFixed(2)}m`, 0, 0, k * 0.75, z.color);
+    ksTag(g, `${'①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'[i] || i + 1} 幅${s.width}×${s.len.toFixed(2)}m${m.mat === 'sheet' ? ' ' + yoPcs(s.len, m) + '枚' : ''}`, 0, 0, k * 0.75, z.color);
     g.restore();
   });
   // まとめの札は面の上の外側(1枚ごとの札と重ねない)
-  ksTag(g, `${yoName(m.mat, m.col, m.w)}  テープ${L.tape.toFixed(1)}m`, dwCenter({ pts: m.pts }).x, Math.min(...m.pts.map(v => v.y)) - 26 * k, k * 0.9, z.color);
+  ksTag(g, `${yoName(m.mat, m.col, m.w, m.ss)}  テープ${L.tape.toFixed(1)}m`, dwCenter({ pts: m.pts }).x, Math.min(...m.pts.map(v => v.y)) - 26 * k, k * 0.9, z.color);
 }
 function yoNew(pts) {
-  return { t: 'kw', pts, mat: yoMat, col: yoCol, w: yoW, lap: yoLap, tape: yoTape, tw: yoTw, edge: yoEdge, dir: '' };
+  return Object.assign({ t: 'kw', pts, mat: yoMat, col: yoCol, w: yoW, lap: yoLap, tape: yoTape, tw: yoTw, edge: yoEdge, dir: '' }, yoMat === 'sheet' ? yoSsFields(yoSs) : {});
 }
 // ペンを離したとき: 引っ張れば四角、塗った面の中をタップすればその形
 function yoUp(p, q, d, tap) {
@@ -11635,7 +11748,7 @@ function yoUp(p, q, d, tap) {
 function yoFromZone(p, i) {
   const m = p.mk[i];
   dwMark(p);
-  p.mk[i] = Object.assign(yoNew(m.pts), { mat: m.k, col: m.col || yoCol, w: m.w || yoW });
+  p.mk[i] = Object.assign(yoNew(m.pts), { mat: m.k, col: m.col || yoCol, w: m.w || yoW }, m.k === 'sheet' ? yoSsFields(m.ss || yoSs) : {});
   save(); dwPanel(); render();
 }
 
@@ -11649,7 +11762,7 @@ function yoPanel(p, m, edit) {
   panel.innerHTML = `<b>養生の割付</b> ${L ? `${L.strips.length}枚 / 敷く長さ${L.total.toFixed(1)}m / テープ${L.tape.toFixed(1)}m(${YO_ROLL}m巻${Math.ceil(L.tape / YO_ROLL)}巻)` : ''}`
     + (yoRect(m) ? ` <label>部屋寸 <input id="yo-w" type="number" inputmode="numeric" value="${W}"> × <input id="yo-h" type="number" inputmode="numeric" value="${H}">mm</label>` : '')
     + yoPick('材料', 'mat', [['genpan', '原反'], ['sheet', 'ブルーシート']], m.mat)
-    + yoPick('幅', 'w', [[1800, '1800'], [900, '900']], m.w)
+    + (m.mat === 'sheet' ? yoPick('大きさ(仕上がり約' + (yoFin(+(m.ss || yoSs).split('x')[0]) / 1000).toFixed(2) + '×' + (yoFin(+(m.ss || yoSs).split('x')[1]) / 1000).toFixed(2) + 'm)', 'ss', YO_SHEETS.map(([a, b]) => [a + 'x' + b, yoSsName(a + 'x' + b)]), m.ss || '') : yoPick('幅', 'w', [[1800, '1800'], [900, '900']], m.w))
     + (m.mat === 'genpan' ? yoPick('色', 'col', [['white', '白'], ['blue', '水色']], m.col) : '')
     + yoPick('テープ', 'tape', [['tapeG', '緑'], ['tapeW', '白']], m.tape)
     + yoPick('', 'tw', [[50, '50'], [25, '25']], m.tw)
@@ -11660,8 +11773,10 @@ function yoPanel(p, m, edit) {
   panel.querySelectorAll('[data-yo]').forEach(b => b.onclick = () => edit(() => {
     const key = b.dataset.yo, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
     m[key] = v;
+    if (key === 'ss') Object.assign(m, yoSsFields(v));
+    if (key === 'mat') { if (v === 'sheet') Object.assign(m, yoSsFields(m.ss || yoSs)); else { delete m.sl; delete m.ss; if (m.w !== 1800 && m.w !== 900) m.w = 1800; } }
     // 次に置く分も同じ指定にする
-    if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') yoTape = v; else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
+    if (key === 'ss') yoSs = v; else if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') yoTape = v; else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
     ksBar();
   }));
   for (const [id, horiz] of [['#yo-w', true], ['#yo-h', false]]) if ($(id)) $(id).onchange = e => {
@@ -11683,7 +11798,7 @@ function yoBarRow(kind) {
   return '<div class="row">' + ksOptBtn(yoOpt(kind)) + (hint ? '<small>' + hint + '</small>' : '') + '</div>';
 }
 function yoApply(key, v) {
-  if (key === 'mat') yoMat = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') { yoTape = v; if (dwTool === 'kl') ksLine = v; } else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
+  if (key === 'mat') yoMat = v; else if (key === 'ss') yoSs = v; else if (key === 'w') yoW = v; else if (key === 'col') yoCol = v; else if (key === 'tape') { yoTape = v; if (dwTool === 'kl') ksLine = v; } else if (key === 'tw') yoTw = v; else if (key === 'edge') yoEdge = v; else yoLap = v;
 }
 function yoBarBind(bar) {
   bar.querySelectorAll('[data-yb]').forEach(b => b.onclick = () => {
@@ -11696,12 +11811,12 @@ const YO_MAT = { genpan: '原反ロール', sheet: 'ブルーシート' }, YO_CO
 const yoG = (label, key, list, cur) => ({ label, items: list.map(([v, n]) => ({ n, on: String(cur) === String(v), set: () => yoApply(key, v) })) });
 function yoOpt(kind) {
   const tape = [yoG('テープの色', 'tape', [['tapeG', '緑'], ['tapeW', '白']], yoTape), yoG('テープの幅', 'tw', [[50, '50mm'], [25, '25mm']], yoTw)];
-  const size = mat => [yoG('幅', 'w', [[1800, '1800mm'], [900, '900mm']], yoW)].concat(mat === 'genpan' ? [yoG('色', 'col', [['white', '白'], ['blue', '水色']], yoCol)] : []);
+  const size = mat => [mat === 'sheet' ? yoG('シートの大きさ(呼び寸法) 仕上がり約' + (yoFin(+yoSs.split('x')[0]) / 1000).toFixed(2) + '×' + (yoFin(+yoSs.split('x')[1]) / 1000).toFixed(2) + 'm', 'ss', YO_SHEETS.map(([a, b]) => [a + 'x' + b, yoSsName(a + 'x' + b)]), yoSs) : yoG('幅', 'w', [[1800, '1800mm'], [900, '900mm']], yoW)].concat(mat === 'genpan' ? [yoG('色', 'col', [['white', '白'], ['blue', '水色']], yoCol)] : []);
   if (kind === 'kw') return () => ({ title: '割付の設定',
-    summary: `${YO_MAT[yoMat]}${yoMat === 'genpan' ? ' ' + YO_COL[yoCol] : ''} ${yoW}mm ｜ テープ ${YO_TAPE[yoTape]} ${yoTw}mm ｜ 周り${yoEdge === 'on' ? 'あり' : 'なし'} ｜ 重ね代 ${yoLap}mm`,
+    summary: `${YO_MAT[yoMat]}${yoMat === 'genpan' ? ' ' + YO_COL[yoCol] : ''} ${yoMat === 'sheet' ? yoSsName(yoSs) : yoW + 'mm'} ｜ テープ ${YO_TAPE[yoTape]} ${yoTw}mm ｜ 周り${yoEdge === 'on' ? 'あり' : 'なし'} ｜ 重ね代 ${yoLap}mm`,
     groups: [yoG('材料', 'mat', [['genpan', '原反ロール'], ['sheet', 'ブルーシート']], yoMat)].concat(size(yoMat), tape, [yoG('周りのテープ', 'edge', [['on', 'あり'], ['off', 'なし']], yoEdge), yoG('重ね代', 'lap', [[50, '50mm'], [100, '100mm'], [150, '150mm']], yoLap)]) });
   if (kind === 'tape') return () => ({ title: 'テープの設定', summary: `テープ ${YO_TAPE[yoTape]} ${yoTw}mm`, groups: tape });
-  return () => ({ title: '幅・色の設定', summary: `${kind === 'genpan' ? YO_COL[yoCol] + ' ' : ''}幅 ${yoW}mm`, groups: size(kind) });
+  return () => ({ title: kind === 'sheet' ? 'シートの大きさ' : '幅・色の設定', summary: kind === 'sheet' ? `シート ${yoSsName(yoSs)}` : `${kind === 'genpan' ? YO_COL[yoCol] + ' ' : ''}幅 ${yoW}mm`, groups: size(kind) });
 }
 
 </script>
@@ -11710,11 +11825,11 @@ function yoOpt(kind) {
    巻きの長さ・板の寸法は通販の掲載で調べた一般的な値(目安)。現場で使う品で違うことがある */
 let yoMw = 550;   // マスカーの幅
 const SU_SPEC = {   // 養生材の一般的な規格
-  genpan: '幅900・1800 × 100m巻', sheet: '幅900・1800 × 100m巻',
-  masker: '幅550・1100・1800・2100 × 25m巻', plaveni: '910×1820 厚2.5ほか', aoveni: '900×1800(910×1820)厚3', tape: '幅25・50 × 25m巻(50mmは1箱30巻)'
+  genpan: '幅900・1800 × 100m巻', sheet: '呼び1.8×1.8〜7.2×10.8m(仕上がりは約5%小さい)',
+  masker: '幅550・1100・1800・2100 × 25m巻', plaveni: '910×1820(3×6) 厚2.5・3・4・6', aoveni: '910×1820(3×6)厚3・4', tape: '幅25・50 × 25m巻(50mmは1箱30巻)'
 };
 const SU_ROLL = { sheet: 100, genpan: 100, masker: 25, tape: 25 };
-const SU_BOARD = { plaveni: [910, 1820], aoveni: [900, 1800] };
+const SU_BOARD = { plaveni: [910, 1820], aoveni: [910, 1820] };
 const SU_STAMP = {   // 仮設材の単位と規格
   worker: ['人'], guard: ['人'], fireman: ['人'],
   ladder: ['台'], tatsuuma: ['台'], tower: ['台'], scaffold: ['か所'], lift: ['台'], cart: ['台'], vac: ['台'], lamp: ['台'], power: ['か所'],
@@ -11729,8 +11844,8 @@ const SU_CHOICE = {
   ladder: ['3尺', '4尺', '5尺', '6尺', '7尺', '8尺', '10尺'], tatsuuma: ['高さ0.6m前後', '高さ0.9m前後', '高さ1.2m前後'],
   reel: ['10m', '20m', '30m', '50m'], blower: ['φ200', 'φ300'], duct: ['φ200 長さ5m', 'φ300 長さ5m'],
   cart: ['平台車', 'かご台車', 'ボード台車'],
-  plaveni: ['910×1820 厚2.5', '910×1820 厚3', '910×1820 厚4', '910×1820 厚5'],
-  aoveni: ['900×1800 厚3', '910×1820 厚3', '910×1820 厚4']
+  plaveni: ['910×1820 厚2.5', '910×1820 厚3', '910×1820 厚4', '910×1820 厚6'],
+  aoveni: ['910×1820 厚3', '910×1820 厚4', '900×1800 厚3']
 };
 const suHome = () => pages[0];
 const suSet = () => (suHome().ks || {}).su || {};
@@ -11748,16 +11863,20 @@ function suRows() {
     if (m.t === 'ks' && STAMPS[m.s]) {
       if (m.s === 'plank') return addPlank(m.pl || 4, 1);
       if (m.s === 'kstage') { stageLadders += 2; return addPlank(m.pl || 4, 1); }
-      const roll = yoRoll(m.s) && m.w, key = roll ? `${m.s}|${m.col}|${m.w}` : m.s;
-      add(stamp, key, { id: m.s, name: roll ? yoName(m.s, m.col, m.w) : STAMPS[m.s].name, n: 0 }).n++;
+      const roll = yoRoll(m.s) && m.w, key = roll ? `${m.s}|${m.col}|${m.w}|${m.ss || ''}` : m.s;
+      add(stamp, key, { id: m.s, name: roll ? yoName(m.s, m.col, m.w, m.ss) : STAMPS[m.s].name, n: 0 }).n++;
       return;
     }
     if (!p.mmpp) return;
     if (m.t === 'kz' || m.t === 'kw') {
-      const id = m.t === 'kw' ? m.mat : m.k, w = yoRoll(id) ? m.w || 1800 : 0, name = yoName(id, m.col, w);
-      const z = add(zone, name, { id, name, w, area: 0, len: 0, sheets: 0 });
+      const id = m.t === 'kw' ? m.mat : m.k, w = yoRoll(id) ? m.w || 1800 : 0, name = yoName(id, m.col, w, m.ss);
+      const z = add(zone, name, { id, name, w, ss: m.ss, sl: m.sl, area: 0, len: 0, sheets: 0, pcs: 0 });
       z.area += ksArea(p, m);
-      if (yoRoll(id)) z.len += yoLayout(p, m.t === 'kw' ? m : { pts: m.pts, mat: id, w, lap: yoLap, edge: 'off', dir: '' }).total;
+      if (yoRoll(id)) {
+        const mm = m.t === 'kw' ? m : { pts: m.pts, mat: id, w, sl: m.sl, lap: yoLap, edge: 'off', dir: '' }, L = yoLayout(p, mm);
+        z.len += L.total;
+        if (id === 'sheet' && m.ss) z.pcs += L.strips.reduce((s, t) => s + (t.len > 0 ? yoPcs(t.len, mm) : 0), 0);
+      }
       if (SU_BOARD[id]) {
         const [a, b] = (suSet()[id] || '').startsWith('910') ? [910, 1820] : SU_BOARD[id];
         if (yoRect(m)) {   // 四角は敷き並べた枚数(向きは少ない方)
@@ -11780,7 +11899,8 @@ function suRows() {
   const rows = [], row = (group, name, spec, qty, unit, order = '', note = '', key = '') => rows.push({ group, name, spec: key && SU_CHOICE[key] ? set[key] || '未指定' : spec, qty, unit, order, note, key: SU_CHOICE[key] ? key : '' });
   const rolls = (len, roll, u) => `${Math.ceil(len * more / roll - 1e-6)}${u}`;
   Object.values(zone).filter(z => KS_ZONES[z.id].yojo).forEach(z => {
-    if (yoRoll(z.id)) row('養生材', z.name, `幅${z.w} × ${SU_ROLL[z.id]}m巻`, suF(z.len), 'm', rolls(z.len, SU_ROLL[z.id], '本'), `面積${suF(z.area)}㎡`);
+    if (z.id === 'sheet' && z.ss) row('養生材', z.name, `呼び${yoSsName(z.ss)}(仕上がり約${(z.w / 1000).toFixed(2)}×${(z.sl / 1000).toFixed(2)}m)`, String(z.pcs), '枚', `${Math.ceil(z.pcs * more - 1e-6)}枚`, `面積${suF(z.area)}㎡ 重ね代込み`);
+    else if (yoRoll(z.id)) row('養生材', z.name, `幅${z.w} × ${SU_ROLL[z.id]}m巻`, suF(z.len), 'm', rolls(z.len, SU_ROLL[z.id], '本'), `面積${suF(z.area)}㎡`);
     else if (SU_BOARD[z.id]) row('養生材', z.name, '', String(z.sheets), '枚', `${Math.ceil(z.sheets * more - 1e-6)}枚`, `面積${suF(z.area)}㎡`, z.id);
     else row('養生材', z.name + '(面)', SU_SPEC[z.id] || '', suF(z.area), '㎡');
   });
@@ -11817,7 +11937,7 @@ function suTable() {
       : '<p>まだ何も置かれていません。スタンプ・色・割付・テープを置くと、ここに数が出ます</p>')
     + `<p class="small">${suNote()}</p>`
     + '<details><summary>養生材の一般的な規格</summary><table>'
-    + [['原反ロール', SU_SPEC.genpan], ['ブルーシート原反', SU_SPEC.sheet], ['マスカー', SU_SPEC.masker], ['プラベニヤ', SU_SPEC.plaveni], ['青ベニヤ', SU_SPEC.aoveni], ['養生テープ(パイオラン)', SU_SPEC.tape]].map(([n, v]) => `<tr><td>${n}</td><td>${v}</td></tr>`).join('')
+    + [['原反ロール', SU_SPEC.genpan], ['ブルーシート(規格品)', SU_SPEC.sheet], ['マスカー', SU_SPEC.masker], ['プラベニヤ', SU_SPEC.plaveni], ['青ベニヤ', SU_SPEC.aoveni], ['養生テープ(パイオラン)', SU_SPEC.tape]].map(([n, v]) => `<tr><td>${n}</td><td>${v}</td></tr>`).join('')
     + '</table></details>'
     + `<div class="btns"><button id="su-close">閉じる</button>${rows.length ? '<button id="su-pdf" class="main">数量表をPDF</button>' : ''}</div></div>`;
   document.body.append(box);
@@ -12706,11 +12826,12 @@ async function flowHome() {
     + '<button class="big" data-new="measure"><b>測って描く</b><span>図面がない現場。写真とメモを取り、手描きで平面図を作ります。</span></button>'
     + '<button class="big" data-new="pdf"><b>図面をもらって拾う</b><span>元請から図面が届いている現場。読み込んで、書き足して数量を拾います。</span></button>'
     + '</div><form id="flowform" hidden><label>現場名<input id="flowname" type="text" maxlength="40" placeholder="例: 〇〇ビル5階" autocomplete="off"></label><button type="submit">始める</button></form>'
-    + '<p><button id="flowbring" class="big">ほかの入口から図面を持ってくる</button></p><h2>続きから</h2>' + (rows || '<p class="none">まだありません</p>') + '</div>';
+    + '<p><button id="flowbring" class="big">ほかの入口から図面を持ってくる</button> <button id="orderreset">ボタンの並びを初期に戻す</button></p><h2>続きから</h2>' + (rows || '<p class="none">まだありません</p>') + '</div>';
   home.hidden = false;
   $('#flowfull').onclick = () => flowSet(false);
   $('#flowtop').onclick = flowEntrance;
   $('#flowbring').onclick = openBring;
+  $('#orderreset').onclick = () => { orderResetAll(); setTimeout(() => location.reload(), 900); };
   let kind = 'measure';
   home.querySelectorAll('[data-new]').forEach(b => b.onclick = () => {
     kind = b.dataset.new;
