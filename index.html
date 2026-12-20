@@ -428,6 +428,29 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #entrance button{width:100%;min-height:84px;padding:13px 16px;font-size:19px;font-weight:bold;border:2px solid #4fd1b5;border-radius:18px;background:#4fd1b5;color:#0b1a30}
 #entrance button small{display:block;font-size:12px;font-weight:normal;margin-top:3px}
 #entrance #enterfull{background:transparent;color:#fff}
+#revpop{position:fixed;inset:0;z-index:8;background:rgba(12,28,48,.45);display:flex;align-items:center;justify-content:center;padding:14px}
+#revpop .card{background:#fff;color:#14213d;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:16px 18px;max-width:980px;width:100%;max-height:100%;overflow:auto}
+#revpop .rvhead{display:flex;align-items:center;gap:10px}#revpop .rvhead h3{flex:1;margin:0;font-size:19px}
+#revpop .rvnote{font-size:14px;color:#334155;margin:10px 0}
+#revpop .rvbtns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#revpop button,#revpop .fbtn{min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;display:inline-flex;align-items:center;cursor:pointer;font-size:15px}
+#revpop .fbtn.main{background:#17365d;color:#fff;border-color:#17365d}
+#revpop button.on{background:#e7eef8!important;color:#17365d!important;border-color:#17365d;font-weight:bold}
+#wspop{position:fixed;inset:0;z-index:8;background:rgba(12,28,48,.45);display:flex;align-items:center;justify-content:center;padding:14px}
+#wspop .card{background:#fff;color:#14213d;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.35);padding:14px 16px;max-width:1300px;width:100%;max-height:100%;overflow:auto}
+#wspop .wshead{display:flex;align-items:center;gap:8px;margin-bottom:8px}#wspop .wshead h3{flex:1;margin:0;font-size:19px}
+#wspop button{min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#14213d;font-size:15px;cursor:pointer}
+#wspop button.main{background:#17365d;color:#fff;border-color:#17365d}
+#wspop .wsimg{border:1px solid #e2e8f0}
+#revpop .rvlegend{font-size:14px}#revpop .rvlegend span{font-weight:bold}
+#revpop .r{color:#dc2626}#revpop .b{color:#1d4ed8}#revpop .g{color:#6b7280}
+#revpop h4{margin:12px 0 6px}
+#revpop table{width:100%;border-collapse:collapse;font-size:14px}
+#revpop th{background:#eef2f7;text-align:left;padding:7px;font-size:13px;color:#5b6676}
+#revpop td{padding:7px;border-top:1px solid #e2e8f0}#revpop td.n{text-align:right;font-variant-numeric:tabular-nums}
+#revpop td.up{color:#1d4ed8;font-weight:bold}#revpop td.down{color:#b91c1c;font-weight:bold}
+#revpop td button{min-height:38px;font-size:13px}
+#revpop .rvnone{color:#5b6676;font-size:14px}
 #entrance #entersf{background:transparent;color:#fff;border-color:#94a3b8}
 #sitefile{position:fixed;inset:0;z-index:9;background:#eef2f7;color:#14213d;display:flex;flex-direction:column}
 #sitefile[hidden]{display:none}
@@ -4268,6 +4291,7 @@ function exportAll() {
   }
   sheets.push(...checkSheets());
   sheets.push(...minutesSheets());
+  if (typeof hwSheetsAll === 'function') sheets.push(...hwSheetsAll());   // 壁ごとの割付図(LGS・PB)
   sheets.push(...pinSheets());   // 写真帳(分類・撮った向き付き)
   // 書き込みページは、何か書いてあるものだけ
   const notes = pages.filter(p => !p.grid || p.strokes.length);
@@ -10140,27 +10164,70 @@ function paintHiroi(g, p) {
   }
 }
 
-/* 吸い付き: 前の壁の端 → 水平・垂直 */
-function hwSnap(q, from) {
+/* 図面の壁の線に吸い付く(2026-12-20 改善提案 第4弾 目玉③)
+   図面の壁は2本線。タップの近くで、横(縦)に長く続く線を探し、2本が壁の厚さ(40〜300mm)の間隔で並んでいれば
+   その真ん中(壁芯)へ、1本だけなら線の上へ寄せる。返すのは寄せた座標だけ(x・yのどちらか片方のこともある) */
+function hwPdfLines(p, q) {
+  const R = typeof dwRaster === 'function' && p.src ? dwRaster(p) : null;
+  if (!R) return {};
+  const { f, w, h, dark } = R, cx = Math.round(q.x * f), cy = Math.round(q.y * f);
+  const rad = Math.max(6, Math.round(22 / views.note.s * f)), need = Math.max(5, Math.round(rad * 0.7));
+  const x0 = Math.max(0, cx - rad), x1 = Math.min(w - 1, cx + rad), y0 = Math.max(0, cy - rad), y1 = Math.min(h - 1, cy + rad);
+  const mmPerPx = p.mmpp ? p.mmpp / f : 0;
+  const bands = (lo, hi, runAt) => {   // 長い線のある行(列)を、ひと続きごとにまとめて中心を出す
+    const out = []; let s = null;
+    for (let i = lo; i <= hi + 1; i++) {
+      const ok = i <= hi && runAt(i) >= need;
+      if (ok && s === null) s = i;
+      if (!ok && s !== null) { out.push((s + i - 1) / 2); s = null; }
+    }
+    return out;
+  };
+  const rowRun = y => { let run = 0, best = 0; for (let x = x0; x <= x1; x++) { run = dark[y * w + x] ? run + 1 : 0; if (run > best) best = run; } return best; };
+  const colRun = x => { let run = 0, best = 0; for (let y = y0; y <= y1; y++) { run = dark[y * w + x] ? run + 1 : 0; if (run > best) best = run; } return best; };
+  const pick = (list, c) => {
+    if (!list.length) return null;
+    let best = null;   // 壁の2本線の真ん中(探す範囲の中で、いちばん近い壁)
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const gap = list[j] - list[i], mm = gap * mmPerPx, mid = (list[i] + list[j]) / 2;
+      const okGap = mmPerPx ? mm >= 40 && mm <= 300 : gap >= 4 && gap <= rad;
+      if (okGap && j === i + 1 && (best === null || Math.abs(mid - c) < Math.abs(best - c))) best = mid;   // となり合う2本だけを壁とみる
+    }
+    if (best !== null) return best + 0.5;
+    return list.reduce((a, b) => Math.abs(b - c) < Math.abs(a - c) ? b : a) + 0.5;   // 1本だけなら、その線の上
+  };
+  const by = pick(bands(y0, y1, rowRun), cy), bx = pick(bands(x0, x1, colRun), cx);
+  const out = {};
+  if (by !== null) out.y = by / f;
+  if (bx !== null) out.x = bx / f;
+  return out;
+}
+/* 吸い付き: 前の壁の端 → 水平・垂直 → 図面の壁の線(pdf=false のときは前の壁の端だけ) */
+function hwSnap(q, from, pdf = true) {
   const p = pages[cur], tol = 16 / views.note.s;
   let best = null, d = tol;
   (p.hw || []).forEach(w => [w.a, w.b].forEach(e => { const k = Math.hypot(e.x - q.x, e.y - q.y); if (k < d) { d = k; best = e; } }));
   if (best) return { x: best.x, y: best.y };
+  if (!pdf) return q;
+  const usePdf = hiroiSet.pdf !== false && p.src;
   if (from) {
     const ang = Math.abs(Math.atan2(q.y - from.y, q.x - from.x) * 180 / Math.PI);
     if (hiroiSet.snap === false) return q;
-    if (ang < 4 || ang > 176) return { x: q.x, y: from.y };
-    if (Math.abs(ang - 90) < 4) return { x: from.x, y: q.y };
+    if (ang < 4 || ang > 176) { const s = usePdf ? hwPdfLines(p, { x: q.x, y: from.y }) : {}; return { x: s.x !== undefined ? s.x : q.x, y: from.y }; }   // 横の壁: 終わりを縦の壁の芯へ
+    if (Math.abs(ang - 90) < 4) { const s = usePdf ? hwPdfLines(p, { x: from.x, y: q.y }) : {}; return { x: from.x, y: s.y !== undefined ? s.y : q.y }; }
+    return q;
   }
-  return q;
+  if (!usePdf) return q;
+  const s = hwPdfLines(p, q);
+  return s.x === undefined && s.y === undefined ? q : { x: s.x !== undefined ? s.x : q.x, y: s.y !== undefined ? s.y : q.y };
 }
 function hwTraceEnd(q, a) {
-  const end = hwSnap(q);                    // 前の壁の端に吸い付く
+  const end = hwSnap(q, undefined, false);                    // 前の壁の端に吸い付く
   if (end !== q) return end;
   if (hiroiSet.snap === false) return q;
-  const ang = Math.abs(Math.atan2(q.y - a.y, q.x - a.x) * 180 / Math.PI);
-  if (ang < 15 || ang > 165) return { x: q.x, y: a.y };
-  if (Math.abs(ang - 90) < 15) return { x: a.x, y: q.y };
+  const ang = Math.abs(Math.atan2(q.y - a.y, q.x - a.x) * 180 / Math.PI), p = pages[cur], usePdf = hiroiSet.pdf !== false && p.src;
+  if (ang < 15 || ang > 165) { const s = usePdf ? hwPdfLines(p, { x: q.x, y: a.y }) : {}; return { x: s.x !== undefined ? s.x : q.x, y: a.y }; }
+  if (Math.abs(ang - 90) < 15) { const s = usePdf ? hwPdfLines(p, { x: a.x, y: q.y }) : {}; return { x: a.x, y: s.y !== undefined ? s.y : q.y }; }
   return q;
 }
 function hwPick(q) {
@@ -10218,7 +10285,7 @@ function hiroiUp(screen, tap) {
   }
   if (tap && !(hwDraft && hwDraft.page === cur && !hwDraft.drag)) {
     // 壁の端をタップしたら、そこから次の壁を始める(選ぶのは壁の途中をタップしたとき)
-    const end = hwSnap(q), atEnd = end !== q;
+    const end = hwSnap(q, undefined, false), atEnd = end !== q;
     const k = atEnd ? null : hwPick(q);
     if (k !== null) { hwSel = k; hwDraft = null; showHiroiPanel(); return render(); }
     hwSel = null;
@@ -10356,7 +10423,7 @@ function showHiroiPanel() {
       <label>H <input id="hwdh" type="number" value="${w.dh}" style="width:70px"></label>
       <button class="main" id="hwok">決定</button>
       <span class="hwres">スタッド <b>${c.studs}</b>本・ランナー <b>${hwRunTxt(c.runner)}・PB <b>${c.pb.toFixed(1)}</b>㎡(約${c.sheets}枚)${c.doors ? `・開口補強 <b>${c.doors}</b>か所` : ''}</span>
-      <button id="hwdel">削除</button><button id="hwclose">閉じる</button>${hwSpecBar(w)}${hwTotal(p)}`;
+      <button id="hwsheet">割付図</button><button id="hwdel">削除</button><button id="hwclose">閉じる</button>${hwSpecBar(w)}${hwTotal(p)}`;
     panel.classList.add('show');
     hwSpecBind(panel, s => { hwMark(p); Object.assign(w, s); hiroiSet = Object.assign({}, hiroiSet, s); save(); showHiroiPanel(); render(); });
     $('#hwok').onclick = () => {
@@ -10372,6 +10439,7 @@ function showHiroiPanel() {
     };
     $('#hwdel').onclick = () => { hwMark(p); p.hw.splice(hwSel, 1); hwSel = null; save(); showHiroiPanel(); render(); };
     $('#hwclose').onclick = () => { hwSel = null; showHiroiPanel(); render(); };
+    $('#hwsheet').onclick = openWallSheet;
     return resize();
   }
   const s = Object.assign({}, hiroiSet, { H: hiroiSet.H || ch });
@@ -10380,18 +10448,20 @@ function showHiroiPanel() {
     <span>${how === 'trace' ? '始点にペンを当てて引っ張る(スタッドが順に置かれます)' : hwDraft && hwDraft.page === cur ? '終点をタップ' : '始点をタップ→終点をタップ'}</span>
     ${hiroiSelects(s)}
     <label><input id="hwsnap" type="checkbox"${hiroiSet.snap === false ? '' : ' checked'}> 水平・垂直に補正</label>
+    <label title="図面の壁の2本線の真ん中(壁芯)に寄せます"><input id="hwpdf" type="checkbox"${hiroiSet.pdf === false ? '' : ' checked'}> 図面の壁に吸着</label>
     <span class="scalebadge${p.scaleBy ? ' auto' : p.mmpp ? '' : ' none'}">${scaleText(p)}</span><button id="hwscale">縮尺合わせ</button>
-    <button id="hwcount">数量表</button><button class="main" id="hwend">完了</button>${hwSpecBar(s)}${hwTotal(p)}`;
+    <button id="hwcount">数量表</button><button id="hwrev">図面の差し替え・比較</button><button class="main" id="hwend">完了</button>${hwSpecBar(s)}${hwTotal(p)}`;
   panel.classList.add('show');
   hwSpecBind(panel, v => { hiroiSet = Object.assign({}, hiroiSet, v); save(); showHiroiPanel(); });
   panel.querySelectorAll('select, input').forEach(el => el.onchange = () => {
     const v = readSelects();
     if (!(v.H >= 100 && v.H <= 20000)) return say('高さは100〜20000mmで入れてください');
-    hiroiSet = Object.assign(v, { snap: $('#hwsnap').checked, how: hiroiSet.how }); save(); showHiroiPanel();
+    hiroiSet = Object.assign(v, { snap: $('#hwsnap').checked, pdf: $('#hwpdf').checked, how: hiroiSet.how }); save(); showHiroiPanel();
   });
   panel.querySelectorAll('[data-how]').forEach(b => b.onclick = () => { hiroiSet.how = b.dataset.how; hwDraft = null; save(); showHiroiPanel(); render(); });
   $('#hwscale').onclick = () => setHiroi('scale');
   $('#hwcount').onclick = showHiroiCounts;
+  $('#hwrev').onclick = openRevise;
   $('#hwend').onclick = () => setHiroi(null);
   resize();
 }
@@ -10431,6 +10501,8 @@ function showHiroiCounts() {
   box.onclick = e => { if (e.target === box) closeCounts(); };
   document.body.appendChild(box);
   $('#countclose').onclick = closeCounts;
+  $('#countclose').insertAdjacentHTML('beforebegin', '<button id="countrev">図面の差し替え・比較</button> ');
+  $('#countrev').onclick = openRevise;
   box.querySelectorAll('.hwgo').forEach(tr => tr.onclick = () => { closeCounts(); hwGoto(+tr.dataset.pg, +tr.dataset.w); });
   if (list.length) box.querySelector('h3').insertAdjacentHTML('afterend', '<p class="hwgohint">行を押すと、図面のその壁へ移って光ります</p>');
 }
@@ -14243,6 +14315,294 @@ async function sfBundle(name) {
 
 </script>
 <script>
+/* ---------- 図面の差し替え・比較(2026-12-20 改善提案 第4弾 目玉②) ----------
+   元請から改訂図面が届いたら、今のページの図面だけを入れ替える(拾った線・壁はそのまま残す)。
+   ・重ねて比べる: 旧図にしかない線=赤(消えた)、新図にしかない線=青(増えた)、両方=灰
+   ・差し替えた時の数量を「旧」として覚え、拾い直した後の数量との差を「変更数量」に出す
+   ・増えた分は、現場ファイルの「追加工事」(A-001…)へそのまま送れる */
+const revKey = r => `${r.trade}|${r.item}|${r.spec}|${r.unit}`;
+function revSums(rows) {
+  const out = {};
+  rows.forEach(r => { const k = revKey(r); (out[k] = out[k] || { trade: r.trade, item: r.item, spec: r.spec, unit: r.unit, qty: 0 }).qty += parseFloat(r.qty) || 0; });
+  return out;
+}
+const revDay = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}`; };
+
+// ファイルを、ページの画像に(PDFは全ページ、写真は1枚)
+async function revFileImages(file) {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise, out = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n), one = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 2000 / Math.max(one.width, one.height) });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      out.push(c.toDataURL('image/jpeg', 0.9));
+    }
+    return out;
+  }
+  const url = URL.createObjectURL(file), img = await loadImage(url), k = Math.min(1, 2000 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  return [c.toDataURL('image/jpeg', 0.9)];
+}
+
+// 差し替える(今のページ)
+async function revReplace(file) {
+  const p = pages[cur];
+  if (!p || !p.src) return say('図面のページを開いてから差し替えてください');
+  let list;
+  try { list = await revFileImages(file); } catch (e) { return say('ファイルを開けませんでした。' + (e.message || e)); }
+  const nth = pages.filter(x => x.src).indexOf(p);
+  const src = list[Math.min(Math.max(nth, 0), list.length - 1)];
+  const img = await loadImage(src);
+  const a0 = p.w / p.h, a1 = img.width / img.height;
+  const base = revSums(hiroiRows());
+  p.rev = { oldSrc: p.src, date: revDay(), name: file.name, base };
+  p.src = src; p.img = img; p._ras = null; p._cmpImg = null; p.cmp = true;
+  save(); render();
+  if (Math.abs(a0 - a1) / a0 > 0.02) notice('新しい図面は用紙の縦横の比率が少し違います。重ねた時にずれる所があれば、拾い直してください');
+  openRevise();
+}
+// 旧図と新図を重ねた絵(ページの大きさで作る)
+async function revCompose(p) {
+  if (p._cmpImg) return p._cmpImg;
+  if (!p.rev || !p.rev.oldSrc || !p.img) return null;
+  const old = await loadImage(p.rev.oldSrc), w = Math.round(p.w), h = Math.round(p.h);
+  const grab = img => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); return g.getImageData(0, 0, w, h); };
+  const A = grab(old), B = grab(p.img), out = new ImageData(w, h), a = A.data, b = B.data, o = out.data;
+  const dark = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 175;
+  // 1マスのずれは同じ線とみる(にじみ・かすれで赤青が出すぎないように)
+  const near = (d, x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && dark(d, (yy * w + xx) * 4)) return true; } return false; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, da = dark(a, i), db = dark(b, i);
+    let c = [255, 255, 255];
+    if (da && db) c = [150, 150, 150];
+    else if (da) c = near(b, x, y) ? [150, 150, 150] : [220, 38, 38];      // 旧図だけ=消えた線(赤)
+    else if (db) c = near(a, x, y) ? [150, 150, 150] : [29, 78, 216];      // 新図だけ=増えた線(青)
+    o[i] = c[0]; o[i + 1] = c[1]; o[i + 2] = c[2]; o[i + 3] = 255;
+  }
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(out, 0, 0);
+  p._cmpImg = c;
+  return c;
+}
+// 変更数量: 差し替えた時の数量(旧) と 今の数量(新) の差
+function revDiff(p) {
+  const now = revSums(hiroiRows()), base = (p.rev && p.rev.base) || {}, keys = new Set(Object.keys(now).concat(Object.keys(base)));
+  return [...keys].map(k => { const o = base[k], n = now[k], r = o || n; return { trade: r.trade, item: r.item, spec: r.spec, unit: r.unit, old: o ? o.qty : 0, now: n ? n.qty : 0, d: (n ? n.qty : 0) - (o ? o.qty : 0) }; })
+    .filter(r => Math.abs(r.d) > 0.005).sort((x, y) => y.d - x.d);
+}
+const revF = v => (Math.round(v * 100) / 100).toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+
+async function openRevise() {
+  const p = pages[cur];
+  closeCounts();
+  let box = $('#revpop');
+  if (box) box.remove();
+  box = document.createElement('div'); box.id = 'revpop';
+  const has = p && p.rev && p.rev.oldSrc;
+  const diff = has ? revDiff(p) : [];
+  box.innerHTML = `<div class="card"><div class="rvhead"><h3>図面の差し替え・比較</h3><button id="rvclose">閉じる</button></div>`
+    + (!p || !p.src ? '<p>図面のページを開いてから使ってください</p>'
+      : `<p class="rvnote">${has ? `${p.rev.date} に差し替え(${flowEsc(p.rev.name || '新しい図面')})。拾った線・壁はそのまま残っています。変わった所を拾い直すと、下の「変更数量」に増減が出ます。` : '元請から改訂図面が届いたら、このページの図面だけを入れ替えます。拾った線・壁はそのまま残り、旧図と重ねて変わった所が色で分かります。'}</p>`
+      + `<div class="rvbtns"><label class="fbtn main">新しい図面を読み込む<input id="rvfile" type="file" accept="application/pdf,image/*" hidden></label>`
+      + (has ? `<button id="rvcmp" class="${p.cmp ? 'on' : ''}">${p.cmp ? '重ねて比べる: 表示中' : '重ねて比べる'}</button><button id="rvundo">差し替えを元に戻す</button>` : '') + '</div>'
+      + (has ? '<p class="rvlegend"><span class="r">赤</span>=旧図だけにある線(なくなった) <span class="b">青</span>=新図だけにある線(増えた) <span class="g">灰</span>=変わらない線</p>'
+        + '<h4>変更数量(差し替え時 → 今)</h4>'
+        + (diff.length ? '<table><tr><th>工種</th><th>項目</th><th>仕様</th><th>旧</th><th>新</th><th>増減</th><th>単位</th><th></th></tr>'
+          + diff.map((r, i) => `<tr><td>${flowEsc(r.trade)}</td><td>${flowEsc(r.item)}</td><td>${flowEsc(r.spec)}</td><td class="n">${revF(r.old)}</td><td class="n">${revF(r.now)}</td><td class="n ${r.d > 0 ? 'up' : 'down'}">${r.d > 0 ? '+' : ''}${revF(r.d)}</td><td>${r.unit}</td><td>${r.d > 0 ? `<button data-addA="${i}">追加工事へ</button>` : ''}</td></tr>`).join('') + '</table>'
+          + '<div class="rvbtns"><button id="rvpdf">変更数量表をPDF</button></div>'
+          : '<p class="rvnone">まだ増減はありません。青い線(増えた所)・赤い線(なくなった所)を拾い直してください</p>')
+        : ''))
+    + '</div>';
+  document.body.append(box);
+  const q = s => box.querySelector(s);
+  q('#rvclose').onclick = () => box.remove();
+  if (q('#rvfile')) q('#rvfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (has) ask('もう一度差し替えますか? 今の図面が「旧図」になります', () => revReplace(f), '差し替える'); else revReplace(f); };
+  if (q('#rvcmp')) q('#rvcmp').onclick = async () => { p.cmp = !p.cmp; if (p.cmp) await revCompose(p); render(); openRevise(); };
+  if (q('#rvundo')) q('#rvundo').onclick = () => ask('差し替える前の図面に戻しますか?(拾った線・壁はそのまま)', async () => {
+    p.src = p.rev.oldSrc; p.img = await loadImage(p.src); p._ras = null; p._cmpImg = null; p.cmp = false; delete p.rev; save(); render(); openRevise();
+  }, '元に戻す');
+  box.querySelectorAll('[data-addA]').forEach(b => b.onclick = async () => {
+    const r = diff[+b.dataset.adda];
+    if (!siteName) return say('先に現場名を付けて保存してください(右上の「保存」)');
+    const list = await sfIssues(siteName), title = `${r.item}(${r.spec}) +${revF(r.d)}${r.unit}`;
+    if (list.some(x => x.title === title)) return notice('この増減はもう追加工事に入っています');
+    list.push({ id: 'i' + Date.now().toString(36), kind: 'A', no: sfNextNo(list, 'A'), title, memo: `図面の差し替え(${p.rev.date})による増。旧 ${revF(r.old)}${r.unit} → 新 ${revF(r.now)}${r.unit}`, ans: '', status: '見積前', date: sfToday() });
+    await sfIssuesPut(siteName, list);
+    b.textContent = '入れました'; b.disabled = true;
+    notice('追加工事の一覧に入れました(入口の「現場ファイル」で見られます)');
+  });
+  if (q('#rvpdf')) q('#rvpdf').onclick = () => exportPdf(revSheets(p, diff).map(asPage), 420, '_変更数量表');
+  if (has && p.cmp && !p._cmpImg) { await revCompose(p); render(); }
+}
+// 変更数量表(A3横)
+function revSheets(p, diff) {
+  const c = document.createElement('canvas'); c.width = 2480; c.height = 1754;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#17365d'; g.fillRect(90, 80, 2300, 100); g.fillStyle = '#fff'; g.textBaseline = 'middle';
+  g.font = 'bold 46px sans-serif'; g.fillText('変更数量表(図面の差し替え)', 120, 132);
+  g.font = '28px sans-serif'; g.textAlign = 'right'; g.fillText(`${siteName || ''}　${p.rev.date} 差し替え　オンソー有限会社`, 2360, 132); g.textAlign = 'left';
+  const cols = [['工種', 90, 220], ['項目', 310, 520], ['仕様', 830, 700], ['旧', 1530, 220], ['新', 1750, 220], ['増減', 1970, 240], ['単位', 2210, 180]];
+  let y = 210; g.fillStyle = '#d9e1f2'; g.fillRect(90, y, 2300, 56); g.fillStyle = '#17365d'; g.font = 'bold 28px sans-serif';
+  cols.forEach(([n, x]) => g.fillText(n, x + 14, y + 29)); y += 56;
+  diff.slice(0, 24).forEach(r => {
+    [r.trade, r.item, r.spec, revF(r.old), revF(r.now), (r.d > 0 ? '+' : '') + revF(r.d), r.unit].forEach((v, j) => {
+      const num = j >= 3 && j <= 5;
+      g.fillStyle = j === 5 ? (r.d > 0 ? '#1d4ed8' : '#b91c1c') : '#111'; g.font = (num ? 'bold 30px' : '26px') + ' sans-serif';
+      let t = String(v); while (t && g.measureText(t).width > cols[j][2] - 24) t = t.slice(0, -1);
+      if (num) { g.textAlign = 'right'; g.fillText(t, cols[j][1] + cols[j][2] - 14, y + 28); g.textAlign = 'left'; } else g.fillText(t, cols[j][1] + 14, y + 28);
+    });
+    y += 56; g.fillStyle = '#cbd5e1'; g.fillRect(90, y - 1, 2300, 1.5);
+  });
+  g.fillStyle = '#475569'; g.font = '24px sans-serif';
+  g.fillText('増減は、差し替えた時の拾い数量と今の拾い数量の差です。増えた分は追加工事の根拠になります(予備・ロスは含みません)', 90, 1690);
+  return [c];
+}
+
+</script>
+<script>
+/* ---------- 壁の割付図(2026-12-20 改善提案 第4弾 目玉①「壁1本の簡易BIM」) ----------
+   拾い出しの壁1本(p.hw の1つ)から、LGS割付(スタッド・ランナー・開口補強)とボード割付と数量を A3 1枚に描く。
+   図の決まりは interior-drawing-standards: LGS(角スタッド)と書く、ボードはメーカー名+品名+JIS区分+厚み+認定番号、
+   開口補強 C-□×30×10×t1.6、寸法線は補助線+斜線端部、外周線は太く、未確認は【要確認】 */
+const WS_CERT = { 'R|12.5': '不燃 NM-8619', 'R|9.5': '準不燃 QM-9828', 'F|12.5': '不燃 NM-8615', 'F|15': '不燃 NM-8615', 'F|21': '不燃 NM-8615' };
+const wsBoardFull = w => `${boardSpec(w)} ${WS_CERT[`${w.bk || 'R'}|${w.bt || 12.5}`] || '(認定番号は品番確定後に記入)'}`;
+const wsF = v => Math.round(v).toLocaleString('ja-JP');
+
+// 建具の位置: 位置の情報がないので、等間隔に仮置き(図に【要確認】と書く)
+function wsOpenings(w, L) {
+  const n = w.doors || 0, dw = w.dw || 800, dh = w.dh || 2000, out = [];
+  for (let k = 0; k < n; k++) { const c = L * (k + 1) / (n + 1); out.push({ x0: Math.max(0, c - dw / 2), x1: Math.min(L, c + dw / 2), h: Math.min(dh, w.H) }); }
+  return out;
+}
+function hwSheet(p, w, pageNo) {
+  const c = document.createElement('canvas'); c.width = 2480; c.height = 1754;
+  const g = c.getContext('2d'), q = hwCount(p, w), L = q.L, H = q.H, pitch = q.pitch, ops = wsOpenings(w, L);
+  const NAVY = '#17365d', REIN = '#0f766e', INK = '#1f2937';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#000'; g.lineWidth = 6; g.strokeRect(40, 40, 2400, 1674);   // 外周線は太く
+  const T = (t, x, y, size, color = INK, align = 'left', bold = false) => { g.fillStyle = color; g.font = `${bold ? 'bold ' : ''}${size}px "Hiragino Sans","Meiryo",sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(t, x, y); g.textAlign = 'left'; };
+  // 表題
+  g.fillStyle = NAVY; g.fillRect(40, 40, 2400, 96);
+  T(`壁 ${w.name}  割付図(LGS・PB)`, 80, 88, 44, '#fff', 'left', true);
+  const d = new Date();
+  T(`${siteName || ''}　${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}　オンソー有限会社${pageNo ? '　' + pageNo : ''}`, 2400, 88, 26, '#fff', 'right');
+  // 縮尺: 2つの立面を同じ縮尺で
+  const AW = 1480, AH = 520, s = Math.min(AW / Math.max(L, 1), AH / Math.max(H, 1));
+  const paperPxPerMm = 2480 / 420, scaleN = Math.round(paperPxPerMm / s);
+  const dimH = (x0, x1, y, text, up = true) => {   // 横の寸法線(補助線+斜線端部、数字は線の上)
+    g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    [x0, x1].forEach(x => { g.beginPath(); g.moveTo(x - 7, y + 7); g.lineTo(x + 7, y - 7); g.stroke(); g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x, y + 14); g.stroke(); });
+    T(text, (x0 + x1) / 2, up ? y - 20 : y + 22, 24, INK, 'center');
+  };
+  const dimV = (x, y0, y1, text) => {
+    g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+    [y0, y1].forEach(y => { g.beginPath(); g.moveTo(x - 7, y + 7); g.lineTo(x + 7, y - 7); g.stroke(); g.beginPath(); g.moveTo(x - 14, y); g.lineTo(x + 14, y); g.stroke(); });
+    g.save(); g.translate(x - 20, (y0 + y1) / 2); g.rotate(-Math.PI / 2); T(text, 0, 0, 24, INK, 'center'); g.restore();   // 縦の数字は左
+  };
+  const inOpen = x => ops.some(o => x > o.x0 + 1 && x < o.x1 - 1);
+
+  /* ① LGS割付(立面) */
+  const ox = 200, oy = 275, X = v => ox + v * s, Y = v => oy + (H - v) * s;
+  T(`① LGS割付(立面)　LGS(角スタッド)${w.stud}型 @${pitch}`, 80, 185, 30, NAVY, 'left', true);
+  const studsX = []; for (let x = 0; x < L - 1; x += pitch) studsX.push(x); studsX.push(L);
+  g.lineWidth = 3; g.strokeStyle = NAVY;
+  studsX.forEach(x => {
+    if (inOpen(x)) {   // 開口の上はまぐさ上の短いスタッド
+      const o = ops.find(o => x > o.x0 && x < o.x1); g.beginPath(); g.moveTo(X(x), Y(H)); g.lineTo(X(x), Y(o.h)); g.stroke(); return;
+    }
+    g.beginPath(); g.moveTo(X(x), Y(0)); g.lineTo(X(x), Y(H)); g.stroke();
+  });
+  g.lineWidth = 7; g.strokeStyle = NAVY;   // ランナー(上下。下は開口で切る)
+  g.beginPath(); g.moveTo(X(0), Y(H)); g.lineTo(X(L), Y(H)); g.stroke();
+  let from = 0;
+  ops.slice().sort((a, b) => a.x0 - b.x0).forEach(o => { g.beginPath(); g.moveTo(X(from), Y(0)); g.lineTo(X(o.x0), Y(0)); g.stroke(); from = o.x1; });
+  g.beginPath(); g.moveTo(X(from), Y(0)); g.lineTo(X(L), Y(0)); g.stroke();
+  ops.forEach((o, i) => {   // 開口補強: 縦は床から上のランナーまで、まぐさは横
+    g.lineWidth = 8; g.strokeStyle = REIN;
+    [o.x0, o.x1].forEach(x => { g.beginPath(); g.moveTo(X(x), Y(0)); g.lineTo(X(x), Y(H)); g.stroke(); });
+    g.beginPath(); g.moveTo(X(o.x0), Y(o.h)); g.lineTo(X(o.x1), Y(o.h)); g.stroke();
+    T(`開口${i + 1}`, (X(o.x0) + X(o.x1)) / 2, (Y(0) + Y(o.h)) / 2 - 16, 26, REIN, 'center', true);
+    T(`W${wsF(o.x1 - o.x0)}×H${wsF(o.h)}`, (X(o.x0) + X(o.x1)) / 2, (Y(0) + Y(o.h)) / 2 + 18, 22, REIN, 'center');
+  });
+  dimH(X(0), X(L), Y(0) + 60, `${wsF(L)}`, false);
+  if (studsX.length > 2) dimH(X(0), X(pitch), Y(H) - 30, `@${pitch}`);
+  dimV(X(0) - 50, Y(0), Y(H), `${wsF(H)}`);
+  // 凡例
+  g.lineWidth = 3; g.strokeStyle = NAVY; g.beginPath(); g.moveTo(ox, Y(0) + 118); g.lineTo(ox + 50, Y(0) + 118); g.stroke();
+  T(`スタッド ${w.stud}型`, ox + 62, Y(0) + 118, 22);
+  g.lineWidth = 7; g.beginPath(); g.moveTo(ox + 290, Y(0) + 118); g.lineTo(ox + 340, Y(0) + 118); g.stroke();
+  T(`ランナー ${w.stud}型(上下)`, ox + 352, Y(0) + 118, 22);
+  if (ops.length) { g.lineWidth = 8; g.strokeStyle = REIN; g.beginPath(); g.moveTo(ox + 640, Y(0) + 118); g.lineTo(ox + 690, Y(0) + 118); g.stroke(); T(`開口補強 C-${w.stud}×30×10×t1.6`, ox + 702, Y(0) + 118, 22); }
+
+  /* ② ボード割付(立面) */
+  const oy2 = Y(0) + 200, Y2 = v => oy2 + (H - v) * s;
+  T(`② ボード割付(A面)　${(BOARDS[w.bk] || BOARDS.R).name} t${w.bt || 12.5}　縦張り 910×1,820${w.layers >= 2 ? '(下張り)' : ''}`, 80, oy2 - 40, 30, NAVY, 'left', true);
+  let cut = 0, full = 0;
+  for (let x = 0; x < L - 1; x += 910) for (let y = 0; y < H - 1; y += 1820) {
+    const bw = Math.min(910, L - x), bh = Math.min(1820, H - y), isCut = bw < 909 || bh < 1819;
+    isCut ? cut++ : full++;
+    g.fillStyle = isCut ? '#e5e7eb' : '#fff'; g.fillRect(X(x), Y2(y + bh), bw * s, bh * s);
+    g.strokeStyle = '#475569'; g.lineWidth = 2; g.strokeRect(X(x), Y2(y + bh), bw * s, bh * s);
+  }
+  ops.forEach(o => { g.fillStyle = '#fff'; g.fillRect(X(o.x0), Y2(o.h), (o.x1 - o.x0) * s, o.h * s); g.strokeStyle = REIN; g.lineWidth = 3; g.strokeRect(X(o.x0), Y2(o.h), (o.x1 - o.x0) * s, o.h * s); T('開口', (X(o.x0) + X(o.x1)) / 2, (Y2(0) + Y2(o.h)) / 2, 24, REIN, 'center'); });
+  if (w.layers >= 2) {   // 上張りは目地を455ずらす(点線)
+    g.setLineDash([10, 8]); g.strokeStyle = '#1d4ed8'; g.lineWidth = 2;
+    for (let x = 455; x < L - 1; x += 910) { g.beginPath(); g.moveTo(X(x), Y2(0)); g.lineTo(X(x), Y2(H)); g.stroke(); }
+    g.setLineDash([]);
+  }
+  g.strokeStyle = '#000'; g.lineWidth = 3; g.strokeRect(X(0), Y2(H), L * s, H * s);
+  dimH(X(0), X(Math.min(910, L)), Y2(0) + 50, '910', false);
+  dimV(X(0) - 50, Y2(0), Y2(Math.min(1820, H)), '1,820');
+  g.fillStyle = '#e5e7eb'; g.fillRect(ox, Y2(0) + 100, 40, 26); g.strokeStyle = '#475569'; g.lineWidth = 2; g.strokeRect(ox, Y2(0) + 100, 40, 26);
+  T('切物(切って張る板)', ox + 52, Y2(0) + 113, 22);
+  if (w.layers >= 2) { g.setLineDash([10, 8]); g.strokeStyle = '#1d4ed8'; g.beginPath(); g.moveTo(ox + 330, Y2(0) + 113); g.lineTo(ox + 390, Y2(0) + 113); g.stroke(); g.setLineDash([]); T('上張りの目地(下張りと455ずらす)', ox + 402, Y2(0) + 113, 22); }
+  if (w.sides === 2) T('B面も同じ割付。目地はA面と重ならないようにずらす', ox + (w.layers >= 2 ? 820 : 360), Y2(0) + 113, 22);
+
+  /* 右の欄: 仕様・数量・参考発注数量・注記 */
+  const rx = 1760, card = (y, h, title) => { g.fillStyle = '#f8fafc'; g.fillRect(rx, y, 640, h); g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(rx, y, 640, h); g.fillStyle = NAVY; g.fillRect(rx, y, 640, 50); T(title, rx + 20, y + 26, 26, '#fff', 'left', true); };
+  const lines = (y, arr, size = 23) => arr.forEach((t, i) => { const [a, b] = Array.isArray(t) ? t : [t, '']; T(a, rx + 20, y + i * 40, size); if (b) T(b, rx + 620, y + i * 40, size + 3, INK, 'right', true); });
+  const wrap = (t, n) => { const out = []; for (let i = 0; i < t.length; i += n) out.push(t.slice(i, i + n)); return out; };
+  card(170, 410, '仕様');
+  lines(250, [`壁 ${w.name}  W${wsF(L)} × H${wsF(H)}`, `下地: LGS(角スタッド)${w.stud}型 @${pitch}`, `ランナー: ${w.stud}型 上下`, ...wrap(`ボード: ${wsBoardFull(w)}`, 24), `張り方: ${sidesText(w.sides)} ${w.layers}枚張り`, ops.length ? `開口補強: C-${w.stud}×30×10×t1.6 ${ops.length}か所` : '開口: なし']);
+  card(600, 300, '数量(予備なし)');
+  lines(680, [['LGS下地', `${q.lgs.toFixed(2)}㎡`], ['ボード張り', `${q.pb.toFixed(2)}㎡`], ['スタッド', `${q.studs}本`], ['ランナー', `${q.runner.toFixed(1)}m`], ...(ops.length ? [['開口補強', `${ops.length}か所`]] : [])]);
+  card(920, 260, '参考発注数量');
+  lines(1000, [[`スタッド ${w.stud}型 L=${wsF(H)}`, `${q.studs}本`], [`ランナー ${w.stud}型 4m`, `${Math.ceil(q.runner / 4 - 1e-6)}本`], ['ボード 3×6(910×1,820)', `${q.sheets}枚`], ...(ops.length ? [[`開口補強 C-${w.stud} t1.6`, `${ops.length}か所分`]] : [])]);
+  card(1200, 470, '注記');
+  const notes = [
+    '・寸法・数量は拾い出し(図面から測った値)。現場で確認してから施工する',
+    ...(ops.length ? ['・【要確認】建具の位置は仮(等間隔に置いています)。開口寸法は補強の内法として描いています。建具の有効寸法から確認(標準: 有効W+140・有効H+70)'] : []),
+    `・ボード割付は壁の左端から910ずつの目安(左右どちらから張るかは現場で決める)。切物 ${cut}枚・定尺 ${full}枚(A面${w.layers >= 2 ? '・下張り' : ''})`,
+    `・縮尺 約1/${scaleN}(A3)`
+  ];
+  let ny = 1285; notes.forEach(t => wrap(t, 26).forEach(l => { T(l, rx + 20, ny, 22); ny += 34; }));
+  return c;
+}
+function hwSheetsAll() {
+  const out = []; let n = 0;
+  const all = hwPages().reduce((s, x) => s + x.p.hw.length, 0);
+  hwPages().forEach(({ p }) => p.hw.forEach(w => { n++; if (p.mmpp || w.len) out.push(hwSheet(p, w, `${n}/${all}`)); }));
+  return out;
+}
+// 選んだ壁の割付図を見る
+function openWallSheet() {
+  const p = pages[cur], w = p && p.hw && p.hw[hwSel];
+  if (!w) return say('壁を選んでから押してください');
+  if (!p.mmpp && !w.len) return say('縮尺が決まっていません。「縮尺合わせ」をしてから押してください');
+  const c = hwSheet(p, w), box = document.createElement('div');
+  box.id = 'wspop';
+  box.innerHTML = `<div class="card"><div class="wshead"><h3>壁 ${w.name} の割付図</h3><button id="wspdf" class="main">この壁をPDF</button><button id="wsall">全部の壁をPDF</button><button id="wsclose">閉じる</button></div><div class="wsimg"></div></div>`;
+  document.body.append(box);
+  c.style.width = '100%'; c.style.height = 'auto'; box.querySelector('.wsimg').append(c);
+  box.querySelector('#wsclose').onclick = () => box.remove();
+  box.querySelector('#wspdf').onclick = () => exportPdf([asPage(hwSheet(p, w))], 420, `_壁${w.name}割付図`);
+  box.querySelector('#wsall').onclick = () => { const l = hwSheetsAll(); if (!l.length) return say('縮尺の決まった壁がありません'); exportPdf(l.map(asPage), 420, '_壁の割付図'); };
+}
+
+</script>
+<script>
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -14307,7 +14667,7 @@ function openDb() {
   });
 }
 function stateData() {
-  return { area, pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq, kind: p.kind, mk: p.mk, ks: p.ks })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet, minutes };
+  return { area, pages: pages.map(p => ({ w: p.w, h: p.h, grid: p.grid, src: p.src, strokes: p.strokes, mmpp: p.mmpp, paper: p.paper, scaleBy: p.scaleBy, scaleN: p.scaleN, hw: p.hw, hwSeq: p.hwSeq, kind: p.kind, mk: p.mk, ks: p.ks, rev: p.rev })), cur, model, openings, devices, ceilItems, ceilGrid, partitions, furniture, facePhotos, photoStore: usedPhotos(), sketchShapes, elevMode, siteName, measures, solid, demos, memos, drops, pins, pinStore: usedPins(), checks, takeoffOpt, layouts, finishes, drawingTitle, ch, sheetScale, hiroiSet, minutes };
 }
 function save() {
   clearTimeout(saveTimer);
@@ -14412,7 +14772,7 @@ function render() {
 /* ---------- 書き込み ---------- */
 function paintPage(g, p) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, p.w, p.h);
-  if (p.img) g.drawImage(p.img, 0, 0, p.w, p.h);
+  if (p.img) g.drawImage(p.cmp && p._cmpImg ? p._cmpImg : p.img, 0, 0, p.w, p.h);   // 差し替えの比較中は、旧図と新図を重ねた絵
   if (p.grid) {
     g.strokeStyle = '#dce6f0'; g.lineWidth = 1; g.beginPath();
     for (let x = 40; x < p.w; x += 40) { g.moveTo(x, 0); g.lineTo(x, p.h); }
