@@ -48,7 +48,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #drawway button.on{background:#17365d;color:#fff}
 #drawway button:disabled{opacity:.4}
 body.focus #drawway{top:calc(env(safe-area-inset-top) + 112px)}
-#panel{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid #1769c2}
+#panel{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#fff;border-bottom:2px solid #1769c2}
 #panel.show{display:flex}
 label{display:flex;gap:4px;align-items:center;white-space:nowrap}
 #sum{padding:6px 10px;background:#fff;border-top:1px solid #d5dbe3;font-size:13px;display:none}
@@ -389,7 +389,7 @@ body.guide #flownav{display:flex;align-items:center;gap:10px;flex:1}
 #flownav .steps button.on i{background:#4fd1b5;border-color:#4fd1b5;color:#0b1f3a}
 body.guide:not(.more) .adv{display:none!important}
 body.guide.qtyopen .bar,body.guide.qtyopen #fitfab,body.guide.qtyopen #sum,body.guide.qtyopen #panel{display:none!important}
-body.guide #flowfoot{display:flex;align-items:center;gap:10px;background:#fff;border-top:1px solid #d5dbe3;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom));overflow-x:auto;flex:none}
+body.guide #flowfoot{display:flex;align-items:center;gap:10px;background:#fff;border-bottom:1px solid #d5dbe3;padding:8px 12px;overflow-x:auto;flex:none}
 body.focus #flowfoot{display:none}
 #flowfoot button{min-height:46px;white-space:nowrap;border-radius:11px;font-weight:bold}
 #flowfoot .sub{display:flex;background:#fff;border:1px solid #c9d3df;border-radius:13px;padding:3px;gap:3px}
@@ -479,6 +479,8 @@ body.ks #bar-note{display:none}
 .reord{outline:3px solid #1769c2;outline-offset:1px;border-radius:10px;box-shadow:0 6px 16px #0006;transform:scale(1.06);position:relative;z-index:5}
 .reording,.reording *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .bar,#ksbar{-webkit-touch-callout:none}
+/* ボタンはぜんぶ上(2026-12-20 本人「下にあるのが嫌・あっちこっちはややこしい」): 帯の下に 選んだ物の操作→ステップ移動→図面 の順 */
+#flowfoot{order:3}#panel{order:4}#stage{order:5}#sum{order:6}
 #ksbar .optbtn{display:inline-flex;align-items:center;gap:8px;border-color:#1769c2;color:#1769c2;font-size:15px;max-width:100%;text-align:left}
 #ksbar .optbtn i,.ksopt button i{display:inline-block;width:18px;height:18px;border-radius:4px;flex:none}
 .ksopt{flex-direction:column;padding:12px 14px;gap:10px;max-width:min(560px,calc(100vw - 16px));overflow-y:auto}
@@ -14562,6 +14564,141 @@ initFlow();
 if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($('#stage'));
 
 const flowReady = restore().catch(() => {}).then(resize).then(initBackup);
+
+</script>
+<script>
+// 見た目「FIELD CAD」(2026-12-20 三者協議: ChatGPT案の配色・線・等幅数字 + Gemini案の線画アイコン・設計図の背景 + Claude案の状態表示)
+// 光とグラデーションをやめ、細い線・そろった線画アイコン・はっきりした選択で「精密な道具」に見せる。図面の白い紙は変えない。
+(function () {
+  const css = `
+:root{--fc-navy:#101C2C;--fc-steel:#1E3045;--fc-line:#CBD5E1;--fc-bar:#F2F5F8;--fc-blue:#0078D4;--fc-blue2:#DBEDFC;--fc-ink:#182535;--fc-sub:#5B6B7F;--fc-red:#B42318;--fc-mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+html,body{background:#E4EAF0}
+/* 上の帯: 単色の紺、選んだタブは白文字+青い下線だけ */
+header{background:var(--fc-navy)!important;box-shadow:none!important;border-bottom:1px solid #000!important;min-height:52px}
+header b{font-weight:700;letter-spacing:.06em}
+header b::before{filter:none}
+header button[data-mode]{color:#9FB0C3!important;background:transparent!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;font-weight:600;min-height:44px;padding:8px 12px}
+header button[data-mode].on{color:#fff!important;border-bottom-color:#3D9BFF!important;background:transparent!important}
+header button:not([data-mode]){background:transparent!important;border:1px solid #3A4E66!important;color:#E6EDF5!important;border-radius:4px!important;min-height:40px;font-weight:600}
+header #savebtn{background:transparent!important;border-color:#3A4E66!important;color:#fff!important}
+header button.main{background:var(--fc-blue)!important;border-color:var(--fc-blue)!important;color:#fff!important}
+header .ti{width:18px;height:18px;margin-right:5px;vertical-align:-4px}
+#bkdot{box-shadow:0 0 0 2px #101C2C}
+#bkdot.ok{background:#22C55E}
+/* 道具の帯: 明るいグレー。枠の入れ子をやめ、分類は1本の縦線で区切る */
+.bar{background:var(--fc-bar)!important;border-bottom:1px solid var(--fc-line)!important;padding:4px 8px!important;gap:0!important}
+.bar>.grp{background:transparent!important;border:0!important;border-right:1px solid var(--fc-line)!important;border-radius:0!important;box-shadow:none!important;padding:2px 8px 4px!important}
+.bar>.grp:last-child{border-right:0!important}
+.grp>small{color:var(--fc-sub)!important;font-size:10px!important;font-weight:600;letter-spacing:.08em}
+.bar button,.bar .file,.bar label.photobtn{border:1px solid transparent!important;background:transparent!important;border-radius:4px!important;color:var(--fc-ink)!important;min-height:48px;font-weight:500;box-shadow:none!important}
+/* 隠す指定(hidden・display:none)には勝たない */
+.bar button.fcico:not([hidden]),.bar label.fcico:not([hidden]){display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:54px;padding:4px 7px!important;font-size:12px}
+.bar .ti,.bar .fcico .ico{width:22px;height:22px;margin:0!important;vertical-align:0}
+.bar button:active{background:#E3E9F0!important}
+.bar button.on,.bar .wallmenu.on{background:var(--fc-blue2)!important;border-color:var(--fc-blue)!important;color:#0062B1!important}
+.bar .wallmenu.wd{color:var(--fc-red)!important}
+.bar .wallmenu.wn{color:#0062B1!important}
+.bar .wallmenu.wd.on{background:#FDE8E6!important;border-color:var(--fc-red)!important;color:var(--fc-red)!important}
+.grp .clearall,.grp #redraw{color:var(--fc-red)!important}
+.grp .clearall.arm,.grp #redraw.arm{background:var(--fc-red)!important;color:#fff!important}
+.bar select,.bar input{border-radius:4px!important;border-color:var(--fc-line)!important;font-family:var(--fc-mono);min-height:40px}
+/* 数字は等幅(計測器らしく) */
+#pageno,#scaletag,input[type=number],#countpop b,#edgepop .epval input{font-family:var(--fc-mono)!important;font-variant-numeric:tabular-nums}
+#scaletag{border-radius:4px!important;border-width:1px!important;box-shadow:0 1px 3px #0002!important}
+#hint{background:var(--fc-navy)!important;border-radius:4px!important;border:1px solid #2B3E55}
+#drawway .seg,#drawway .act{border-radius:6px!important;box-shadow:0 2px 6px #0002!important}
+#drawway button{border-radius:4px!important}
+#drawway button.on{background:var(--fc-blue)!important}
+/* 入口: 単色の紺に設計図の方眼、小さいロゴ、四角いパネルと線画アイコン */
+#entrance{background-color:#0E1A2B!important;background-image:
+  linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px),
+  linear-gradient(#ffffff05 1px,transparent 1px),linear-gradient(90deg,#ffffff05 1px,transparent 1px)!important;
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px!important;justify-content:center}
+#entrance::after{content:'';position:absolute;right:0;top:0;bottom:0;width:38%;pointer-events:none;opacity:.22;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 600' fill='none' stroke='%237CC4FF' stroke-width='1.2'%3E%3Cpath d='M40 80h320v440H40z M40 260h180v260 M220 80v120 M220 200h140 M120 260v-40a40 40 0 0 1 40 40 M300 200v40 M40 380h80'/%3E%3Cpath stroke-dasharray='4 6' d='M20 60h360M20 540h360M20 60v480M380 60v480'/%3E%3Cpath d='M40 40v20M360 40v20M40 50h320M10 80h20M10 520h20M20 80v440'/%3E%3C/svg%3E") right center/contain no-repeat}
+#entrance svg:not(.ti){position:absolute;left:28px;top:calc(22px + env(safe-area-inset-top));width:34px!important;filter:none!important}
+#entrance h1{font-size:30px!important;letter-spacing:.14em;font-weight:700;position:relative;z-index:1}
+#entrance p{position:relative;z-index:1;color:#8FA3B8!important}
+#entrance .doors{position:relative;z-index:1}
+#entrance .doors button{background:var(--fc-steel)!important;border:1px solid #2E4763!important;border-radius:6px!important;color:#fff!important;box-shadow:none!important;display:flex!important;flex-direction:column;align-items:center;gap:6px;padding:18px 12px!important;font-weight:600}
+#entrance .doors button:active{border-color:#3D9BFF!important;background:#22374F!important}
+#entrance .doors button small{color:#9FB0C3!important}
+#entrance .doors .ti{width:40px;height:40px;color:#7CC4FF}
+/* 2回目の協議(ChatGPT 85点→直し): 数字の入力窓を計測器風、面積の帯を計測ステータス、撤去/新設は選んだ時だけ枠 */
+#edgepop{border:1px solid #94A3B8!important;border-radius:6px!important;box-shadow:0 4px 12px rgba(16,28,44,.12)!important}
+#edgepop .ephead b{color:var(--fc-ink)!important}
+#edgepop .epshape button{border-radius:4px!important}
+#edgepop .epshape button.on{background:var(--fc-navy)!important;border-color:var(--fc-navy)!important}
+#edgepop .epval{background:var(--fc-navy)!important;border:1px solid var(--fc-navy)!important;border-radius:4px!important}
+#edgepop .epval.on{background:var(--fc-navy)!important;border-color:#3D9BFF!important;box-shadow:0 0 0 1px #3D9BFF}
+#edgepop .epval small{color:#B2C5D8!important}
+#edgepop .epval input{color:#fff!important;font-weight:600!important}
+#edgepop .epval input::placeholder{color:#8DCBFF}
+#edgepop .epval span,#edgepop .epval i{color:#8DCBFF!important}
+#edgepop .epkeys{gap:5px!important}
+#edgepop .epkeys button{min-height:48px!important;border-radius:4px!important;font-size:22px!important;font-weight:600!important;font-family:var(--fc-mono);background:#F2F5F8!important;border:1px solid var(--fc-line)!important}
+#edgepop .epkeys button:active{background:var(--fc-blue2)!important;border-color:var(--fc-blue)!important}
+#edgepop #epok{border-radius:4px!important;background:var(--fc-blue)!important;border-color:var(--fc-blue)!important}
+#sum{background:var(--fc-navy)!important;color:#B2C5D8!important;border-top:1px solid #000!important;min-height:48px;display:none;align-items:center;font-size:11px!important;padding:6px 14px!important}
+#sum.show{display:flex!important;flex-wrap:wrap;gap:4px 6px}
+#sum b{color:#fff;font-family:var(--fc-mono);font-size:18px;font-weight:600;margin:0 10px 0 4px;padding-right:12px;border-right:1px solid #405269}
+#sum .warn{color:#FBBF24!important}
+.bar .wallmenu.wd:not(.on),.bar .wallmenu.wn:not(.on){border-color:transparent!important;background:transparent!important}
+.bar button.fcico{min-height:56px}
+#entrance{background-size:120px 120px,120px 120px,48px 48px,48px 48px!important}
+#entrance::after{opacity:.14}
+#entrance .doors{gap:12px!important}
+#entrance .doors button{border-color:#405269!important;border-radius:4px!important;font-size:18px}
+#entrance .doors button small{font-size:12px!important;color:#B2C5D8!important;font-weight:400}
+#entrance .doors .ti{width:32px;height:32px;stroke-width:1.5}
+/* 図面の周り */
+#stage{background:#E4EAF0}
+.dialog div,#countpop .card,#edgepop{border-radius:8px!important}
+`;
+  const st = document.createElement('style'); st.id = 'theme-fieldcad'; st.textContent = css;
+  document.head.appendChild(st);
+
+  // 線画アイコン(24角・線の太さ1.75)。建築の記号を簡単にした形
+  const P = {
+    back: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', fwd: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+    pen: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3', shape: 'M4 6h16v12H4z', eraser: 'M8 20h12M4 15l9-9 6 6-8 8H9z',
+    stamp: 'M7 15h10l1 4H6zM10 15v-5a2 2 0 1 1 4 0v5M5 22h14', camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+    page: 'M6 3h9l4 4v14H6zM15 3v4h4', open: 'M3 7h6l2 2h10v10H3zM3 11h18', lgs: 'M3 5h18M3 19h18M6 5v14M10 5v14M14 5v14M18 5v14',
+    scale: 'M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2', table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14',
+    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', measure: 'M3 12h18M3 8v8M21 8v8M6 9l-3 3 3 3M18 9l3 3-3 3',
+    finish: 'M4 4h16v16H4zM4 12l8-8M4 20 20 4M12 20l8-8', more: 'M6 12h.01M12 12h.01M18 12h.01',
+    demolish: 'M3 9h18v6H3zM6 9l-3 6M10 9l-4 6M14 9l-4 6M18 9l-4 6M21 9l-3 6', wall: 'M3 9h18v6H3zM3 12h18',
+    door: 'M5 21V4M5 4a16 16 0 0 1 15 17M3 21h18', column: 'M6 6h12v12H6zM6 6l12 12M18 6 6 18', desk: 'M3 9h18M5 9v10M19 9v10M5 14h6v5',
+    sheet: 'M3 5h18v14H3zM14 15h7M14 15v4M6 8h5v4H6z', check: 'M5 6l2 2 3-3M5 13l2 2 3-3M13 7h7M13 14h7M5 20h15',
+    pdf: 'M6 3h9l4 4v14H6zM12 10v7M9 14l3 3 3-3', save: 'M5 3h11l4 4v14H5zM8 3v5h7V3M8 21v-7h8v7', home: 'M3 11 12 4l9 7M6 9v11h12V9',
+    full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', clip: 'M8 4h8v3H8zM6 5H4v16h16V5h-2M8 12h8M8 16h5',
+    barrier: 'M3 9h18v5H3zM7 9l-4 5M12 9l-4 5M17 9l-4 5M21 9l-4 5M6 14v6M18 14v6M6 6v3M18 6v3', ruler: 'M4 3v17h17M4 20 4 3M8 20v-2M12 20v-3M16 20v-2M4 7h2M4 11h3M4 15h2', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5'
+  };
+  const icon = k => '<svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
+  // ボタンの文字 → アイコン(文字の頭で判定)
+  const MAP = [['ペン', 'pen'], ['図形', 'shape'], ['消しゴム', 'eraser'], ['スタンプ', 'stamp'], ['写真', 'camera'], ['現況写真', 'camera'],
+    ['ページ', 'page'], ['開く', 'open'], ['LGS', 'lgs'], ['縮尺', 'scale'], ['数量表', 'table'], ['全消去', 'trash'], ['実測', 'measure'], ['既存仕上', 'finish'],
+    ['その他', 'more'], ['撤去壁', 'demolish'], ['新設壁', 'wall'], ['建具', 'door'], ['柱型', 'column'], ['什器', 'desk'], ['図面', 'sheet'], ['調査項目', 'check'], ['PDF', 'pdf']];
+  function deco(b) {
+    // メニューの▾ボタンは選んだ後に中身が書き換わるので、アイコンが無くなっていたら付け直す
+    if (b.querySelector('svg.ico') && b.closest('.bar')) { b.classList.add('fcico'); return; } // 元からアイコンがある物は縦並びだけそろえる
+    if (b.querySelector('svg,img,canvas') || b.classList.contains('color')) return;
+    const t = (b.textContent || '').trim();
+    const m = MAP.find(([w]) => t.startsWith(w));
+    if (!m) return;
+    b.insertAdjacentHTML('afterbegin', icon(m[1]));
+    if (b.closest('.bar')) b.classList.add('fcico');
+  }
+  function run() {
+    document.querySelectorAll('.bar button, .bar label, header button:not([data-mode])').forEach(deco);
+    // 戻る・進むは元の矢印の字を使う(2つ重ねない)
+    const doors = { enter: 'clip', enterks: 'barrier', enterseki: 'ruler', enterfull: 'layers' };
+    for (const id in doors) { const b = document.getElementById(id); if (b && !b.dataset.fc) { b.dataset.fc = '1'; b.insertAdjacentHTML('afterbegin', icon(doors[id])); } }
+  }
+  let q = 0;
+  const later = () => { if (!q) q = requestAnimationFrame(() => { q = 0; run(); }); };
+  const start = () => { run(); new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 
 </script>
 <script>
