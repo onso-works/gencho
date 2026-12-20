@@ -299,6 +299,10 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 #penpop .color{width:34px;height:34px}
 #pdfpop{flex-direction:column;align-items:stretch;gap:6px}
 #pdfpop button{text-align:left;padding:10px 14px}
+#pdfchk{max-width:380px;font-size:13px;color:#7A4A00;background:#FFF7E6;border:1px solid #F2C46D;border-radius:6px;padding:8px 10px}
+#pdfchk ul{margin:4px 0 0;padding-left:18px}#pdfchk li{margin:2px 0}
+#pdfchk .ok{color:#157347}
+#pdfchk:has(.ok){background:#EAF6EE;border-color:#9BD0AE}
 .toolbtn small{font-size:9px;margin-left:1px;opacity:.7}
 #bar-note .toolbtn{padding-left:9px;padding-right:7px}
 .toolpop{position:fixed;z-index:46;background:#fff;border:1px solid #c5ced9;border-radius:14px;padding:10px 12px 12px;box-shadow:0 10px 28px #0003;max-height:70vh;overflow-y:auto}
@@ -2684,6 +2688,14 @@ let partChain = [], partTimer = null, partHoldAt = null;   // 折れ曲がりの
 const CORNER_WAIT = 2000;   // この時間止まると角になる(ミリ秒)
 
 const partLength = w => Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+// 壁の構成(2026-12-20 三者協議: 壁を部品として持つ)。下地の幅・ボードの枚数・張る面。決めていない壁は今までどおり(全体の設定)
+const STUD_SIZES = [45, 65, 75, 90, 100];
+const BOARD_T = 12.5;
+const wallBd = w => w.bd || (typeof takeoffOpt !== 'undefined' && takeoffOpt.layers) || 1;   // 片面の枚数
+const wallSides = w => w.sides === 1 ? 1 : 2;
+const wallStud = w => w.stud || STUD_SIZES.reduce((b, v) => Math.abs(v - (w.t - BOARD_T * wallBd(w) * wallSides(w))) < Math.abs(b - (w.t - BOARD_T * wallBd(w) * wallSides(w))) ? v : b, 65);
+const wallThick = w => Math.round(wallStud(w) + BOARD_T * wallBd(w) * wallSides(w));
+const wallSpecText = w => `LGS${wallStud(w)} PB${BOARD_T}×${wallBd(w)}枚 ${wallSides(w) === 2 ? '両面' : '片面'}`;
 
 function paintPartition(g, px, box, w, picked, style) {
   const len = partLength(w);
@@ -2727,7 +2739,7 @@ function paintPartition(g, px, box, w, picked, style) {
   g.lineWidth = 4 * px; g.strokeStyle = '#fff'; g.fillStyle = red;
   const ran = wallKind(w) === 'ranma' ? ` H${fmt(wallTop(w))}` : '';
   const kind = WALL_KINDS[wallKind(w)].name.replace('造作壁ランマオープン', '造作壁ランマ開');
-  const text = style ? `${kind} ${style.label(w)}${ran}` : `${kind} ${fmt(len)}(厚${w.t})${ran}`;
+  const text = style ? `${kind} ${style.label(w)}${ran}` : `${kind} ${fmt(len)}(厚${w.t}${isStud(w) && (w.stud || w.bd || w.sides) ? '・' + wallSpecText(w) : ''})${ran}`;
   const up = -t / 2 - (fine ? 9 : 4) * px;
   g.strokeText(text, 0, up);
   g.fillText(text, 0, up);
@@ -2922,6 +2934,9 @@ function showPartPanel() {
     <label>種類 <select id="pkind">${Object.entries(WALL_KINDS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select></label>
     ${wallKind(w) === 'ranma' ? `<label>高さ <input id="ph" type="number" inputmode="numeric" value="${w.h || 2100}" style="width:90px"> mm</label>` : ''}
     <label>長さ <input id="plen" type="number" inputmode="numeric" value="${Math.round(partLength(w))}"> mm</label>
+    ${isStud(w) ? `<label>下地 <select id="pstud">${STUD_SIZES.map(v => `<option value="${v}">LGS ${v}形</option>`).join('')}</select></label>
+    <label>ボード <select id="pbd"><option value="1">12.5×1枚</option><option value="2">12.5×2枚</option></select></label>
+    <label>張る面 <select id="psides"><option value="2">両面</option><option value="1">片面</option></select></label>` : ''}
     <label>壁厚 <input id="pthick" type="number" inputmode="numeric" value="${w.t}"> mm</label>
     <button class="main" id="ok">決定</button>
     <span class="nudge">位置の微調整 <button data-shift="-10,0">←10</button><button data-shift="-1,0">←1</button><button data-shift="1,0">1→</button><button data-shift="10,0">10→</button><button data-shift="0,-10">↑10</button><button data-shift="0,-1">↑1</button><button data-shift="0,1">1↓</button><button data-shift="0,10">10↓</button></span>
@@ -2929,6 +2944,13 @@ function showPartPanel() {
     <button id="close">閉じる</button>`;
   p.classList.add('show');
   $('#pkind').value = wallKind(w);
+  if ($('#pstud')) {
+    $('#pstud').value = wallStud(w); $('#pbd').value = wallBd(w); $('#psides').value = wallSides(w);
+    // 構成を変えたら壁厚も合わせる(LGS+ボード)
+    const spec = () => { snapshot(); const nw = Object.assign({}, w, { stud: +$('#pstud').value, bd: +$('#pbd').value, sides: +$('#psides').value });
+      nw.t = wallThick(nw); partitions[selPart] = nw; save(); showPartPanel(); };
+    ['#pstud', '#pbd', '#psides'].forEach(id => $(id).onchange = spec);
+  }
   $('#pkind').onchange = () => { const k = $('#pkind').value; snapshot(); partitions[selPart] = Object.assign({}, w, { kind: k, t: WALL_KINDS[k].t, h: w.h || ranH }); save(); showPartPanel(); };
   $('#ok').onclick = () => {
     const len = +$('#plen').value, t = +$('#pthick').value;
@@ -5671,13 +5693,19 @@ function takeoffRows() {
   openings.filter(f => f.demo && fittingType(f) !== 'auto').forEach(f => add('解体', '既存建具撤去', `${FITTINGS[fittingType(f)].name} W${f.w}×H${f.h}(${faceName(f.face)})`, '1か所', 1, '箇所'));
 
   // LGS・PB
-  const pitch = o.layers === 2 ? '@455' : '@303';
-  [...new Set(lgs.map(w => wallKind(w) + ':' + w.t + ':' + wallTop(w)))].forEach(key => {
-    const list = lgs.filter(w => wallKind(w) + ':' + w.t + ':' + wallTop(w) === key);
-    const w = list[0], m = lengthOf(list), top = wallTop(w) / 1000, open = wallKind(w) === 'ranma';
-    add('LGS・PB', open ? '造作壁ランマオープン 軽量下地(新設)' : '造作壁 軽量下地(新設)', `壁厚${w.t} 角スタッド${pitch}`, `${n2(m)}m×${open ? 'H' : 'CH'}${n2(top)}`, m * top, '㎡', '仮', open ? '欄間は開放。天端の固定方法を確認' : '天井までの高さで計算');
+  // 壁ごとの構成(下地の幅・ボード枚数)でまとめる。1枚張り@303・2枚張り@455
+  const wkey = w => wallKind(w) + ':' + w.t + ':' + wallTop(w) + ':' + wallStud(w) + ':' + wallBd(w);
+  [...new Set(lgs.map(wkey))].forEach(key => {
+    const list = lgs.filter(w => wkey(w) === key);
+    const w = list[0], m = lengthOf(list), top = wallTop(w) / 1000, open = wallKind(w) === 'ranma', pitch = wallBd(w) === 2 ? '@455' : '@303';
+    add('LGS・PB', open ? '造作壁ランマオープン 軽量下地(新設)' : '造作壁 軽量下地(新設)', `LGS${wallStud(w)}形 壁厚${w.t} 角スタッド${pitch}`, `${n2(m)}m×${open ? 'H' : 'CH'}${n2(top)}`, m * top, '㎡', '仮', open ? '欄間は開放。天端の固定方法を確認' : '天井までの高さで計算');
   });
-  add('LGS・PB', '石膏ボード張り(新設・両面)', `吉野石膏 タイガーボード(GB-R)t12.5 ${o.layers}枚張り`, `(${faceCalc})×2面×${o.layers}枚`, faceArea * 2 * o.layers, '㎡', '仮', 'ロス別');
+  // ボードは「枚数×面」ごとに行を分ける(壁ごとの面積から、その壁の建具開口を引く)
+  const wallNet = w => Math.max(0, partLength(w) * wallTop(w) - (w.fits || []).reduce((s, f) => s + f.w * f.h, 0)) / 1e6;
+  [...new Set(lgs.map(w => wallBd(w) + ':' + wallSides(w)))].forEach(key => {
+    const [bd, sides] = key.split(':').map(Number), list = lgs.filter(w => wallBd(w) === bd && wallSides(w) === sides), a = list.reduce((s, w) => s + wallNet(w), 0);
+    add('LGS・PB', `石膏ボード張り(新設・${sides === 2 ? '両面' : '片面'})`, `吉野石膏 タイガーボード(GB-R)t12.5 ${bd}枚張り`, `${n2(lengthOf(list))}m分の壁${n2(a)}㎡(建具開口を引く)×${sides}面×${bd}枚`, a * sides * bd, '㎡', '仮', 'ロス別');
+  });
   const doorsAll = o.newDoors + pfits.filter(x => isStud(x.w)).length;
   add('LGS・PB', '建具開口補強', '図面に指定なし(想定: LGS開口補強材 C-65×30×10 t1.6)', [pfits.length ? `新設壁の建具 ${pfits.filter(x => isStud(x.w)).length}か所` : '', o.newDoors ? `手入力 ${o.newDoors}か所` : ''].filter(Boolean).join('+') || '0か所', doorsAll, '箇所', '要確認', '※要確認 建具の寸法');
   pfits.forEach(({ f, w }) => add('建具', `${FITTINGS[fittingType(f)].name}(新設)`, `W${f.w}×H${f.h}(${WALL_KINDS[wallKind(w)].name}に設置)`, '1か所', 1, '箇所', '要確認', '※要確認 品番・枠・金物'));
@@ -5705,9 +5733,11 @@ function takeoffRows() {
     add('クロス', '既存クロス剥がし', clothMemo ? `現状: クロス ${clothMemo}` : '既存壁', calc, clothArea, '㎡');
     add('クロス', 'クロス貼り(既存壁)', clothSpec, calc, clothArea, '㎡', '要確認', '※要確認 品番');
   }
-  const newFace = faceArea * 2;
-  add('クロス', '下地パテ処理(新設壁)', '新設ボード面', `(${faceCalc})×2面`, newFace, '㎡', '仮', '');
-  add('クロス', 'クロス貼り(新設壁)', clothSpec, `(${faceCalc})×2面`, newFace, '㎡', '要確認', '※要確認 品番');
+  // 片面張りの壁は、仕上げも片面だけ
+  const oneSide = lgs.filter(w => wallSides(w) === 1).reduce((s, w) => s + Math.max(0, partLength(w) * wallTop(w) - (w.fits || []).reduce((t, f) => t + f.w * f.h, 0)) / 1e6, 0);
+  const newFace = faceArea * 2 - oneSide, faceTxt = oneSide ? `(${faceCalc})×2面−片面張りの壁${n2(oneSide)}㎡` : `(${faceCalc})×2面`;
+  add('クロス', '下地パテ処理(新設壁)', '新設ボード面', faceTxt, newFace, '㎡', '仮', '');
+  add('クロス', 'クロス貼り(新設壁)', clothSpec, faceTxt, newFace, '㎡', '要確認', '※要確認 品番');
 
   if (o.cloth) {
     otherList.filter(x => x.f.key === 'paint').forEach(x => add('塗装', '壁塗装塗り替え(既存壁)', `現状: ${finishLabel('wall', x.f)}`, `${x.faces.join('・')}(開口を除く)`, x.area, '㎡', '要確認', '※要確認 塗料・下地処理'));
@@ -7127,14 +7157,23 @@ function layText(surface) {
   const o = layOrder(r);
   return `${head}　全形 ${r.full}枚 + 切り物 ${r.cut}枚 = ${r.total}枚　予備${o.p}%込み ${o.n}枚${o.cases ? `(${r.mat.pack}枚入り ${o.cases}ケース)` : ''}`;
 }
+// 端の切り物のうち、材料の2割(最低50mm)より細いものの最小値。無ければ 0
+function layThin(r) {
+  if (!r || r.mat.roll) return 0;
+  const ends = [[r.sx, r.mat], [r.sy, r.mat]].flatMap(([e]) => [e.first, e.last]);
+  const mod = Math.min(r.mat.w, r.mat.h), lim = Math.max(50, mod * 0.2);
+  const t = ends.filter(v => v > 1 && v < lim);
+  return t.length ? Math.round(Math.min(...t)) : 0;
+}
 function laySummary() {
   if (laySurface === 'ceil' && lgsOn()) return lgsSummary();
   const r = computeLayout(laySurface);
   if (!r) return '材料を選んで、図面をタップしてください';
   if (r.mat.roll) return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　<b>${r.strips}列 約${r.meters.toFixed(1)}m</b>(切りしろ込み)`;
   const o = layOrder(r);
-  // Gemini案: 予備の枚数とケースの余りまで内訳を出す
-  return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　全形 <b>${r.full}枚</b> + 切り物 <b>${r.cut}枚</b> = <b>${r.total}枚</b>　+ 予備${o.p}% ${o.n - r.total}枚 = <b>${o.n}枚</b>${o.cases ? `　→ <b>${o.cases}ケース</b>(${r.mat.pack}枚入り・余り${o.cases * r.mat.pack - o.n}枚)` : ''}`;
+  // Gemini案: 予備の枚数とケースの余りまで内訳を出す。端の切り物が細すぎたら知らせる
+  const thin = layThin(r), warn = thin ? `　<span class="warn">端の切り物が細い(最小${thin}mm)。基準・向きや目地調整で広げられます</span>` : '';
+  return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　全形 <b>${r.full}枚</b> + 切り物 <b>${r.cut}枚</b> = <b>${r.total}枚</b>　+ 予備${o.p}% ${o.n - r.total}枚 = <b>${o.n}枚</b>${o.cases ? `　→ <b>${o.cases}ケース</b>(${r.mat.pack}枚入り・余り${o.cases * r.mat.pack - o.n}枚)` : ''}` + warn;
 }
 function renderLay() {
   if (!model) { $('#hint').textContent = '先に「平面図」で部屋の形を描いてください'; return; }
@@ -7721,27 +7760,29 @@ function zCeiling() {
 function zWall() {
   const out = [], walls = partitions.filter(isStud), layers = takeoffOpt.layers || 1;
   if (walls.length) {
-    const pitch = layers > 1 ? 455 : 303;
+    // 壁ごとの構成(ボード枚数・張る面)で数える
+    const wp = w => wallBd(w) > 1 ? 455 : 303, pitches = [...new Set(walls.map(wp))].map(v => '@' + v).join('・');
+    const multi = walls.some(w => wallBd(w) > 1), single = walls.some(w => wallBd(w) === 1);
     const lens = walls.map(partLength), runner = lens.flatMap(l => [[0, l], [0, l]]);
-    const studs = lens.reduce((s, l) => s + Math.ceil(l / pitch) + 1, 0);
+    const studs = walls.reduce((s, w) => s + Math.ceil(partLength(w) / wp(w)) + 1, 0);
     const pins = lens.reduce((s, l) => s + 2 * (Math.ceil(Math.max(0, l - 100) / 900) + 1), 0);
-    const face = walls.reduce((s, w) => s + partLength(w) * wallTop(w), 0) / 1e6;
+    const face = walls.reduce((s, w) => s + partLength(w) * wallTop(w) * wallSides(w), 0) / 1e6 / 2;   // 下の「×2」で両面分になる形にそろえる
     // 継目ができないように、壁の高さ以上の長さのボードを選ぶ
     const sizes = {};
     walls.forEach(w => {
       const size = [1820, 2420, 2730].find(v => v >= wallTop(w) - 10) || 0;
-      sizes[size] = (sizes[size] || 0) + Math.ceil(partLength(w) / 910) * 2 * layers;
+      sizes[size] = (sizes[size] || 0) + Math.ceil(partLength(w) / 910) * wallSides(w) * wallBd(w);
     });
-    const joints = walls.reduce((s, w) => s + Math.max(0, Math.ceil(partLength(w) / 910) - 1) * wallTop(w) * 2, 0) / 1000;
+    const joints = walls.reduce((s, w) => s + Math.max(0, Math.ceil(partLength(w) / 910) - 1) * wallTop(w) * wallSides(w), 0) / 1000;
     out.push(zHead('造作壁の下地(新設)'),
       zCard('ランナー', lgsPieces(runner), '本', `4m定尺・延べ${(lgsTotal(runner) / 1000).toFixed(1)}m`),
-      zCard('角スタッド', studs, '本', `@${pitch}・長さは壁の高さ−10`),
+      zCard('角スタッド', studs, '本', `${pitches}・長さは壁の高さ−10`),
       zCard('打込みピン', pins, '本', '端50以内・@900'),
       zHead('ボード・ビス・パテ'));
-    Object.entries(sizes).forEach(([size, n]) => out.push(zCard(`石膏ボード12.5 ${+size ? '910×' + size : '(長尺・要確認)'}`, n, '枚', `両面${layers}枚張り`)));
+    Object.entries(sizes).forEach(([size, n]) => out.push(zCard(`石膏ボード12.5 ${+size ? '910×' + size : '(長尺・要確認)'}`, n, '枚', walls.every(w => wallSides(w) === 2 && wallBd(w) === layers) ? `両面${layers}枚張り` : '壁ごとの構成で計算')));
     out.push(
-      zCard(layers > 1 ? 'ボードビス(下張り25mm)' : 'ボードビス25mm', Math.ceil(face * 2 * (layers > 1 ? 21 : 24)), '本', '目安'));
-    if (layers > 1) out.push(zCard('ボードビス(上張り38mm以上)', Math.ceil(face * 2 * 21), '本', '接着剤併用なら減ります'));
+      zCard(multi ? 'ボードビス(下張り25mm)' : 'ボードビス25mm', Math.ceil(face * 2 * (multi && !single ? 21 : 24)), '本', '目安'));
+    if (multi) out.push(zCard('ボードビス(上張り38mm以上)', Math.ceil(face * 2 * 21), '本', '接着剤併用なら減ります'));
     out.push(
       zCard('下塗りパテ(Uライト7kg)', zCans(face * 2, 150), '袋', '1袋で150㎡'),
       zCard('上塗りパテ(Fライト7kg)', zCans(face * 2, 150), '袋', '1袋で150㎡'),
@@ -9145,16 +9186,41 @@ function setupFitFab() {
   setInterval(sync, 800); sync();
 }
 
+/* ---------- 出す前の確認(2026-12-20 三者協議): 止めずに、気を付ける所を上に並べる ---------- */
+function pdfCheckList() {
+  const out = [];
+  try {
+    if (!siteName) out.push('現場名が未入力です(保存で名前を付けると表題欄に入ります)');
+    if (model) {
+      const unset = model.edges.filter(e => !e.len).length;
+      if (unset) out.push(`平面図の寸法が未入力の辺が ${unset} 辺あります(手描きからの概算)`);
+      if (model.errors && model.errors.length) out.push(`平面図の寸法が合っていません(${model.errors.length}か所)`);
+    }
+    if (typeof checkTodo === 'function') {
+      const todo = checkTodo(), left = checkIds().length - checkDone();
+      if (todo) out.push(`調査項目に「要対応」が ${todo} 件あります`);
+      else if (left && checkDone()) out.push(`調査項目の未確認が ${left} 件あります`);
+    }
+    if (typeof layThin === 'function') ['floor', 'ceil'].forEach(sf => { if (layouts[sf]) { const t = layThin(computeLayout(sf)); if (t) out.push(`${sf === 'floor' ? '床' : '天井'}の割付の端が細い(最小${t}mm)`); } });
+  } catch (e) { /* 確認できない時は出さない */ }
+  return out;
+}
+function pdfCheck() {
+  const box = $('#pdfchk'); if (!box) return;
+  const list = pdfCheckList();
+  box.innerHTML = list.length ? '<b>出す前の確認</b><ul>' + list.map(t => '<li>' + t.replace(/</g, '&lt;') + '</li>').join('') + '</ul>' : '<b class="ok">確認する所はありません</b>';
+}
 /* ---------- PDFは右上の1つで、中身を選ぶ ---------- */
 function setupPdfChoice() {
   const main = $('#pdfall'), all = main.onclick;
   const pop = document.createElement('div');
   pop.id = 'pdfpop'; pop.hidden = true;
-  pop.innerHTML = '<button data-pdf="all" class="main">全部(図面A3+数量+調査項目+野帳)</button><button data-pdf="sheet">清書図面だけ(A3)</button><button data-pdf="note">野帳のページだけ</button>';
+  pop.innerHTML = '<div id="pdfchk"></div><button data-pdf="all" class="main">全部(図面A3+数量+調査項目+野帳)</button><button data-pdf="sheet">清書図面だけ(A3)</button><button data-pdf="note">野帳のページだけ</button>';
   document.body.append(pop);
   main.onclick = e => {
     e.stopPropagation();
     pop.hidden = !pop.hidden;
+    if (!pop.hidden) pdfCheck();
     const r = main.getBoundingClientRect();
     pop.style.right = Math.max(8, innerWidth - r.right) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
   };
@@ -9938,6 +10004,20 @@ function hiroiUp(screen, tap) {
   p.hw.push({ name: hwName(n), a, b, len: 0, H: s.H || ch, stud: s.stud, sides: s.sides, layers: s.layers, pitch: s.pitch, bt: s.bt || 12.5, bk: s.bk || 'R', doors: 0, dw: 800, dh: 2000 });
   hwSel = p.hw.length - 1;
   save(); showHiroiPanel(); render();
+  // 二重に拾っていないか(2026-12-20 三者協議): 同じ線の上で重なる壁があれば知らせる
+  const dup = hwOverlap(p, p.hw[hwSel]);
+  if (dup) say(`この壁は「${dup.name}」と重なっています。二重に拾っていないか確認してください(いらなければ削除)`);
+}
+function hwOverlap(p, w) {
+  const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1, ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L;
+  const tol = Math.max(4, 60 / (p.mmpp || 10));   // 線から約60mm以内を同じ線とみる
+  return p.hw.find(o => {
+    if (o === w) return false;
+    const off = pt => Math.abs((pt.x - w.a.x) * uy - (pt.y - w.a.y) * ux), along = pt => (pt.x - w.a.x) * ux + (pt.y - w.a.y) * uy;
+    if (off(o.a) > tol || off(o.b) > tol) return false;
+    const s0 = Math.min(along(o.a), along(o.b)), s1 = Math.max(along(o.a), along(o.b));
+    return Math.min(L, s1) - Math.max(0, s0) > tol;   // 重なりがある
+  });
 }
 
 /* 下の操作パネル */
