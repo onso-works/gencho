@@ -524,6 +524,7 @@ body.ks #bar-note{display:none}
 #ksbar{flex:none;background:#f4f7fa;border-bottom:1px solid #c9d1dc;padding:6px 10px;display:flex;flex-direction:column;gap:6px}
 #ksbar[hidden],#ksbar .row:empty{display:none}
 #ksbar .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#ksbar .kslay{margin-left:auto}
 #ksbar b{color:#17365d;margin-right:6px}
 #ksbar .gap{flex:1}
 #ksbar button{min-height:40px;padding:6px 12px;border:1.5px solid #b8c4d4;border-radius:10px;background:#fff;color:#14213d;font-size:14px;font-weight:bold}
@@ -4495,6 +4496,10 @@ function liveText(screen) {
     if (G.dw === 'door') return ksDoorLive(p, m, G.i);
     const b = dwBox(p, m);
     return mm(b.w * p.mmpp) + ' × ' + mm(b.h * p.mmpp);
+  }
+  if (G.dw === 'tool' && dwView && dwTool === 'kl' && dwDraft && dwDraft.pts) {   // 搬入経路をなぞる間: 道のりの長さ
+    const p = pages[cur], v = dwDraft.pts;
+    return p.mmpp ? mm(v.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - v[i].x, q.y - v[i].y), 0) * p.mmpp) + ' mm' : null;
   }
   if (G.dw === 'tool' && dwView && dwTool === 'kz' && dwDraft && dwDraft.pts) {   // なぞって塗る間
     const p = pages[cur], xs = dwDraft.pts.map(v => v.x), ys = dwDraft.pts.map(v => v.y);
@@ -10370,7 +10375,7 @@ function paintDrawon(g, p) {
   if (!p.mk || !p.mk.length) return;
   const k = dwK(p), onPage = p === pages[cur] && mode === 'note';
   p.mk.forEach((m, i) => {
-    if (ksType(m.t) ? area !== 'ks' : !p.mmpp) return;
+    if (ksType(m.t) ? area !== 'ks' || ksHidden(p, m) : !p.mmpp) return;
     g.save();
     if (ksType(m.t)) ksPaint(g, p, m, k);
     else if (m.t === 'dl') dwPaintLine(g, p, m.a, m.b, k);
@@ -10569,6 +10574,10 @@ function dwBox(p, m) {
     const q = dwPts(m), xs = q.map(v => v.x), ys = q.map(v => v.y), x = Math.min(...xs), y = Math.min(...ys);
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
+  if (m.t === 'kl' && m.pts) {
+    const xs = m.pts.map(v => v.x), ys = m.pts.map(v => v.y), T = ksRwPx(p, m.rw || 1200, k) / 2, x = Math.min(...xs) - T, y = Math.min(...ys) - T;
+    return { x, y, w: Math.max(...xs) + T - x, h: Math.max(...ys) + T - y };
+  }
   if (dwSeg(m.t)) {
     const T = m.t === 'dl' ? Math.max(7 * k, 120 / p.mmpp) / 2 : 6 * k;
     return { x: Math.min(m.a.x, m.b.x) - T, y: Math.min(m.a.y, m.b.y) - T, w: Math.abs(m.b.x - m.a.x) + 2 * T, h: Math.abs(m.b.y - m.a.y) + 2 * T };
@@ -10586,13 +10595,16 @@ function dwPick(q, drawing) {
   const p = pages[cur], s = 1 / views.note.s;
   for (let i = (p.mk || []).length - 1; i >= 0; i--) {
     const m = p.mk[i];
-    if (ksType(m.t) && area !== 'ks') continue;
+    if (ksType(m.t) && (area !== 'ks' || ksHidden(p, m))) continue;
     if (m.t === 'kz' || m.t === 'kw') { if (ksHit(p, m, q, drawing)) return i; continue; }
     if (dwSeg(m.t)) {
       if (drawing) continue;
-      const dx = m.b.x - m.a.x, dy = m.b.y - m.a.y, L2 = dx * dx + dy * dy || 1;
-      const u = Math.max(0, Math.min(1, ((q.x - m.a.x) * dx + (q.y - m.a.y) * dy) / L2));
-      if (Math.hypot(q.x - m.a.x - u * dx, q.y - m.a.y - u * dy) < Math.max(14 * s, 120 / (p.mmpp || 1e9))) return i;
+      const near = (m.t === 'kl' ? ksSegs(m) : [[m.a, m.b]]).some(([A, B]) => {
+        const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((q.x - A.x) * dx + (q.y - A.y) * dy) / L2));
+        return Math.hypot(q.x - A.x - u * dx, q.y - A.y - u * dy) < Math.max(14 * s, (m.rw ? m.rw / 2 : 120) / (p.mmpp || 1e9));
+      });
+      if (near) return i;
       continue;
     }
     const b = dwBox(p, m), e = 8 * s;
@@ -10681,7 +10693,7 @@ function dwMove(screen) {
     if (!G.moved && Math.hypot(dx, dy) * views.note.s < 6) return;
     if (!G.moved) { dwMark(p); G.moved = true; }
     const o = JSON.parse(G.orig), m = p.mk[G.k];
-    if (o.pts) m.pts = o.pts.map(v => ({ x: v.x + dx, y: v.y + dy }));
+    if (o.pts) { m.pts = o.pts.map(v => ({ x: v.x + dx, y: v.y + dy })); if (o.a && o.b) { m.a = { x: o.a.x + dx, y: o.a.y + dy }; m.b = { x: o.b.x + dx, y: o.b.y + dy }; } }
     else if (dwSeg(m.t) || dwRect(m.t)) { m.a = { x: o.a.x + dx, y: o.a.y + dy }; m.b = { x: o.b.x + dx, y: o.b.y + dy }; }
     else { m.x = o.x + dx; m.y = o.y + dy; }
     return;
@@ -10708,6 +10720,12 @@ function dwMove(screen) {
   if (dwTool === 'ks') {   // 置きながら引っ張って大きさを決める
     if (!dwDraft && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) < 8) return;
     dwDraft = { a: G.start, sz: ksDragSize(p, G.start, q), drag: true };
+    return;
+  }
+  if (dwTool === 'kl' && KS_LINES[ksLine].route && !(dwDraft && dwDraft.tap)) {   // 搬入経路はなぞった道のまま
+    if (!dwDraft || !dwDraft.pts) { if (Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) < 8) return; dwDraft = { pts: [G.start], drag: true }; }
+    const l = dwDraft.pts[dwDraft.pts.length - 1];
+    if (Math.hypot(q.x - l.x, q.y - l.y) * views.note.s >= 4) dwDraft.pts.push(q);
     return;
   }
   if ((dwSeg(dwTool) || dwRect(dwTool)) && Math.hypot(screen.x - G.screen.x, screen.y - G.screen.y) >= 8) {
@@ -10739,6 +10757,14 @@ function dwUp(screen, tap) {
     if (res.err) { say(res.err); dwPanel(); return render(); }
     return dwAddArea(p, { pts: res.pts });
   }
+  if (dwTool === 'kl' && dwDraft && dwDraft.pts) {
+    const pts = ksRouteFix(dwDraft.pts, views.note.s); dwDraft = null;
+    const len = pts.slice(1).reduce((s, v, i) => s + Math.hypot(v.x - pts[i].x, v.y - pts[i].y), 0);
+    if (pts.length < 2 || len * views.note.s < 12) { dwPanel(); return render(); }
+    dwMark(p); (p.mk = p.mk || []).push({ t: 'kl', k: ksLine, a: pts[0], b: pts[pts.length - 1], pts, rw: ksRw });
+    ksShowLayer(p, p.mk[p.mk.length - 1]);
+    dwSel = p.mk.length - 1; save(); dwPanel(); return render();
+  }
   if (dwSeg(dwTool) || dwRect(dwTool)) {
     let a, b;
     if (dwDraft && dwDraft.drag) { a = dwDraft.a; b = dwDraft.b; }
@@ -10749,7 +10775,8 @@ function dwUp(screen, tap) {
     const small = Math.hypot(b.x - a.x, b.y - a.y) * views.note.s < 12;
     if (small || (dwRect(dwTool) && (Math.abs(b.x - a.x) * views.note.s < 8 || Math.abs(b.y - a.y) * views.note.s < 8))) { dwPanel(); return render(); }
     if (dwRect(dwTool)) return dwAddArea(p, { a, b });
-    dwMark(p); (p.mk = p.mk || []).push(dwTool === 'kl' ? Object.assign({ t: 'kl', k: ksLine }, ksLine === 'masker' ? { mw: yoMw } : ksLine === 'kstage' ? { pl: yoPlank } : {}, KS_LINES[ksLine].tape ? Object.assign({ tw: yoTw }, yoSnap(p, a, b)) : { a, b }) : { t: dwTool, a, b });
+    dwMark(p); (p.mk = p.mk || []).push(dwTool === 'kl' ? Object.assign({ t: 'kl', k: ksLine }, ksLine === 'masker' ? { mw: yoMw } : ksLine === 'kstage' ? { pl: yoPlank } : KS_LINES[ksLine].route ? { rw: ksRw } : {}, KS_LINES[ksLine].tape ? Object.assign({ tw: yoTw }, yoSnap(p, a, b)) : { a, b }) : { t: dwTool, a, b });
+    if (ksType(dwTool)) ksShowLayer(p, p.mk[p.mk.length - 1]);
     dwSel = p.mk.length - 1; save(); dwPanel(); return render();
   }
   if (!tap) return render();
@@ -11156,7 +11183,7 @@ const KS_LINES = {
   fence:  { name: '仮囲い',           color: '#1565c0', w: 7, band: true, spec: 'LGS65+化粧石膏ボード(ハイクリーン 布目)t9.5' },
   masker: { name: 'マスカー',         color: '#2e9e44', w: 7, film: 22 },
   screen: { name: '養生シート(垂れ幕)', color: '#1565c0', w: 5, dash: [16, 9] },
-  carry:  { name: '搬入経路',         color: '#ef6c00', w: 6, arrow: true },
+  carry:  { name: '搬入経路',         color: '#ef6c00', w: 6, arrow: true, route: true },
   walk:   { name: '歩行者・避難経路',  color: '#2e7d32', w: 5, arrow: true, dash: [18, 10] },
   cord:     { name: '仮設電源ケーブル', color: '#212121', w: 6, cable: true },
   air:      { name: '排気ルート', color: '#00838f', w: 6, arrow: true, dash: [6, 8] },
@@ -11192,6 +11219,125 @@ const KS_TABS = {
   '粉じん': ['ks_sealin', 'ks_sealout', 'ks_exhaust', 'vac', 'blower', 'duct']
 };
 const ksType = t => t === 'ks' || t === 'kz' || t === 'kl' || t === 'kb' || t === 'kw';
+/* ---------- レイヤー(表示の層)。書き込みの種類から自動で振り分ける。隠した層は画面にもPDFにも出ない(数量表には入る) ---------- */
+const KS_LAYERS = ['仮囲い・区画', '養生', '搬入・動線', '設備・防災', '人・機材・安全', '注記'];
+const KS_YOJO_ST = ['sheet', 'genpan', 'plaveni', 'aoveni', 'masker', 'cure', 'elv'];
+const KS_MOVE_ST = ['truck', 'car', 'parking', 'entry', 'yard', 'waste', 'bucket', 'mixer', 'pump', 'dump'];
+function ksLayer(m) {
+  if (m.t === 'kb') return '注記';
+  if (m.t === 'kw') return '養生';
+  if (m.t === 'kz') { const z = KS_ZONES[m.k] || {}; return z.yojo ? '養生' : m.k === 'path' ? '搬入・動線' : '仮囲い・区画'; }
+  if (m.t === 'kl') {
+    const l = KS_LINES[m.k] || {};
+    if (l.tape || m.k === 'masker' || m.k === 'screen') return '養生';
+    if (m.k === 'carry' || m.k === 'walk' || m.k === 'air') return '搬入・動線';
+    if (m.k === 'cord') return '設備・防災';
+    if (l.stage) return '人・機材・安全';
+    return '仮囲い・区画';
+  }
+  if (m.t === 'ks') {
+    if (m.s === 'north') return '注記';
+    if (KS_YOJO_ST.includes(m.s) || yoRoll(m.s)) return '養生';
+    if (KS_MOVE_ST.includes(m.s)) return '搬入・動線';
+    if (['防災', '電気・水', '粉じん'].some(t => KS_TABS[t].includes(m.s)) && m.s !== 'exitway') return '設備・防災';
+    return '人・機材・安全';
+  }
+  return '注記';
+}
+const ksHideList = p => ((p && p.ks) || {}).hide || [];
+const ksHidden = (p, m) => ksType(m.t) && ksHideList(p).includes(ksLayer(m));
+function ksShowLayer(p, m) {   // 隠している層に書いたら、その層を出す(書いたのに見えない、を防ぐ)
+  const h = ksHideList(p), L = ksLayer(m);
+  if (h.includes(L)) { p.ks.hide = h.filter(v => v !== L); notice(`レイヤー「${L}」を表示にしました`); }
+}
+function ksToggleLayer(p, L) {
+  p.ks = p.ks || {};
+  const h = ksHideList(p);
+  p.ks.hide = h.includes(L) ? h.filter(v => v !== L) : h.concat(L);
+  if (dwSel !== null && p.mk && p.mk[dwSel] && ksHidden(p, p.mk[dwSel])) { dwSel = null; dwPanel(); }
+  save(); render();
+}
+function ksWithLayer(sub) {   // レイヤーのボタンは2段目の右端(1段目は満杯)
+  const b = '<span class="kslay">' + ksOptBtn(ksLayersOpt) + '</span>';
+  if (!sub) return '<div class="row">' + b + '</div>';
+  const i = sub.indexOf('</div>');
+  return sub.slice(0, i) + b + sub.slice(i);
+}
+const ksLayersOpt = () => {
+  const p = pages[cur], hide = ksHideList(p), cnt = L => (p.mk || []).filter(m => ksType(m.t) && ksLayer(m) === L).length;
+  return { title: 'レイヤー(表示する層)', icon: '<i style="background:linear-gradient(#1565c0 0 33%,#ef6c00 33% 66%,#2e7d32 66%)"></i>',
+    summary: hide.length ? `レイヤー ${KS_LAYERS.length - hide.length}/${KS_LAYERS.length}` : 'レイヤー',
+    groups: [{ label: 'タップで表示・非表示(表示中の層だけPDFに出ます)', items: KS_LAYERS.map(L => ({ n: `${hide.includes(L) ? '非表示 ' : ''}${L}(${cnt(L)})`, on: !hide.includes(L), set: () => ksToggleLayer(p, L) })) },
+      { label: 'まとめて', items: [{ n: '全部表示', on: false, set: () => { p.ks = p.ks || {}; p.ks.hide = []; save(); render(); } }] }] };
+};
+/* ---------- 搬入経路: 幅のある帯(実寸)。なぞると折れ線、角は縦横にそろえる ---------- */
+const KS_RW = [900, 1200, 1500, 1800, 2400];
+let ksRw = 1200;
+const ksRwPx = (p, rw, k) => p && p.mmpp ? Math.max(rw / p.mmpp, 10 * k) : 18 * k;
+const ksLinePts = m => m.pts && m.pts.length > 1 ? m.pts : [m.a, m.b];
+const ksSegs = m => { const v = ksLinePts(m); return v.slice(1).map((b, i) => [v[i], b]); };
+const ksLineLen = (p, m) => p.mmpp ? ksSegs(m).reduce((s, [a, b]) => s + dwMm(p, a, b), 0) / 1000 : 0;
+function ksRouteFix(pts, s) {
+  let v = [pts[0]];
+  const run = list => {   // 端をつないだ線から一番離れた点で分ける(開いた線)
+    if (list.length < 3) return list;
+    const a = list[0], b = list[list.length - 1], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    let best = -1, max = 12 / s;
+    list.slice(1, -1).forEach((q, i) => { const d = Math.abs((q.x - a.x) * dy - (q.y - a.y) * dx) / len; if (d > max) { max = d; best = i + 1; } });
+    if (best < 0) return [a, b];
+    return run(list.slice(0, best + 1)).concat(run(list.slice(best)).slice(1));
+  };
+  v = run(pts).map(q => ({ x: q.x, y: q.y }));
+  for (let i = 1; i < v.length; i++) {   // ほぼ縦・ほぼ横はまっすぐに
+    const a = v[i - 1], b = v[i], dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.abs(dy) < Math.abs(dx) * 0.18) b.y = a.y; else if (Math.abs(dx) < Math.abs(dy) * 0.18) b.x = a.x;
+  }
+  return v.filter((q, i) => !i || Math.hypot(q.x - v[i - 1].x, q.y - v[i - 1].y) * s > 4);
+}
+function ksOffset(v, d) {   // 折れ線を横へ d ずらす(角はとがらせる)
+  const nrm = (a, b) => { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }; };
+  return v.map((q, i) => {
+    const n1 = i > 0 ? nrm(v[i - 1], q) : null, n2 = i < v.length - 1 ? nrm(q, v[i + 1]) : null;
+    if (!n1 || !n2) { const n = n1 || n2; return { x: q.x + n.x * d, y: q.y + n.y * d }; }
+    let mx = n1.x + n2.x, my = n1.y + n2.y; const L = Math.hypot(mx, my) || 1; mx /= L; my /= L;
+    const c = Math.max(0.35, mx * n1.x + my * n1.y);
+    return { x: q.x + mx * d / c, y: q.y + my * d / c };
+  });
+}
+function ksRouteDraw(g, v, W, k, color) {
+  if (v.length < 2) return;
+  g.save(); g.setLineDash([]); g.lineJoin = 'miter'; g.lineCap = 'butt';
+  const path = list => { g.beginPath(); list.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); };
+  path(v); g.strokeStyle = 'rgba(239,108,0,0.22)'; g.lineWidth = W; g.stroke();
+  g.strokeStyle = color; g.lineWidth = 2 * k;
+  for (const sd of [1, -1]) { path(ksOffset(v, sd * W / 2)); g.stroke(); }
+  // 進む向きの「>」を等間隔に
+  const step = Math.max(W * 1.6, 60 * k), h = Math.min(W * 0.32, 26 * k);
+  g.lineWidth = Math.max(2.5 * k, h * 0.28); g.lineJoin = 'round'; g.lineCap = 'round';
+  let carry = step / 2;
+  for (let i = 1; i < v.length; i++) {
+    const a = v[i - 1], b = v[i], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / (L || 1), uy = (b.y - a.y) / (L || 1);
+    for (let t = carry; t < L - h; t += step) {
+      const cx = a.x + ux * t, cy = a.y + uy * t;
+      g.beginPath(); g.moveTo(cx - ux * h - uy * h, cy - uy * h + ux * h); g.lineTo(cx, cy); g.lineTo(cx - ux * h + uy * h, cy - uy * h - ux * h); g.stroke();
+      carry = t + step - L;
+    }
+    if (carry < 0 || carry > step) carry = Math.max(0, Math.min(step, carry));
+  }
+  // 終わりの矢印
+  const a = v[v.length - 2], b = v[v.length - 1], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, H = Math.max(W * 0.75, 22 * k);
+  g.fillStyle = color; g.beginPath();
+  g.moveTo(b.x + ux * H * 0.6, b.y + uy * H * 0.6);
+  g.lineTo(b.x - uy * W * 0.6, b.y + ux * W * 0.6); g.lineTo(b.x + uy * W * 0.6, b.y - ux * W * 0.6); g.closePath(); g.fill();
+  g.restore();
+}
+function ksRoutePaint(g, p, m, k) {
+  const v = ksLinePts(m), W = ksRwPx(p, m.rw || 1200, k);
+  ksRouteDraw(g, v, W, k, (KS_LINES[m.k] || KS_LINES.carry).color);
+  let best = [v[0], v[1]], bl = 0;
+  ksSegs(m).forEach(([a, b]) => { const L = Math.hypot(b.x - a.x, b.y - a.y); if (L > bl) { bl = L; best = [a, b]; } });
+  return { x: (best[0].x + best[1].x) / 2, y: (best[0].y + best[1].y) / 2 - W / 2 - 16 * k };
+}
 const KS_S = 112;   // スタンプの大きさ(ページの長辺を2000としたときの高さ)
 // 中心から引っ張った長さを大きさにする
 const ksSizeClamp = v => Math.max(0.35, Math.min(8, v));
@@ -11487,6 +11633,7 @@ function ksStroke(g, a, b, l, k, p) {
     ksBand(g, 0, Math.hypot(b.x - a.x, b.y - a.y), ksBandT(p, k), k, l.color);
     return void g.restore();
   }
+  if (l.route) return void ksRouteDraw(g, [a, b], ksRwPx(p, ksRw, k), k, l.color);
   if (l.duct) return suDuct(g, a, b, k);
   if (l.stage) return void suStage(g, null, a, b, 4, k * 0.6);
   if (l.film) {   // テープの片側にフィルムが垂れる
@@ -11549,6 +11696,7 @@ function ksPaint(g, p, m, k) {
       return;
     }
     let at = 0.5;
+    if (l.route) { const r = ksRoutePaint(g, p, m, k); ksTag(g, `${l.name} 幅${(m.rw || 1200).toLocaleString('ja-JP')}` + (p.mmpp ? ` ${ksLineLen(p, m).toFixed(2)}m` : ''), r.x, r.y, k * 0.85, l.color); return; }
     if (l.tape) yoPaintTape(g, m.a, m.b, l, yoPx(p, m.tw || 50, k), k); else if (m.doors && m.doors.length) at = ksFence(g, p, m, l, k); else ksStroke(g, m.a, m.b, l, k, p);
     const size = p.mmpp ? ` ${(dwMm(p, m.a, m.b) / 1000).toFixed(2)}m` : '';
     if (!(l.tape && yoOnLayout(p, m))) ksTag(g, (l.tape ? 'テープ' : l.name.replace('(垂れ幕)', '')) + size, m.a.x + (m.b.x - m.a.x) * at, m.a.y + (m.b.y - m.a.y) * at - (l.band ? ksBandT(p, k) / 2 + 16 * k : 18 * k), k * 0.85, l.color);
@@ -11562,7 +11710,8 @@ function ksPaintDraft(g, p, d, k) {
     const z = yoZone(ksZone, yoCol);
     g.strokeStyle = z.color; g.fillStyle = z.fill; g.lineWidth = 3 * k;
     g.beginPath(); d.pts.forEach((v, i) => i ? g.lineTo(v.x, v.y) : g.moveTo(v.x, v.y)); g.fill(); g.stroke();
-  } else if (dwTool === 'kl' && d.b) { const l = KS_LINES[ksLine]; if (l.stage) suStage(g, p, d.a, d.b, yoPlank, k); else if (l.tape) yoPaintTape(g, d.a, d.b, l, yoPx(p, yoTw, k), k); else ksStroke(g, d.a, d.b, l, k, p); }
+  } else if (dwTool === 'kl' && d.pts && KS_LINES[ksLine].route) ksRouteDraw(g, d.pts, ksRwPx(p, ksRw, k), k, KS_LINES[ksLine].color);
+  else if (dwTool === 'kl' && d.b) { const l = KS_LINES[ksLine]; if (l.stage) suStage(g, p, d.a, d.b, yoPlank, k); else if (l.tape) yoPaintTape(g, d.a, d.b, l, yoPx(p, yoTw, k), k); else ksStroke(g, d.a, d.b, l, k, p); }
   else if (dwTool === 'kw' && d.b && p.mmpp) { if (Math.abs(d.b.x - d.a.x) > 4 && Math.abs(d.b.y - d.a.y) > 4) yoPaintLayout(g, p, yoNew(dwPts({ a: d.a, b: d.b })), k); }
   else if (dwTool === 'kb' && d.b) ksBalloon(g, { a: d.a, x: d.b.x, y: d.b.y, text: 'コメント' }, k);
   g.restore();
@@ -11597,7 +11746,7 @@ const ksName = m => m.t === 'ks' ? (STAMPS[m.s] || {}).name || 'スタンプ' : 
 
 /* ---------- ペンを離したとき(dwUp から) ---------- */
 function ksAdd(p, m) {
-  dwMark(p); (p.mk = p.mk || []).push(m);
+  dwMark(p); (p.mk = p.mk || []).push(m); ksShowLayer(p, m);
   dwSel = null; save(); dwPanel(); render();
 }
 function ksUp(p, q, tap) {
@@ -11657,9 +11806,11 @@ function ksSelPanel() {
     + (m.t === 'ks' && (STAMPS[m.s] || {}).kind === 'pic' ? ' <button id="ksflip">左右反転</button><button id="ksrot">90°回す</button>' : '')
     + (m.t === 'kb' ? ` <label>コメント <input id="kstext" type="text" maxlength="40" value="${flowEsc(m.text || '')}" placeholder="例: 10時までに搬入"></label> <small>枠の中=手書き / ふち=動かす</small> <button id="kbbig">枠を大きく</button><button id="kbsmall">枠を小さく</button><button id="kbundo">1画消す</button><button id="kbclr">手書きを全部消す</button>` : '')
     + (m.t === 'kz' && yoRoll(m.k) ? ' <button id="yo-make">この面を割付</button>' : '')
+    + (m.t === 'kl' && (KS_LINES[m.k] || {}).route ? ' 幅' + KS_RW.map(v => `<button data-rw="${v}"${(m.rw || 1200) === v ? ' class="on"' : ''}>${v.toLocaleString('ja-JP')}</button>`).join('') + ` <small>${p.mmpp ? ksLineLen(p, m).toFixed(2) + 'm' : ''}</small>` : '')
     + ' <button id="dwdel" class="del">削除</button> <button class="main" id="dwend">完了</button>';
   panel.classList.add('show');
   if ($('#yo-make')) $('#yo-make').onclick = () => yoFromZone(p, dwSel);
+  panel.querySelectorAll('[data-rw]').forEach(b => b.onclick = () => edit(() => { m.rw = +b.dataset.rw; ksRw = m.rw; }));
   if ($('#kssmall')) $('#kssmall').onclick = () => edit(() => { m.sz = Math.max(0.5, (m.sz || 1) * 0.8); });
   if ($('#ksbig')) $('#ksbig').onclick = () => edit(() => { m.sz = Math.min(4, (m.sz || 1) * 1.25); });
   if ($('#ksflip')) $('#ksflip').onclick = () => edit(() => { m.flip = !m.flip; });
@@ -11717,12 +11868,12 @@ function ksBar() {
           groups: [{ label: '線', items: Object.entries(KS_LINES).filter(([, l]) => !l.tape).map(([id, l]) => ({ n: l.name, icon: `<i style="background:${l.color}"></i>`, on: id === ksLine, set: () => { ksLine = id; ksDoor = null; } })) }]
             .concat(ksLine === 'kstage' ? [{ label: '足場板の長さ', items: [2, 3, 4].map(v => ({ n: v + 'm', on: v === yoPlank, set: () => { yoPlank = v; } })) }] : [], ksLine === 'masker' ? [{ label: 'マスカーの幅', items: [550, 1100, 1800, 2100].map(v => ({ n: v + 'mm', on: v === yoMw, set: () => { yoMw = v; } })) }] : []) }; };
       sub = '<div class="row">' + ksOptBtn(lines)
-        + (ksLine === 'fence' ? '<small>扉を付ける</small>' + Object.entries(KS_DOORS).map(([id, t]) => `<button data-door="${id}"${ksDoor === id ? ' class="on"' : ''}>${t.name}</button>`).join('') + `<small>${ksDoor ? '仮囲いの線をタップした所に付きます(付けた扉は引っ張って動かせます)' : '選んでから仮囲いをタップ'}</small>` : '<small>始点から終点へ引っ張る</small>') + '</div>';
+        + (ksLine === 'fence' ? '<small>扉を付ける</small>' + Object.entries(KS_DOORS).map(([id, t]) => `<button data-door="${id}"${ksDoor === id ? ' class="on"' : ''}>${t.name}</button>`).join('') + `<small>${ksDoor ? '仮囲いの線をタップした所に付きます(付けた扉は引っ張って動かせます)' : '選んでから仮囲いをタップ'}</small>` : KS_LINES[ksLine].route ? '<small>幅</small>' + KS_RW.map(v => `<button data-rwb="${v}"${ksRw === v ? ' class="on"' : ''}>${v.toLocaleString('ja-JP')}</button>`).join('') + '<small>通る道をなぞる(曲がり角は縦横にそろいます)。帯は実際の幅で描きます</small>' : '<small>始点から終点へ引っ張る</small>') + '</div>';
     }
     else if (dwTool === 'kb') sub = '<div class="row"><small>指したい所から、吹き出しを置きたい所へ引っ張る(タップでも置けます)。置いたあと、枠の中をなぞると手書きできます(枠のふちを持つと動かせます)</small></div>';
     else if (dwTool === 'ms') sub = '<div class="row"><small>始点から引っ張ると寸法が出ます</small></div>';
     bar.innerHTML = '<div class="row main"><button data-k="undo">↶ 戻る</button><button data-k="redo">↷ 進む</button>' + KS_TOOLS.map(([t, n]) => `<button data-tool="${t}"${(dwTool === 'kl' && KS_LINES[ksLine].tape ? 'tape' : dwTool || '') === t ? ' class="on"' : ''}>${n}</button>`).join('')
-      + '<span class="gap"></span><button data-k="su">数量表</button><button data-k="info">表題・注意事項</button><button data-k="pdf" class="pdf">A3のPDFを出す</button><button data-k="end" class="end">終了</button></div>' + sub;
+      + '<span class="gap"></span><button data-k="su">数量表</button><button data-k="info">表題・注意事項</button><button data-k="pdf" class="pdf">A3のPDFを出す</button><button data-k="end" class="end">終了</button></div>' + ksWithLayer(sub);
   }
   if (!bar.dataset.reorder) { bar.dataset.reorder = '1'; reorderable(bar, e => e.target.closest('.row.main > button[data-tool]'), el => [...bar.querySelectorAll('.row.main > button[data-tool]')], orderKey, 'ksbar:tools'); }
   orderApply([...bar.querySelectorAll('.row.main > button[data-tool]')], 'ksbar:tools', orderKey);
@@ -11746,6 +11897,7 @@ function ksBar() {
     if (was && !was.hidden && was.dataset.i === b.dataset.opt) { was.remove(); openMenu = null; return; }
     ksOptMenu(+b.dataset.opt);
   });
+  bar.querySelectorAll('[data-rwb]').forEach(b => b.onclick = () => { ksRw = +b.dataset.rwb; ksBar(); resize(); });
   bar.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { yoPlank = +b.dataset.pl; ksBar(); resize(); });
   bar.querySelectorAll('[data-mw]').forEach(b => b.onclick = () => { yoMw = +b.dataset.mw; ksBar(); resize(); });
   bar.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { let t = b.dataset.tool; ksDoor = null; if (t === 'tape') { ksLine = yoTape; t = 'kl'; } else if (t === 'kl' && KS_LINES[ksLine].tape) ksLine = 'fence'; dwSetTool(t || null); if (!b.dataset.tool) { dwSel = null; dwPanel(); render(); } ksBar(); resize(); });
@@ -11829,7 +11981,7 @@ function ksInfo() {
   box.querySelector('#ksi-cancel').onclick = () => box.remove();
   ksAddBack(box, () => box.querySelector('#ksi-ok').click());
   box.querySelector('#ksi-ok').onclick = () => {
-    p.ks = { su: (p.ks || {}).su, title: box.querySelector('#ksi-title').value.trim(), period: box.querySelector('#ksi-period').value.trim(), hours: box.querySelector('#ksi-hours').value.trim(), notes: area.value.trim() };
+    p.ks = { su: (p.ks || {}).su, hide: (p.ks || {}).hide, title: box.querySelector('#ksi-title').value.trim(), period: box.querySelector('#ksi-period').value.trim(), hours: box.querySelector('#ksi-hours').value.trim(), notes: area.value.trim() };
     box.querySelectorAll('[data-f]').forEach(e => { p.ks[e.dataset.f] = e.value.trim(); });
     save(); box.remove();
   };
@@ -11858,7 +12010,7 @@ function ksSheet(p) {
   g.fillStyle = '#17365d'; g.fillRect(x, y, W, 90);
   text('仮設計画図', x + 18, y + 47, 48, '#fff'); y += 90;
   const d = ksInfoData(), now = new Date();
-  [['工事名', d.title], ['工期', d.period], ['作業時間', d.hours], ['施工会社', 'オンソー有限会社'], ['作成日', `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`]].forEach(([k, v]) => {
+  [['工事名', d.title], ['工期', d.period], ['作業時間', d.hours], ['施工会社', 'オンソー有限会社'], ['作成日', `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`]].concat(ksHideList(p).length ? [['表示', KS_LAYERS.filter(L => !ksHideList(p).includes(L)).join(' / ')]] : []).forEach(([k, v]) => {
     const lines = wrap(v || '', W - 190, 25), h = Math.max(50, lines.length * 32 + 18);
     text(k, x + 18, y + 27, 23, '#44546a');
     lines.forEach((t, i) => text(t, x + 170, y + 27 + i * 32, 25, '#111', false));
@@ -11880,13 +12032,14 @@ function ksSheet(p) {
   const mk = p.mk || [], rows = [];
   const zones = {}, lines = {}, stamps = {};
   mk.forEach(m => {
+    if (ksHidden(p, m)) return;
     if (m.t === 'kz' || m.t === 'kw') {
       const id = m.t === 'kw' ? m.mat : m.k, name = yoName(id, m.col, m.w, m.ss);
       const z = zones[name] || (zones[name] = { style: yoZone(id, m.col), area: 0 });
       z.area += p.mmpp ? ksArea(p, m) : 0;
     }
     if (m.t === 'kw' && p.mmpp) lines[m.tape] = (lines[m.tape] || 0) + yoLayout(p, m).tape;
-    if (m.t === 'kl' && !(KS_LINES[m.k] && KS_LINES[m.k].tape && yoOnLayout(p, m))) lines[m.k] = (lines[m.k] || 0) + (p.mmpp ? (m.doors ? ksNetLen(p, m) : dwMm(p, m.a, m.b) / 1000) : 0);
+    if (m.t === 'kl' && !(KS_LINES[m.k] && KS_LINES[m.k].tape && yoOnLayout(p, m))) lines[m.k] = (lines[m.k] || 0) + (p.mmpp ? (m.doors ? ksNetLen(p, m) : ksLineLen(p, m)) : 0);
     if (m.t === 'ks' && STAMPS[m.s]) stamps[m.s] = (stamps[m.s] || 0) + 1;
   });
   Object.entries(zones).forEach(([name, v]) => rows.push({ name, val: v.area ? v.area.toFixed(1) + '㎡' : '', draw: cy => ksFill(g, [{ x: x + 20, y: cy - 15 }, { x: x + 100, y: cy - 15 }, { x: x + 100, y: cy + 15 }, { x: x + 20, y: cy + 15 }], v.style, 1) }));
@@ -12242,7 +12395,7 @@ function suRows() {
       if (m.t === 'kw') add(tape, `${m.tape}|${m.tw || 50}`, { k: m.tape, tw: m.tw || 50, len: 0 }).len += yoLayout(p, m).tape;
     }
     if (m.t === 'kl' && KS_LINES[m.k]) {
-      const l = KS_LINES[m.k], len = dwMm(p, m.a, m.b) / 1000;
+      const l = KS_LINES[m.k], len = ksLineLen(p, m);
       if (l.tape) { if (!yoOnLayout(p, m)) add(tape, `${m.k}|${m.tw || 50}`, { k: m.k, tw: m.tw || 50, len: 0 }).len += len; return; }
       if (l.stage) { const st = suStagePlan(len * 1000, m.pl || 4); stageLadders += st.ladders; addPlank(m.pl || 4, st.planks); return; }
       const mw = m.k === 'masker' ? m.mw || 550 : 0;
