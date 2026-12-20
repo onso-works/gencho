@@ -180,13 +180,17 @@ header{flex-wrap:wrap}
 .checkrow .cseg button:last-child{border-right:0}
 .checkrow .cseg button.on[data-st=""]{background:#EEF1F5;color:#182535}
 .checkrow .cseg button.on[data-st=ok]{background:#157347;color:#fff}
-.checkrow .cseg button.on[data-st=todo]{background:#B45309;color:#fff}
+.checkrow .cseg button.on[data-st=todo]{background:#B42318;color:#fff}
+.checkrow .cseg button{min-width:76px}
+.cbar{height:6px;background:#E4EAF0;border-radius:3px;overflow:hidden;margin:6px 0 2px}.cbar i{display:block;width:0;height:100%;background:#157347;transition:width .2s}
+#ctodo.on{background:#FDECEA;border-color:#B42318;color:#B42318}
 .checkrow .cseg button.on[data-st=na]{background:#475569;color:#fff}
 .checkrow input{grid-column:1/-1;width:auto;min-height:40px}
-.checkrow[data-st=todo] .clabel{color:#B45309;font-weight:700}
+.checkrow[data-st=todo] .clabel{color:#B42318;font-weight:700}
+.checkrow[data-st=todo] .clabel::before{content:"！ "}
 .chead{display:block;margin:14px 0 2px;color:#101C2C;font-size:13px;letter-spacing:.08em;border-left:3px solid #0078D4;padding-left:8px}
 .chelp{font-size:13px;color:#5B6B7F;margin:4px 0 8px}
-.ctodo{color:#B45309}
+.ctodo{color:#B42318}
 #cleft.on{background:#DBEDFC;border-color:#0078D4;color:#0062B1}
 #backbtn,#nextbtn{font-weight:bold}
 button:disabled{opacity:.35;cursor:default}
@@ -319,6 +323,24 @@ body.focus #hint{top:calc(62px + env(safe-area-inset-top))}
 .stamppop .spgrid .tchoice{border:0;border-right:1px solid #CBD5E1;border-bottom:1px solid #CBD5E1;border-radius:0;min-height:72px;background:#fff;font-size:11.5px;font-weight:600;color:#182535}
 .stamppop .spgrid .tchoice.on{background:#DBEDFC!important;box-shadow:inset 0 -3px 0 #0078D4!important}
 .stamppop .ttip{padding:0 12px 10px}
+/* スタンプは右側の棚(2026-12-20 三者協議 Gemini案: 図面を隠さない・紺のCAD風) */
+.stamppop{left:auto!important;right:8px!important;width:420px!important;background:#101C2C!important;border:1px solid #2A3D55!important;box-shadow:0 12px 32px rgba(0,0,0,.35)!important}
+.stamppop .spbody{flex-direction:column}
+.stamppop .spside{width:auto;display:grid;grid-template-columns:repeat(4,1fr);background:#16263A;border-right:0;border-bottom:1px solid #2A3D55;overflow:visible;flex:none}
+.stamppop .spside button{min-height:56px;color:#C9D6E3;border-bottom:0;border-right:1px solid #22344B;font-size:10.5px}
+.stamppop .spside button canvas{background:#F4F7FA;border-radius:3px}
+.stamppop .spside button.on{background:#0078D4;color:#fff}
+.stamppop .spmain{background:#101C2C;padding:4px 10px 10px}
+.stamppop .tsec{color:#8FB8E0}
+.stamppop .spgrid{grid-template-columns:repeat(4,1fr);gap:6px;border:0}
+.stamppop .spgrid .tchoice{border:1px solid #2E4560!important;border-radius:6px!important;background:#1B2B40!important;color:#E6EDF5!important;min-height:78px}
+.stamppop .spgrid .tchoice{min-width:0;padding:5px 3px!important}
+.stamppop .spgrid .tchoice canvas{background:#F4F7FA;border-radius:4px;width:100%!important;max-width:84px;height:auto!important;aspect-ratio:92/44}
+.stamppop .spmain{overflow-x:hidden}
+.stamppop .spgrid .tchoice.on{background:#0E3A63!important;border-color:#3D9BFF!important;box-shadow:0 0 0 2px #3D9BFF!important}
+.stamppop .ttip{color:#8FA3B8}
+/* 割付の目地調整は指で押しやすく(Gemini案) */
+#bar-lay .nudge button{min-width:52px;min-height:48px;font-size:20px;font-weight:700}
 .tchoice{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;font-size:11.5px;line-height:1.2;border-radius:10px;min-height:44px;justify-content:center}
 .tchoice.on{background:#e6f0fb!important;color:#17365d!important;border-color:#1769c2;box-shadow:0 0 0 2px #1769c2}
 .tcheck{display:flex;align-items:center;gap:6px;font-size:13px;margin:10px 2px 0}
@@ -5869,7 +5891,7 @@ const CHECK_ITEMS = [
   ['写真', [['whole', '部屋の全景(四方向)'], ['entry', '搬入経路とエレベーター']]]
 ];
 // 状態: '' 未確認 / ok 確認済 / todo 要対応 / na 対象外
-const CHECK_STATES = [['', '未確認', '#5B6B7F'], ['ok', '確認済', '#157347'], ['todo', '要対応', '#B45309'], ['na', '対象外', '#475569']];
+const CHECK_STATES = [['', '未確認', '#5B6B7F'], ['ok', '確認済', '#157347'], ['todo', '要対応', '#B42318'], ['na', '対象外', '#475569']];
 let checks = {};   // id → { st, memo }(前の版の { done } も読む)
 
 const checkIds = () => CHECK_ITEMS.flatMap(([, list]) => list.map(([id]) => id));
@@ -5878,23 +5900,25 @@ const checkDone = () => checkIds().filter(id => ['ok', 'na'].includes(checkState
 const checkTodo = () => checkIds().filter(id => checkState(id) === 'todo').length;
 
 function openChecklist() {
-  let onlyLeft = false;
+  let onlyLeft = false, onlyTodo = false;   // Gemini案: 要対応だけの絞り込み+進み具合の帯
   const box = document.createElement('div');
   box.className = 'sheet';
   box.innerHTML = `<div style="width:700px">
-    <div class="row"><b style="flex:1">現調チェックリスト <span id="ccount"></span></b><button id="cleft">残りだけ表示</button><button class="main" id="cclose">閉じる</button></div>
+    <div class="row"><b style="flex:1">現調チェックリスト <span id="ccount"></span></b><button id="ctodo">要対応のみ</button><button id="cleft">残りだけ表示</button><button class="main" id="cclose">閉じる</button></div>
+    <div class="cbar"><i id="cbarfill"></i></div>
     <p class="chelp">状態をタップで選びます。帰る前に「残りだけ表示」で、未確認と要対応を見直してください。</p>
     <div class="list" id="clist"></div></div>`;
   document.body.appendChild(box);
   const list = box.querySelector('#clist');
   const count = () => {
     const todo = checkTodo();
-    box.querySelector('#ccount').innerHTML = `済 ${checkDone()} / ${checkIds().length}` + (todo ? `　<span class="ctodo">要対応 ${todo}</span>` : '');
+    box.querySelector('#ccount').innerHTML = `済 ${checkDone()} / ${checkIds().length}　残り ${checkIds().length - checkDone()}` + (todo ? `　<span class="ctodo">！要対応 ${todo}</span>` : '');
+    box.querySelector('#cbarfill').style.width = (100 * checkDone() / checkIds().length) + '%';
   };
   const draw = () => {
     list.innerHTML = '';
     CHECK_ITEMS.forEach(([group, items]) => {
-      const show = items.filter(([id]) => !onlyLeft || ['', 'todo'].includes(checkState(id)));
+      const show = items.filter(([id]) => onlyTodo ? checkState(id) === 'todo' : (!onlyLeft || ['', 'todo'].includes(checkState(id))));
       if (!show.length) return;
       const head = document.createElement('b');
       head.className = 'chead'; head.textContent = group;
@@ -5923,8 +5947,9 @@ function openChecklist() {
         list.appendChild(row);
       });
     });
-    if (!list.children.length) list.innerHTML = '<p class="chelp">残りはありません。すべて確認済・対象外です。</p>';
+    if (!list.children.length) list.innerHTML = onlyTodo ? '<p class="chelp">要対応の項目はありません。</p>' : '<p class="chelp">残りはありません。すべて確認済・対象外です。</p>';
   };
+  box.querySelector('#ctodo').onclick = e => { onlyTodo = !onlyTodo; e.target.classList.toggle('on', onlyTodo); draw(); };
   box.querySelector('#cleft').onclick = e => { onlyLeft = !onlyLeft; e.target.textContent = onlyLeft ? '全部を表示' : '残りだけ表示'; e.target.classList.toggle('on', onlyLeft); draw(); };
   box.querySelector('#cclose').onclick = () => box.remove();
   draw(); count();
@@ -5939,7 +5964,7 @@ function checkSheets() {
   g.fillStyle = '#17365d'; g.font = 'bold 30px sans-serif';
   const todo = checkTodo();
   g.fillText(`現調チェックリスト　${siteName}　(済 ${checkDone()} / ${checkIds().length}${todo ? '　要対応 ' + todo : ''})`, 40, 55);
-  const mark = { '': '□ 未確認', ok: '✔ 確認済', todo: '！要対応', na: '－ 対象外' };
+  const mark = { '': '□ 未確認', ok: '✔ 確認済', todo: '！ 要対応', na: '－ 対象外' };
   let x = 40, y = 100;
   CHECK_ITEMS.forEach(([group, items]) => {
     if (y + 34 + items.length * 32 > 1175) { x = 862; y = 100; }
@@ -7108,7 +7133,8 @@ function laySummary() {
   if (!r) return '材料を選んで、図面をタップしてください';
   if (r.mat.roll) return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　<b>${r.strips}列 約${r.meters.toFixed(1)}m</b>(切りしろ込み)`;
   const o = layOrder(r);
-  return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　全形 <b>${r.full}枚</b> + 切り物 <b>${r.cut}枚</b> = <b>${r.total}枚</b>　予備${o.p}%込み <b>${o.n}枚</b>${o.cases ? `　<b>${o.cases}ケース</b>(${r.mat.pack}枚入り)` : ''}`;
+  // Gemini案: 予備の枚数とケースの余りまで内訳を出す
+  return `<b>${r.mat.name}</b>　${r.area.toFixed(2)}㎡　全形 <b>${r.full}枚</b> + 切り物 <b>${r.cut}枚</b> = <b>${r.total}枚</b>　+ 予備${o.p}% ${o.n - r.total}枚 = <b>${o.n}枚</b>${o.cases ? `　→ <b>${o.cases}ケース</b>(${r.mat.pack}枚入り・余り${o.cases * r.mat.pack - o.n}枚)` : ''}`;
 }
 function renderLay() {
   if (!model) { $('#hint').textContent = '先に「平面図」で部屋の形を描いてください'; return; }
