@@ -4055,7 +4055,7 @@ const dbGet = key => new Promise(res => {
   q.onerror = () => res(null);
 });
 /* ---------- 入口ごとに別々(現調 '' / 仮設計画 'ks' / 積算・拾い出し 'sk')。全機能は現調と同じ ----------
-   今の画面・保存の一覧・Dropboxのフォルダを分ける。図面は「ほかの入口から図面を持ってくる」で写せる */
+   今の画面・保存の一覧・Dropboxのフォルダを分ける。図面は「登録図面から読込」で写せる */
 let area = '';
 const AREAS = { '': '現調', ks: '仮設計画', sk: '積算' };
 const stateKey = () => area ? 'state:' + area : 'state';
@@ -4103,15 +4103,15 @@ async function openBring() {
   ((await dbGet('saves')) || []).filter(s => !inArea(s)).forEach(s => src.push({ label: `${AREAS[s.area || '']}: ${s.name}`, name: s.name, key: 'save:' + s.id }));
   const box = document.createElement('div');
   box.className = 'sheet';
-  box.innerHTML = '<div><div class="row"><b style="flex:1">ほかの入口から図面を持ってくる</b><button id="brclose">✕ 戻る</button></div>'
-    + '<div>' + (area === 'ks' ? '図面と縮尺を写します。前に置いた仮設の書き込みがあれば、それも持ってきます。' : '図面と縮尺だけを写します。書き込みは持ってきません。') + '</div><div class="list" id="brlist"></div></div>';
+  box.innerHTML = '<div><div class="row"><b style="flex:1">登録図面から選ぶ</b><button id="brclose">✕ 戻る</button></div>'
+    + '<div>' + (area === 'ks' ? '現調・積算で読み込んだ図面と縮尺を写します。元の図面は変わりません。前に置いた仮設の書き込みがあれば、それも写します。' : 'ほかの入口で読み込んだ図面と縮尺だけを写します。元の図面は変わりません。書き込みは写しません。') + '</div><div class="list" id="brlist"></div></div>';
   document.body.appendChild(box);
   const list = box.querySelector('#brlist');
-  if (!src.length) list.textContent = '持ってこられる図面がありません';
+  if (!src.length) list.textContent = '読み込める登録図面がありません(現調・積算で図面を読み込むと、ここに出ます)';
   src.forEach(s => {
     const row = document.createElement('div');
     row.className = 'item';
-    row.innerHTML = '<span></span><button class="open">持ってくる</button>';
+    row.innerHTML = '<span></span><button class="open">読み込む</button>';
     row.querySelector('span').textContent = s.label;
     const go = async () => {
       const data = drawingFrom(await dbGet(s.key), area);
@@ -4180,7 +4180,7 @@ async function openSaves() {
     <div id="dbx"></div>
     <div class="row"><b style="flex:1">バックアップファイル</b><button id="bkout">書き出す</button><button id="bkin">ファイルから戻す</button></div>
     <button id="snew">新しい現場を始める</button>
-    <button id="sbring">ほかの入口から図面を持ってくる</button>
+    <button id="sbring">登録図面から読込</button>
     <button id="sflow">${flowOn ? '全機能の画面に切り替える' : '「順番に進める」画面に切り替える'}</button>
   </div>`;
   document.body.appendChild(box);
@@ -12208,7 +12208,7 @@ function ksBar() {
   if (!ksHasDrawing()) {
     bar.innerHTML = '<div class="row"><b>仮設計画書</b><span>まず図面を読み込んでください</span>'
       + ($('#dbxopen') && !$('#dbxopen').hidden ? '<button data-k="dbx">Dropboxから</button>' : '')
-      + '<button data-k="file">この端末から</button><button data-k="bring">現調の図面を持ってくる</button><button data-k="end" class="end">終了</button></div>';
+      + '<button data-k="file">ファイルから読込</button><button data-k="bring">登録図面から読込</button><button data-k="end" class="end">終了</button></div>';
   } else {
     let sub = '';
     ksOptFns = [];
@@ -13641,7 +13641,7 @@ function flowRail() {
   if (!rail) {
     rail = document.createElement('div');
     rail.id = 'flowrail';
-    const files = '<button data-rail="dbx">Dropboxから</button><button data-rail="file">この端末から</button>';
+    const files = '<button data-rail="dbx">Dropboxから</button><button data-rail="file">ファイルから読込</button>';
     rail.innerHTML = '<div class="r1"><b>記録</b><button data-rail="min">議事録・メモ</button><b>資料を貼る</b>' + files + '<b>図面</b><button data-rail="plan" class="main">平面図を描く</button></div>'
       + '<div class="r2"><button data-rail="plan" class="tab">平面図作成<small>部屋の形を描く</small></button>'
       + '<button data-rail="read" class="tab">図面読取<small>図面を開いて拾う</small></button>'
@@ -13769,10 +13769,10 @@ async function flowHome() {
     + '<h1>新しい現場を始める</h1><div class="two">'
     + '<button class="big" data-new="measure"><b>測って描く</b><span>図面がない現場。写真とメモを取り、手描きで平面図を作ります。</span></button>'
     + '<button class="big" data-new="pdf"><b>図面をもらって拾う</b><span>元請から図面が届いている現場。読み込んで、書き足して数量を拾います。</span></button>'
-    + '</div><form id="flowform" hidden><div id="flowfile" hidden><span>図面</span><label class="fbtn">この端末から読み込む<input id="flowfin" type="file" accept="application/pdf,image/*" hidden></label>'
+    + '</div><form id="flowform" hidden><div id="flowfile" hidden><span>図面</span><label class="fbtn">ファイルから読込<input id="flowfin" type="file" accept="application/pdf,image/*" hidden></label>'
     + ($('#dbxopen') && !$('#dbxopen').hidden ? '<button type="button" id="flowdbx" class="fbtn">Dropboxから</button>' : '') + '<small id="flowfname">PDF・写真を選ぶと、ファイル名から現場名が入ります</small></div>'
     + '<div class="frow"><label>現場名<input id="flowname" type="text" maxlength="40" placeholder="例: 〇〇ビル5階" autocomplete="off"></label><button type="submit">始める</button></div></form>'
-    + '<p><button id="flowbring" class="big">ほかの入口から図面を持ってくる</button> <button id="orderreset">ボタンの並びを初期に戻す</button></p><h2>続きから</h2>' + (rows || '<p class="none">まだありません</p>') + '</div>';
+    + '<p><button id="flowbring" class="big">登録図面から読込</button> <button id="orderreset">ボタンの並びを初期に戻す</button></p><h2>続きから</h2>' + (rows || '<p class="none">まだありません</p>') + '</div>';
   home.hidden = false;
   $('#flowfull').onclick = () => flowSet(false);
   $('#flowtop').onclick = flowEntrance;
@@ -14133,7 +14133,7 @@ async function sfOpen(a, name) {
   try { localStorage.setItem('gencho-ui', 'guide'); } catch (e) {}
   const info = flowStore()[name] || {};
   flowEnter(info.kind || (!model && pages.some(p => p.src) ? 'pdf' : 'measure'), info.step || (model ? 2 : 1));
-  if (a === 'sk' && !pages.some(p => p.src)) notice('この現場の図面はまだありません。「保存」→「ほかの入口から図面を持ってくる」で写せます');
+  if (a === 'sk' && !pages.some(p => p.src)) notice('この現場の図面はまだありません。「保存」→「登録図面から読込」で写せます');
 }
 
 /* ---------- 質疑・追加工事・是正の一覧 ---------- */
