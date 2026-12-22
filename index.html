@@ -7114,9 +7114,23 @@ function noteMark(page, before = page.strokes) {
 function undoNote(page, kind) {
   (page.log = page.log || []).push(kind);
   if (page.log.length > 200) page.log.shift();
-  page.redo = []; page.future = []; page.mkFuture = []; page.hwFuture = [];
+  page.redo = []; page.future = []; page.mkFuture = []; page.hwFuture = []; page.scFuture = [];
 }
-const UNDO_PAST = { s: 'past', mk: 'mkPast', hw: 'hwPast' };
+// 縮尺を変える前に呼ぶ(戻るで前の縮尺に戻せる)
+const scState = p => JSON.stringify({ mmpp: p.mmpp || 0, scaleBy: p.scaleBy || null, scaleN: p.scaleN || 0 });
+function scaleMark(p) {
+  (p.scPast = p.scPast || []).push(scState(p));
+  if (p.scPast.length > 50) p.scPast.shift();
+  undoNote(p, 'sc');
+}
+function scaleSwap(p, from, to) {
+  (p[to] = p[to] || []).push(scState(p));
+  Object.assign(p, JSON.parse(p[from].pop()));
+  hwSel = null; hwDraft = null;
+  if (hiroi === 'scale' || (hiroi === 'lgs' && !p.mmpp)) { hiroi = 'scale'; calib = { step: 1, pts: [] }; }
+  if (hiroi) showHiroiPanel();
+}
+const UNDO_PAST = { s: 'past', mk: 'mkPast', hw: 'hwPast', sc: 'scPast' };
 function noteSwap(p, kind, from, to) {   // mk・hw は JSON の控えと入れ替える
   (p[to] = p[to] || []).push(JSON.stringify(p[kind] || []));
   p[kind] = JSON.parse(p[from].pop());
@@ -7126,12 +7140,19 @@ function noteSwap(p, kind, from, to) {   // mk・hw は JSON の控えと入れ�
 function stepBack() {
   if (mode === 'note') {
     const p = pages[cur], d = dwDraft;
+    if (hiroi === 'scale' && calib && calib.pts.length) {   // 縮尺合わせの途中は、打った点を1つ戻す
+      (calib.redo = calib.redo || []).push(calib.pts.pop()); showHiroiPanel(); return render();
+    }
+    // 縮尺合わせを開いただけ(点も、直前に決めた縮尺もない)ときは、縮尺合わせを閉じて前の画面に戻る
+    if (hiroi === 'scale' && !(p.log && p.log[p.log.length - 1] === 'sc' && p.scPast && p.scPast.length)) return setHiroi(null);
+    if (hwDraft) { hwDraft = null; if (hiroi) showHiroiPanel(); return render(); }   // 壁の1点目だけ打った途中
     if (d) {   // 囲んでいる途中は、最後に打った点を1つ戻す
       if (d.poly && d.pts.length) { (d.redo = d.redo || []).push(d.pts.pop()); d.cur = null; } else dwDraft = null;
       dwPanel(); return render();
     }
     let kind = null;
     while (p.log && p.log.length && !kind) { const k = p.log.pop(); if (p[UNDO_PAST[k]] && p[UNDO_PAST[k]].length) kind = k; }
+    if (kind === 'sc') { scaleSwap(p, 'scPast', 'scFuture'); (p.redo = p.redo || []).push('sc'); save(); return resize(); }
     if (kind === 'mk' || kind === 'hw') {
       noteSwap(p, kind, UNDO_PAST[kind], kind + 'Future'); (p.redo = p.redo || []).push(kind); save(); return resize();
     }
@@ -7151,6 +7172,9 @@ function stepBack() {
 function stepForward() {
   if (mode === 'note') {
     const p = pages[cur], d = dwDraft;
+    if (hiroi === 'scale' && calib && calib.redo && calib.redo.length && calib.pts.length < 2) {
+      calib.pts.push(calib.redo.pop()); showHiroiPanel(); return render();
+    }
     if (d) {
       if (d.redo && d.redo.length) { d.pts.push(d.redo.pop()); dwPanel(); render(); }
       return;
@@ -7161,7 +7185,8 @@ function stepForward() {
       if (!p.future || !p.future.length) return;
       (p.past = p.past || []).push(p.strokes);
       p.strokes = p.future.pop();
-    } else noteSwap(p, kind, kind + 'Future', UNDO_PAST[kind]);
+    } else if (kind === 'sc') { if (!p.scFuture || !p.scFuture.length) return; scaleSwap(p, 'scFuture', 'scPast'); }
+    else noteSwap(p, kind, kind + 'Future', UNDO_PAST[kind]);
     (p.log = p.log || []).push(kind);
   } else {
     if (!future.length) return;
@@ -7172,8 +7197,8 @@ function stepForward() {
 }
 function updateUndo() {
   const p = pages[cur];
-  $('#backbtn').disabled = mode === 'note' ? !(dwDraft || p.strokes.length || (p.past && p.past.length) || (p.hwPast && p.hwPast.length) || (p.mkPast && p.mkPast.length)) : !history.length;
-  $('#nextbtn').disabled = mode === 'note' ? !(dwDraft ? dwDraft.redo && dwDraft.redo.length : p.redo && p.redo.length) : !future.length;
+  $('#backbtn').disabled = mode === 'note' ? !(dwDraft || hwDraft || hiroi === 'scale' || p.strokes.length || (p.past && p.past.length) || (p.hwPast && p.hwPast.length) || (p.mkPast && p.mkPast.length) || (p.scPast && p.scPast.length)) : !history.length;
+  $('#nextbtn').disabled = mode === 'note' ? !(hiroi === 'scale' && calib && calib.redo && calib.redo.length ? true : dwDraft ? dwDraft.redo && dwDraft.redo.length : p.redo && p.redo.length) : !future.length;
 }
 function initUndo() {
   $('#backbtn').onclick = stepBack;
@@ -10272,6 +10297,7 @@ function hiroiUp(screen, tap) {
   if (hiroi === 'scale') {
     if (!calib) calib = { step: 1, pts: [] };
     if (calib.pts.length >= 2) calib.pts = [];
+    calib.redo = [];
     if (tap) calib.pts.push(q); else calib.pts = [g.start, q];
     showHiroiPanel(); return render();
   }
@@ -10391,7 +10417,7 @@ function showHiroiPanel() {
       ? `<b>${check ? '確かめ' : '縮尺合わせ'}</b><span>${check ? '最初と直角の向きの寸法(横で合わせたら縦)の両端を' : '図面の中で長さが分かっている寸法(通り芯など)の両端を'}、順にタップするか引っ張ってください</span>${check ? '' : papers}${check ? '<button id="scskip">確かめない</button>' : ''}<button id="scclose">閉じる</button>`
       : `<b>${check ? '確かめ' : '縮尺合わせ'}</b><label>この2点の間は <input id="sclen" type="number" placeholder="例 6000"> mm</label><button class="main" id="scok">決定</button><button id="scagain">やり直す</button>`;
     panel.classList.add('show');
-    panel.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { p.mmpp = p.paper * +b.dataset.sc; p.scaleBy = null; p.scaleN = +b.dataset.sc; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); render(); });
+    panel.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { scaleMark(p); p.mmpp = p.paper * +b.dataset.sc; p.scaleBy = null; p.scaleN = +b.dataset.sc; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); render(); });
     if ($('#scskip')) $('#scskip').onclick = () => setHiroi('lgs');
     if ($('#scclose')) $('#scclose').onclick = () => setHiroi(null);
     if ($('#scagain')) $('#scagain').onclick = () => { calib.pts = []; showHiroiPanel(); render(); };
@@ -10399,14 +10425,14 @@ function showHiroiPanel() {
       const mm = +$('#sclen').value, px = Math.hypot(calib.pts[1].x - calib.pts[0].x, calib.pts[1].y - calib.pts[0].y);
       if (!(mm >= 10 && mm <= 500000) || px < 1) return say('長さ(mm)を入れてください');
       const k = mm / px;
-      if (!check) { p.mmpp = k; p.scaleBy = null; p.scaleN = 0; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); return render(); }
+      if (!check) { scaleMark(p); p.mmpp = k; p.scaleBy = null; p.scaleN = 0; save(); calib = { step: 2, pts: [] }; showHiroiPanel(); return render(); }
       const diff = (p.mmpp - k) / k * 100;
       calib = null;
       if (Math.abs(diff) < 1) { say(`縮尺は合っています(ずれ ${Math.abs(diff).toFixed(1)}%)。壁をなぞってください`); return setHiroi('lgs'); }
       const avg = (p.mmpp + k) / 2;
       panel.innerHTML = `<b>ずれ ${Math.abs(diff).toFixed(1)}%</b><span>縮尺が合っていないかもしれません(図面の伸び縮み、寸法の数字と線の違い)。</span><button id="scavg" class="main">2つの平均にする</button><button id="scre">縮尺合わせをやり直す</button><button id="scuse">最初のままにする</button>`;
-      $('#scavg').onclick = () => { p.mmpp = avg; save(); setHiroi('lgs'); };
-      $('#scre').onclick = () => { p.mmpp = 0; save(); setHiroi('scale'); };
+      $('#scavg').onclick = () => { scaleMark(p); p.mmpp = avg; save(); setHiroi('lgs'); };
+      $('#scre').onclick = () => { scaleMark(p); p.mmpp = 0; save(); setHiroi('scale'); };
       $('#scuse').onclick = () => setHiroi('lgs');
     };
     return resize();
@@ -14797,10 +14823,34 @@ function paintStroke(g, s, page) {
   g.stroke();
   g.restore();
 }
+// 書いている間は、それまでの画面を1枚の絵に控え、今の線だけ足して描く(線が多い図面でも軽く)
+let noteCache = null;
 function renderNote() {
   const p = pages[cur];
   if (!views.note) views.note = fitBox(0, 0, p.w, p.h, 10);
   const v = views.note;
+  const free = drawing && drawing.tool !== 'shape';
+  const key = free ? [cur, v.tx, v.ty, v.s, cv.width, cv.height, p.strokes.length].join() : '';
+  if (!free) noteCache = null;
+  else if (noteCache && noteCache.key === key) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(noteCache.c, 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s); ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); ctx.clip();
+    paintStroke(ctx, drawing, p); ctx.restore();
+    return;
+  }
+  if (free) {   // 控えを作る: 今の線を描く前の画面
+    ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s);
+    ctx.shadowColor = '#0003'; ctx.shadowBlur = 8; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, p.w, p.h); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); ctx.clip(); paintPage(ctx, p); ctx.restore();
+    ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s); paintNoteOverlay(ctx); ctx.restore();
+    const c = (noteCache && noteCache.c) || document.createElement('canvas');
+    if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(cv, 0, 0);
+    noteCache = { key, c };
+    ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s); ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); ctx.clip();
+    paintStroke(ctx, drawing, p); ctx.restore();
+    return;
+  }
   ctx.save(); ctx.translate(v.tx, v.ty); ctx.scale(v.s, v.s);
   ctx.shadowColor = '#0003'; ctx.shadowBlur = 8; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, p.w, p.h); ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); ctx.clip();
@@ -15863,8 +15913,10 @@ cv.addEventListener('pointermove', e => {
     else if (drawing.straight) drawing.pts = [drawing.pts[0], straightEnd(drawing.pts[0], q)];
     else { drawing.pts.push(q); watchHold(p); }
   } else if (sketch) { sketch.push(p); if (sidesOn()) sideWatch(p); }
-  render();
+  renderSoon();
 });
+let renderQ = 0;
+function renderSoon() { if (!renderQ) renderQ = requestAnimationFrame(() => { renderQ = 0; render(); }); }
 function end(e) {
   if (e.pointerId === activePen) activePen = null;
   else if (activePen !== null && pointers.has(activePen)) return;
