@@ -5349,7 +5349,7 @@ function r3Solids(st) {
     } else if (it.type === 'zocounter') {
       // 造作カウンター: 天板t30+側板t30(前から100下げて奥行400)+幕板t30(高さ300)+机上コンセント。前は rot0=下(y1)、1=左(x0)、2=上(y0)、3=右(x1)
       const rot = (it.rot || 0) % 4, longX = rot % 2 === 0, Ln = longX ? s.w : s.h, Dd = longX ? s.h : s.w, kk = Dd / 600;
-      const n = Math.max(2, Math.round((Ln - 30) / 1155) + 1), body = '#f1f1ee';
+      const n = Math.max(2, Math.round((Ln - 30) / 1155) + 1), body = '#2b2c2e';   // 側板・幕板は K-6400KG(ブラック・艶消し)
       const P = (a0, a1, z0, z1) => {
         if (rot === 0) return rectPoly(x0 + a0, y1 - z1 * kk, x0 + a1, y1 - z0 * kk);
         if (rot === 2) return rectPoly(x0 + a0, y0 + z0 * kk, x0 + a1, y0 + z1 * kk);
