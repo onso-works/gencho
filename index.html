@@ -2596,7 +2596,7 @@ const MENUS = [
       'デスク・椅子': ['desk', 'desk10', 'island', 'chair'],
       '会議・応接': ['meet4', 'meet6', 'round', 'sofa', 'low'],
       '収納': ['cabinet', 'locker', 'shelf'],
-      '機器・その他': ['copier', 'fridge', 'board', 'counter', 'plant'],
+      '機器・その他': ['copier', 'fridge', 'board', 'counter', 'zocounter', 'plant'],
       '消防': ['ext', 'hyd'],
       'キッチン': ['sink', 'kitchen', 'minik', 'cupboard'],
       'トイレ・洗面': ['toilet', 'urinal', 'booth', 'wash', 'handwash', 'mirror'],
@@ -3197,6 +3197,7 @@ const FURN = {
   fridge:    { name: '冷蔵庫',           w: 600,  d: 650 },
   board:     { name: 'ホワイトボード',   w: 1800, d: 600 },
   counter:   { name: '受付カウンター',   w: 1800, d: 600 },
+  zocounter: { name: '造作カウンター(側板式)', w: 3585, d: 600 },
   plant:     { name: '観葉植物',         w: 400,  d: 400 },
   ext:       { name: '消火器',           w: 200,  d: 200 },
   hyd:       { name: '消火栓',           w: 750,  d: 200 },
@@ -3300,6 +3301,23 @@ function drawFurnShape(g, type, w, d, px) {
       rect(-w / 2 + 150, -d / 2 + 200, w - 300, d - 200);
       line(0, -d / 2 + 200, 0, d / 2);
       break;
+    case 'zocounter': {
+      // 天板(外形)+見えない側板(破線)・幕板+机上コンセント。側板は約1,155間隔(W3,585=側板4枚)、奥行は600に対する割合で置く
+      const k = d / 600, n = Math.max(2, Math.round((w - 30) / 1155) + 1);
+      rect(-w / 2, -d / 2, w, d);
+      g.save(); g.setLineDash([70, 45]);
+      const zy = z => d / 2 - z * k;
+      for (let i = 0; i < n; i++) { const a = -w / 2 + (w - 30) * i / (n - 1); g.strokeRect(a, zy(500), 30, 400 * k); }
+      // 幕板(破線)は、コンセント開口(25×95)をよける
+      const cs = []; for (let i = 0; i < n - 1; i++) cs.push(-w / 2 + ((w - 30) * i / (n - 1) + 30 + (w - 30) * (i + 1) / (n - 1)) / 2);
+      let a0 = -w / 2 + 30;
+      cs.concat([w / 2 - 30 + 67]).forEach(c => { const b0 = Math.min(c - 67, w / 2 - 30); if (b0 > a0) g.strokeRect(a0, zy(530), b0 - a0, 30 * k); a0 = c + 67; });
+      g.restore();
+      g.save(); g.fillStyle = '#cfe0f7'; g.strokeStyle = '#1d5fb8';
+      cs.forEach(c => rect(c - 47.5, zy(562.5), 95, 25 * k));   // 開口 25×95(2口家具コンセント。器具の取付は別途)
+      g.restore();
+      break;
+    }
     case 'cabinet': case 'shelf':
       rect(-w / 2, -d / 2, w, d); line(-w / 2, -d / 2, w / 2, d / 2); line(w / 2, -d / 2, -w / 2, d / 2);
       break;
@@ -5296,7 +5314,7 @@ function paintUp(g, W, H, st, dpr) {
 // 高さ(mm)。図面に高さを持たない物は一般的な目安で立てる(見た目のためだけ。数量には使わない)
 const FURN_H3 = {
   desk: 700, desk10: 700, island: 700, chair: 450, meet4: 720, meet6: 720, round: 720, sofa: 750, low: 400,
-  cabinet: 1100, locker: 1800, shelf: 2100, copier: 1150, fridge: 1800, board: 1800, counter: 1000, plant: 1200,
+  cabinet: 1100, locker: 1800, shelf: 2100, copier: 1150, fridge: 1800, board: 1800, counter: 1000, zocounter: 720, plant: 1200,
   ext: 550, hyd: 1600, sink: 850, kitchen: 850, minik: 850, cupboard: 1800, toilet: 750, urinal: 600, booth: 2000,
   wash: 850, handwash: 800, mirror: 1800, cone: 700, conebar: 650, barricade: 800, tower: 1700,
   sc_frame: 1700, sc_wedge: 1800, sc_single: 1800, sc_horse: 900, bucket: 700, kei: 1900, car: 1500, truck2: 2200, truck4: 2800
@@ -5328,6 +5346,20 @@ function r3Solids(st) {
       for (const [lx, ly] of [[x0 + ins, y0 + ins], [x1 - ins - leg, y0 + ins], [x1 - ins - leg, y1 - ins - leg], [x0 + ins, y1 - ins - leg]])
         parts.push({ poly: rectPoly(lx, ly, lx + leg, ly + leg), z0: 0, z1: h - 30, color: '#8a8f96' });
       parts.push({ poly: rectPoly(x0, y0, x1, y1), z0: h - 30, z1: h, color: '#efe6d3', it: null });
+    } else if (it.type === 'zocounter') {
+      // 造作カウンター: 天板t30+側板t30(前から100下げて奥行400)+幕板t30(高さ300)+机上コンセント。前は rot0=下(y1)、1=左(x0)、2=上(y0)、3=右(x1)
+      const rot = (it.rot || 0) % 4, longX = rot % 2 === 0, Ln = longX ? s.w : s.h, Dd = longX ? s.h : s.w, kk = Dd / 600;
+      const n = Math.max(2, Math.round((Ln - 30) / 1155) + 1), body = '#f1f1ee';
+      const P = (a0, a1, z0, z1) => {
+        if (rot === 0) return rectPoly(x0 + a0, y1 - z1 * kk, x0 + a1, y1 - z0 * kk);
+        if (rot === 2) return rectPoly(x0 + a0, y0 + z0 * kk, x0 + a1, y0 + z1 * kk);
+        if (rot === 1) return rectPoly(x0 + z0 * kk, y0 + a0, x0 + z1 * kk, y0 + a1);
+        return rectPoly(x1 - z1 * kk, y0 + a0, x1 - z0 * kk, y0 + a1);
+      };
+      for (let i = 0; i < n; i++) { const a = (Ln - 30) * i / (n - 1); parts.push({ poly: P(a, a + 30, 100, 500), z0: 0, z1: h - 30, color: body }); }
+      parts.push({ poly: P(30, Ln - 30, 500, 530), z0: h - 330, z1: h - 30, color: body });
+      parts.push({ poly: P(0, Ln, 0, 600), z0: h - 30, z1: h, color: '#c4c6c8' });
+      for (let i = 0; i < n - 1; i++) { const c = ((Ln - 30) * i / (n - 1) + 30 + (Ln - 30) * (i + 1) / (n - 1)) / 2; parts.push({ poly: P(c - 47.5, c + 47.5, 537.5, 562.5), z0: h, z1: h + 1, color: '#2a2d31' }); }   // コンセント開口 25×95(天板の穴)
     } else if (SCAF3.has(it.type)) {
       // 支柱(スパンごと)+作業床+手すり
       const long = s.w >= s.h, L = long ? s.w : s.h, span = it.type === 'sc_single' ? 1800 : it.type === 'sc_horse' || it.type === 'tower' ? L : 1829;
